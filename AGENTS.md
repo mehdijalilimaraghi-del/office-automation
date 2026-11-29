@@ -1,3 +1,7 @@
+## Explicit stop and resume
+
+On the owner message «توقف», checkpoint current work and stop. Resume only on the owner explicit continuation instruction, including after the weekly allowance resets. The assistant cannot observe weekly allowance percentage; do not infer a stop or a resume from elapsed time.
+
 ## Weekly allowance checkpoint rule
 
 The owner requests a stop when 5% of the weekly allowance remains. This percentage is not exposed to the assistant. When the owner reports the threshold reached, checkpoint the branch/commit, uncommitted work, validation and next step, then stop further development. Never promise automatic quota detection.

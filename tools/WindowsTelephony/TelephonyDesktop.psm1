@@ -4,6 +4,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyLineRuntime.psm1') -DisableNameChecking
 if(-not ('OfficeAutomation.Telephony.DesktopFont' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'DesktopFont.cs') -ReferencedAssemblies System.Drawing}
 [OfficeAutomation.Telephony.DesktopFont]::Load((Join-Path $PSScriptRoot 'Fonts/Vazirmatn-Regular.ttf'))
 Import-Module (Join-Path $PSScriptRoot 'TelephonyLocalSettings.psm1') -DisableNameChecking
@@ -106,6 +107,7 @@ function Start-TelephonyDesktopApply {
 function Request-TelephonyDesktopApply {
  $desktop=$script:Desktop;if(-not $desktop -or $desktop.operation){return}
  $run=$desktop.run
+ if($run.line -and ($run.line.pending -or $run.line.startingOutgoing -or ($run.line.direction -eq 'outgoing' -and $run.session -and -not $run.session.Completed))){$desktop.status.Text='خط در حال آماده‌سازی یا اجرای تماس خروجی است؛ تنظیمات منتظر می‌مانند.';return}
  if($run.session -and $run.session.Completed -and -not $run.finished){$run.pauseForConfiguration=$true;$run.autoResumeAfterConfig=(-not $run.stopping);return}
  if($desktop.pbx -and $desktop.pbx.active_calls -gt 0){$desktop.status.Text='تنظیمات پس از پایان تماس‌ها اعمال می‌شوند.';return}
  if($run.session -and -not $run.session.Completed){
@@ -131,6 +133,7 @@ function Initialize-TelephonyDesktop {
  [void]$panel.Controls.Add($status);[void]$panel.Controls.Add($buttons)
  [void]$Layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,160));$Layout.RowCount++;[void]$Layout.Controls.Add($panel,0,($Layout.RowCount-1))
  $timer=[Windows.Forms.Timer]::new();$timer.Interval=500
+ if('OfficeAutomation.Telephony.Diagnostics.TelephonyLineArbiter' -as [type]){Initialize-TelephonyLineRuntime $Run $Run.profile}
  $Run.desktopBusy=$false;$Run.resumePending=$false;$Run.pauseForConfiguration=$false;$Run.autoResumeAfterConfig=$false;$Run.lastResult=$null
  $script:Desktop=@{form=$Form;run=$Run;status=$status;connect=$connect;sync=$sync;apply=$apply;start=$Start;stop=$Stop;consent=$Consent;timer=$timer;operation=$null;pbx=$null;blockedRevision=$null;data=$DataRoot;lab=$LabRoot;engine=$EngineDirectory;nextSync=[datetime]::UtcNow;metadata=$null;pairingOpen=$false;retryAt=[datetime]::MinValue;source='local';settings=$settings;ivr=$ivr;destinationLabel=$DestinationLabel}
  $sourceFile=Join-Path $LabRoot 'desktop-source.txt'
@@ -151,6 +154,7 @@ function Initialize-TelephonyDesktop {
   $d.pairingOpen=$true
   try{if(Show-TelephonyLocalSettings -Owner $d.form -LabRoot $d.lab -EngineDirectory $d.engine -DataRoot $d.data){
    $d.run.profile=Read-PbxLabState $d.lab
+   Update-TelephonyLineProfile $d.run $d.run.profile
    if($d.destinationLabel){$d.destinationLabel.Text='مقصد تماس: '+$d.run.profile.modem_gateway.destination+'     |     مرکز تلفن: '+$d.run.profile.bind_address}
   }}
   finally{$d.pairingOpen=$false}
@@ -175,6 +179,7 @@ function Initialize-TelephonyDesktop {
  $timer.Add_Tick({
   $desktop=$script:Desktop;if(-not $desktop -or $desktop.pairingOpen){return}
   $run=$desktop.run
+  if(-not $desktop.operation){Update-TelephonyLineRuntime $run $desktop.start}
   foreach($button in @($desktop.sync,$desktop.apply,$desktop.settings,$desktop.ivr,$desktop.standalone)){$button.Visible=($desktop.source -eq 'automation')}
   if($desktop.operation){
    if(-not $desktop.operation.handle.IsCompleted){return}
@@ -183,7 +188,7 @@ function Initialize-TelephonyDesktop {
    $desktop.connect.Enabled=$true;$desktop.sync.Enabled=$true
    if($action -eq 'Apply'){
     $run.desktopBusy=$false;$run.pauseForConfiguration=$false;$desktop.retryAt=[datetime]::UtcNow.AddSeconds(15)
-    if($result.success){$desktop.blockedRevision=$null;$desktop.status.Text='آخرین تنظیمات اتوماسیون روی مرکز تلفن اعمال شد.';$desktop.nextSync=[datetime]::UtcNow}
+    if($result.success){$run.profile=Read-PbxLabState $desktop.lab;Update-TelephonyLineProfile $run $run.profile;$desktop.blockedRevision=$null;$desktop.status.Text='آخرین تنظیمات اتوماسیون روی مرکز تلفن اعمال شد.';$desktop.nextSync=[datetime]::UtcNow}
     else{
      $desktop.status.Text=Get-TelephonyDesktopMessage $result.error_code
      if($result.error_code -notin @('configuration_busy','configuration_shutdown_pending')){$desktop.blockedRevision=$desktop.metadata.state.pending_revision;$run.resumePending=$false}
@@ -218,7 +223,7 @@ function Initialize-TelephonyDesktop {
   param($sender,$event)
   $desktop=$script:Desktop;if($desktop -and $desktop.operation){$event.Cancel=$true;$desktop.run.wantClose=$true;$desktop.run.stopping=$true;$desktop.run.autoResumeAfterConfig=$false;$desktop.run.nextStart=$null;$desktop.status.Text='در حال پایان عملیات و حفظ تنظیمات؛ لطفاً صبر کنید.'}
  })
- $Form.Add_FormClosed({if($script:Desktop){$script:Desktop.timer.Stop();$script:Desktop.timer.Dispose();$script:Desktop=$null}})
+ $Form.Add_FormClosed({if($script:Desktop){Close-TelephonyLineRuntime $script:Desktop.run;$script:Desktop.timer.Stop();$script:Desktop.timer.Dispose();$script:Desktop=$null}})
  $timer.Start()
 }
 function Open-TelephonyDesktopPage([ValidateSet('extensions','ivr')][string]$Page) {

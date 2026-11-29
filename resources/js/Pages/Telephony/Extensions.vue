@@ -5,17 +5,18 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TelephonyNav from '@/Components/TelephonyNav.vue';
 import { Plus, Download, Search, Phone, X } from '@lucide/vue';
 
-type Extension = { id: number; number: string; label: string; owner_type: 'user' | 'department'; user_id: number | null; department_id: number | null; is_active: boolean };
-const props = defineProps<{ extensions: Extension[]; users: { id: number; name: string }[]; departments: { id: number; name: string }[] }>();
+type Extension = { id: number; number: string; label: string; owner_type: 'user' | 'department'; user_id: number | null; department_id: number | null; is_active: boolean; allow_outbound: boolean };
+const props = defineProps<{ extensions: Extension[]; users: { id: number; name: string }[]; departments: { id: number; name: string }[]; outgoing: { enabled: boolean; prefix: string } }>();
+const outgoingForm = useForm({ ...props.outgoing });
 const query = ref('');
 const filtered = computed(() => props.extensions.filter(item => (item.number + ' ' + item.label).includes(query.value.trim())));
 const editor = ref<HTMLDialogElement | null>(null);
 const numberInput = ref<HTMLInputElement | null>(null);
 const editing = ref<number | null>(null);
-const form = useForm({ number: '', label: '', owner_type: 'user' as 'user' | 'department', user_id: null as number | null, department_id: null as number | null, is_active: true });
+const form = useForm({ number: '', label: '', owner_type: 'user' as 'user' | 'department', user_id: null as number | null, department_id: null as number | null, is_active: true, allow_outbound: false });
 function open(item?: Extension): void {
     form.reset(); form.clearErrors(); editing.value = item?.id ?? null;
-    if (item) Object.assign(form, { number: item.number, label: item.label, owner_type: item.owner_type, user_id: item.user_id, department_id: item.department_id, is_active: item.is_active });
+    if (item) Object.assign(form, { number: item.number, label: item.label, owner_type: item.owner_type, user_id: item.user_id, department_id: item.department_id, is_active: item.is_active, allow_outbound: item.allow_outbound });
     editor.value?.showModal(); void nextTick(() => numberInput.value?.focus());
 }
 function ownerChanged(): void { form.user_id = null; form.department_id = null; }
@@ -38,6 +39,16 @@ function owner(item: Extension): string {
         <div class="flex items-center gap-4"><span class="rounded-2xl bg-indigo-50 p-3 text-indigo-700"><Phone class="size-6" /></span><div><h2 class="text-lg font-bold">داخلی‌های سازمان</h2><p class="mt-2 text-sm leading-6 text-slate-600">هر داخلی را به یک همکار یا واحد اختصاص دهید.</p></div></div>
         <button class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 font-semibold text-white" @click="open()"><Plus class="size-4" />داخلی جدید</button>
     </section>
+    <form class="space-y-4 rounded-2xl border bg-white p-6" @submit.prevent="outgoingForm.post(route('telephony.outgoing.save'), { preserveScroll: true })">
+        <div><h3 class="font-bold">تماس با خط بیرونی</h3><p class="mt-2 text-sm leading-7 text-slate-600">فقط داخلی‌های دارای اجازه می‌توانند تماس بیرونی بگیرند. خط مشترک در زمان مکالمه در اختیار همان تماس می‌ماند.</p></div>
+        <div class="flex flex-wrap items-end gap-5">
+            <label class="flex min-h-11 items-center gap-2 text-sm"><input v-model="outgoingForm.enabled" type="checkbox" class="rounded border-slate-300" />تماس خروجی فعال باشد</label>
+            <label class="text-sm">پیش‌شمارهٔ دسترسی<input v-model="outgoingForm.prefix" dir="ltr" required pattern="[0-9]{1,3}" maxlength="3" inputmode="numeric" class="mt-2 block w-32 rounded-xl border-slate-300" /></label>
+            <button :disabled="outgoingForm.processing" class="min-h-11 rounded-xl bg-indigo-700 px-5 text-sm font-semibold text-white disabled:opacity-50">{{ outgoingForm.processing ? 'در حال ذخیره…' : 'ذخیره تنظیمات خروجی' }}</button>
+        </div>
+        <p class="text-xs leading-6 text-slate-500">برای تماس، پیش‌شمارهٔ بالا و سپس شمارهٔ مقصد را در برنامهٔ تلفن وارد کنید. اجازهٔ هر داخلی را از «ویرایش» مشخص کنید.</p>
+        <ul v-if="Object.keys(outgoingForm.errors).length" role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700"><li v-for="(error, field) in outgoingForm.errors" :key="field">{{ error }}</li></ul>
+    </form>
     <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
         <div><h3 class="font-semibold text-indigo-950">اعمال تنظیمات روی مرکز تلفن</h3><p class="mt-2 max-w-2xl text-sm leading-7 text-indigo-900">بسته را روی کامپیوتر مرکز تلفن باز و «Apply-OfficeConfig.cmd» را اجرا کنید. داخلی‌های هم‌شماره رمز قبلی را حفظ می‌کنند. داخلی‌هایی که در این فهرست نیستند، پس از اعمال بسته از تنظیمات مرکز حذف می‌شوند.</p></div>
         <a v-if="extensions.some(item => item.is_active)" :href="route('telephony.configuration.download')" class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2 font-semibold text-indigo-700"><Download class="size-4" />دریافت بسته تنظیمات</a><p v-else class="text-sm font-semibold text-indigo-900">برای دریافت بسته، ابتدا یک داخلی فعال تعریف کنید.</p>
@@ -61,6 +72,7 @@ function owner(item: Extension): string {
             <label v-if="form.owner_type === 'user'" class="block text-sm font-semibold">همکار<select v-model="form.user_id" required class="mt-2 w-full rounded-xl border-slate-300"><option :value="null" disabled>انتخاب همکار</option><option v-for="user in users" :key="user.id" :value="user.id">{{ user.name }}</option></select></label>
             <label v-else class="block text-sm font-semibold">واحد<select v-model="form.department_id" required class="mt-2 w-full rounded-xl border-slate-300"><option :value="null" disabled>انتخاب واحد</option><option v-for="department in departments" :key="department.id" :value="department.id">{{ department.name }}</option></select></label>
             <label class="flex items-center gap-3 text-sm"><input v-model="form.is_active" type="checkbox" class="rounded border-slate-300" />داخلی فعال باشد</label>
+            <label class="flex items-center gap-3 rounded-xl bg-indigo-50 p-4 text-sm"><input v-model="form.allow_outbound" type="checkbox" class="rounded border-slate-300" />اجازهٔ تماس با خط بیرونی</label>
             <ul v-if="Object.keys(form.errors).length" role="alert" class="space-y-1 rounded-xl bg-red-50 p-4 text-sm text-red-700"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>
             <div class="flex justify-end gap-3 border-t pt-4"><button type="button" :disabled="form.processing" class="min-h-11 rounded-xl border px-5" @click="editor?.close()">انصراف</button><button :disabled="form.processing" class="min-h-11 rounded-xl bg-indigo-700 px-5 font-semibold text-white disabled:opacity-50">{{ form.processing ? 'در حال ذخیره…' : 'ذخیره داخلی' }}</button></div>
         </form>

@@ -35,7 +35,7 @@
   </section>
   <section name="dialplan"><context name="office_lab">
     <extension name="echo"><condition field="destination_number" expression="^9196$"><action application="answer"/><action application="echo"/></condition></extension>
-    <extension name="known_extensions"><condition field="destination_number" expression="^(__EXTENSIONS__)$"><action application="set" data="hangup_after_bridge=true"/><action application="set" data="call_timeout=30"/><action application="bridge" data="user/${destination_number}@__IP__"/></condition></extension>
+    <extension name="known_extensions"><condition field="destination_number" expression="^(__EXTENSIONS__)$"><action application="set" data="hangup_after_bridge=true"/><action application="set" data="call_timeout=30"/><action application="set" data="transfer_ringback=%(1000,4000,425)"/><action application="bridge" data="user/${destination_number}@__IP__"/></condition></extension>
   </context></section>
   <section name="directory"><domain name="__IP__"><params><param name="dial-string" value="{sip_invite_domain=${dialed_domain}}${sofia_contact(office_lab/${dialed_user}@${dialed_domain})}"/></params><groups><group name="office"><users>__USERS__</users></group></groups></domain></section>
 </document>

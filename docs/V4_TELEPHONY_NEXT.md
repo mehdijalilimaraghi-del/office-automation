@@ -1,6 +1,6 @@
 # V4 telephony continuation — 2026-11-25
 
-Status: agreed requirements and implementation plan; the capabilities below are not implemented by this document.
+Status: V4 resumed on 2026-11-29. Controlled outbound voice, web/local per-extension permission, explicit silence repeat/transfer and audible post-answer ringback are implemented and automated-tested. Physical outbound acceptance, complete scenarios/voicemail, shared history/directory/caller identity and fax remain open. See V4_DELIVERY_2026_11_29.md for this delivery's actual validation; the list below remains the full requirement baseline.
 
 ## Confirmed evidence and constraints
 - Owner reports clear audio for an external call answered in MicroSIP. Android echo test9196 is clear, but external-call uplink in the Android client was weak; owner is comparing clients. Preserve the accepted modem codec, gain and echo path; do not infer a confirmed Android defect.

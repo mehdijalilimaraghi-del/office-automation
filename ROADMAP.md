@@ -1,3 +1,7 @@
+## V4 resume and explicit IVR silence policy — 2026-11-29
+
+V4 continuation is active again (owner instruction 2026-11-29); Android background-connectivity diagnosis is deferred. IVR no-input repeat/transfer is implemented and automated native routing checks pass. Desktop outbound integration and web per-extension policy now pass automated tests, with real-line owner acceptance pending. Complete remaining call scenarios/voicemail, private history/directory/caller identity and fax send/receive with Secretariat delivery before declaring V4 complete.
+
 ## Fax send/receive and Secretariat routing — 2026-11-25
 
 Fax send/receive is an explicit V4 delivery gate. Incoming faxes belong in the configured Secretariat inbox; include outgoing status/retry, configurable fax routing/prompts, private access, offline retention and real-device tests. Detailed requirements are in docs/V4_TELEPHONY_NEXT.md; existing single-line voice calls must not be interrupted.

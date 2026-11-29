@@ -1,5 +1,12 @@
 # V4 telephony code map
 
+## Active continuation — 2026-11-29
+
+- Outbound: VoiceDiagnostics.TelephonyLineArbiter / VoiceSession.ForOutgoingCall, OutboundPbxControl.cs, TelephonyLineRuntime.psm1. Bind requests to authenticated extension/channel, preserve single-line ownership and accepted media. Track handled channel IDs so delayed snapshots cannot trigger a second attempt; Test-OutgoingReplay.ps1 is the deterministic regression.
+- Configuration: PbxController::saveOutgoing and PbxConfigurationService::outgoing, Extension::allow_outbound, additive 2026_11_29_090000 migration. Both global and per-extension defaults deny outbound. No automatic paid calls in tests.
+- Silence: no_input_action/no_input_number in web/local editors, service manifest and PbxLab importer. Repeat has no implicit transfer; transfer occurs on the first timeout. Invalid-input retry/operator remains separate. Test-IvrNoInput exercises both native behaviors, later keypad input and audible post-answer ringback; Test-IvrNoInputEditor exercises actual controls/tab persistence.
+- Installer includes OutboundPbxControl.cs and TelephonyLineRuntime.psm1. Run extracted-package desktop/standalone/native checks. The earlier V4 entries below are historical; use current source and docs/V4_TELEPHONY_NEXT.md for remaining scope.
+
 ## Confirmed existing entry points
 
 - app/Providers/AppServiceProvider.php conditionally registers TelephonyServiceProvider using config/telephony.php.

@@ -1,3 +1,7 @@
+## V4 resume and explicit IVR silence policy — 2026-11-29
+
+A caller who enters no digits can either hear the greeting repeatedly, without automatic transfer, or be transferred to a configured active extension after the first input timeout. This destination is independent from the operator used after invalid input. Repetition remains subject to the existing overall call-duration limit. Existing saved behavior is retained until settings are explicitly saved. External calls require both global activation and permission on the originating extension; one analog channel remains shared with inbound voice and future fax. Ringing a selected extension after answering the external caller must provide audible ringback.
+
 ## Fax send/receive and Secretariat routing — 2026-11-25
 
 Incoming faxes must be delivered to the organization-configured Secretariat for review and possible incoming-letter registration, without automatic finalization. Outgoing fax also belongs in V4. Missing/inactive Secretariat or unavailable automation must preserve the received fax locally and expose a pending-delivery state.

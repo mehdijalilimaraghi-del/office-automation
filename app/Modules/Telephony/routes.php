@@ -14,6 +14,7 @@ Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'ca
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
     Route::post('/devices/{device}/pairing', [DeviceController::class, 'regenerate'])->whereNumber('device')->name('devices.pairing');
     Route::get('/extensions', [PbxController::class, 'index'])->name('extensions.index');
+    Route::post('/outgoing', [PbxController::class, 'saveOutgoing'])->name('outgoing.save');
     Route::post('/extensions', [PbxController::class, 'store'])->name('extensions.store');
     Route::put('/extensions/{extension}', [PbxController::class, 'update'])->whereNumber('extension')->name('extensions.update');
     Route::get('/ivr', [PbxController::class, 'ivr'])->name('ivr');

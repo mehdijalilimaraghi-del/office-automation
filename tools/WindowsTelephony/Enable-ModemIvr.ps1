@@ -53,6 +53,8 @@ try{
   }
   if($existingMenu){
    $configuration.ivr=[pscustomobject]@{enabled=$true;timeout_seconds=$state.ivr.timeout_seconds;retries=$state.ivr.retries;operator_number=$state.ivr.operator_number;audio_file='greeting.wav';choices=@($state.ivr.choices)}
+   $configuration.ivr|Add-Member -NotePropertyName no_input_action -NotePropertyValue $(if($state.ivr.no_input_action){$state.ivr.no_input_action}else{'legacy'})
+   $configuration.ivr|Add-Member -NotePropertyName no_input_number -NotePropertyValue $state.ivr.no_input_number
   }
   Import-PbxOfficeConfiguration -Root $LabRoot -Configuration $configuration -SourceDirectory $source
  }

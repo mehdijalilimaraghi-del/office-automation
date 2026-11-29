@@ -44,13 +44,14 @@ try {
  $pbxStatus=Invoke-PbxLabCommand $stateProfile 'status';if($pbxStatus -notmatch 'UP'){throw 'PBX is not ready'}
  }
  Add-Type -AssemblyName System.Windows.Forms;Add-Type -AssemblyName System.Drawing
- if(-not ('OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint' -as [type])){$sources=@((Join-Path $PSScriptRoot 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'LocalSipAudioEndpoint.cs'),(Join-Path $PSScriptRoot 'GreetingPrompt.cs'),(Join-Path $PSScriptRoot 'GreetingModeComparison.cs'),(Join-Path $PSScriptRoot 'ModemGreetingBridge.cs'),(Join-Path $PSScriptRoot 'ModemLineEcho.cs'));Add-Type -Path $sources}
+ if(-not ('OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint' -as [type])){$sources=@((Join-Path $PSScriptRoot 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'LocalSipAudioEndpoint.cs'),(Join-Path $PSScriptRoot 'GreetingPrompt.cs'),(Join-Path $PSScriptRoot 'GreetingModeComparison.cs'),(Join-Path $PSScriptRoot 'ModemGreetingBridge.cs'),(Join-Path $PSScriptRoot 'ModemLineEcho.cs'),(Join-Path $PSScriptRoot 'OutboundPbxControl.cs'));Add-Type -Path $sources}
  if($NominalTransmitVolume){[Windows.Forms.MessageBox]::Show('آزمون صدای ارسال مودم با مقدار ۱۲۸؛ مقدار قبلی پس از پایان تماس بازیابی می‌شود. بلندی صدای این حالت هنوز تأیید نشده است.','آزمون کنترل‌شده صدا')|Out-Null}
  if($Pcm16Modem){[Windows.Forms.MessageBox]::Show('مسیر آزمایشی PCM شانزده‌بیتی مودم؛ تنظیم بلندی صدا تغییر نمی‌کند. کیفیت و بلندی این مسیر هنوز روی خط واقعی تأیید نشده است.','آزمون قالب صدای مودم')|Out-Null}
  if($LineEchoCancellation){. (Join-Path $PSScriptRoot 'ModemLineEcho.ps1');$lineEchoLibrary=Initialize-ModemLineEchoLibrary -LabRoot $LabRoot -SourceDirectory (Join-Path $PSScriptRoot 'Dsp')}
  $ports=@([IO.Ports.SerialPort]::GetPortNames()|Sort-Object)
+ if($DesktopMode){Import-Module (Join-Path $PSScriptRoot 'TelephonyLineRuntime.psm1') -DisableNameChecking}
  if(-not $ports.Count -and -not $DesktopMode){throw 'No modem COM port is available'}
- $run=@{profile=$stateProfile;useLocalGreeting=[bool]$useLocalGreeting;desktopBusy=$false;pauseForConfiguration=$false;autoResumeAfterConfig=$false;lastResult=$null;session=$null;endpoint=$null;echo=$null;mutex=$null;stopping=$false;nextStart=$null;completedCalls=0;wantClose=$false;finished=$false;report=$null}
+ $run=@{profile=$stateProfile;useLocalGreeting=[bool]$useLocalGreeting;desktopBusy=$false;pauseForConfiguration=$false;autoResumeAfterConfig=$false;lastResult=$null;session=$null;endpoint=$null;echo=$null;mutex=$null;stopping=$false;nextStart=$null;completedCalls=0;hasModemPort=($ports.Count -gt 0);wantClose=$false;finished=$false;report=$null}
  function Release-ReceiverLock { if($run.mutex){try{$run.mutex.ReleaseMutex()}finally{$run.mutex.Dispose();$run.mutex=$null}} }
  $reportFolder=if($ReceiveCalls){Join-Path $LabRoot 'calls'}else{$PSScriptRoot}
  if($ReceiveCalls){[void][IO.Directory]::CreateDirectory($reportFolder)}
@@ -90,7 +91,11 @@ try {
     }
     $run.stopping=$false;$run.finished=$false
    }
-   if($CompareGreetingModes){
+   if($DesktopMode){Enter-TelephonyLineSession $run}
+   if($DesktopMode -and $run.line.direction -eq 'outgoing'){
+    $run.useLocalGreeting=$false
+    $run.endpoint=New-TelephonyOutgoingEndpoint $run $run.profile
+   }elseif($CompareGreetingModes){
     if(-not $run.profile.ivr -or -not $run.profile.ivr.enabled -or -not $run.profile.ivr.prompt_path){throw 'A configured IVR greeting is required'}
     $run.endpoint=[OfficeAutomation.Telephony.Bridge.GreetingModeComparison]::new($run.profile.ivr.prompt_path)
    }elseif($run.useLocalGreeting){
@@ -99,14 +104,16 @@ try {
     try{$run.endpoint=[OfficeAutomation.Telephony.Bridge.ModemGreetingBridge]::new($run.sip,$run.control,$run.profile.ivr.prompt_path)}catch{$run.sip.Dispose();$run.control.Dispose();throw}
    }else{$run.endpoint=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::new($run.profile.bind_address,[int]$run.profile.sip_port,$run.profile.modem_gateway.username,$run.profile.modem_gateway.password,$run.profile.modem_gateway.destination)}
    if($LineEchoCancellation){$run.echo=[OfficeAutomation.Telephony.Bridge.ModemLineEcho]::new($lineEchoLibrary)}
-   $serial=[OfficeAutomation.Telephony.Diagnostics.SerialVoicePort]::new([string]$portChoice.SelectedItem,$(if($Pcm16Modem){230400}else{115200}))
+   $serial=if($DesktopMode){New-TelephonyVoicePort -Name ([string]$portChoice.SelectedItem) -BaudRate 115200}else{[OfficeAutomation.Telephony.Diagnostics.SerialVoicePort]::new([string]$portChoice.SelectedItem,$(if($Pcm16Modem){230400}else{115200}))}
    $trialLevel=if($NominalTransmitVolume){[Nullable[int]]128}else{$null}
-   if($ReceiveCalls){$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForIncomingCalls($serial,$reportFolder,$run.endpoint,$run.echo)}else{$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::new($serial,(Join-Path $LabRoot 'bridge-reports'),60000,60000,$run.endpoint,$trialLevel,[bool]$Pcm16Modem,$run.echo)}
+   if($DesktopMode -and $run.line.direction -eq 'outgoing'){
+    $run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForOutgoingCall($serial,$reportFolder,$run.endpoint,$run.echo,$run.line.active.Number,$run.line.arbiter,[guid]$run.line.active.Channel)
+   }elseif($ReceiveCalls){$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForIncomingCalls($serial,$reportFolder,$run.endpoint,$run.echo)}else{$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::new($serial,(Join-Path $LabRoot 'bridge-reports'),60000,60000,$run.endpoint,$trialLevel,[bool]$Pcm16Modem,$run.echo)}
    $start.Enabled=$false;$consent.Enabled=$false;$portChoice.Enabled=$false;$stop.Enabled=$true
    $run.session.Start();$timer.Start()
-  }catch{if($run.session -and $run.session.Started){$run.session.Cancel();$timer.Start()}else{if($run.endpoint){$run.endpoint.Dispose()};if($run.echo){$run.echo.Dispose()};if($ReceiveCalls){Release-ReceiverLock};$run.session=$null};if($DesktopMode){$status.Text=if($_.Exception.Message -eq 'Incoming reception is already running for this modem'){'این درگاه مودم در پنجره دیگری در حال استفاده است؛ آن را آزاد کنید و دوباره تلاش کنید.'}else{'شروع پاسخ‌گویی ممکن نشد؛ درگاه مودم و وضعیت مرکز تلفن را بررسی کنید.'};$start.Enabled=(-not $run.session -and $ports.Count -gt 0);$portChoice.Enabled=(-not $run.session)}else{$status.Text='شروع آزمون ممکن نشد: '+$_.Exception.Message;$start.Enabled=$false}}
+  }catch{if($run.session -and $run.session.Started){$run.session.Cancel();$timer.Start()}else{if($run.endpoint){$run.endpoint.Dispose()};if($run.echo){$run.echo.Dispose()};if($ReceiveCalls){Release-ReceiverLock};if($DesktopMode){Abort-TelephonyLineStart $run};$run.session=$null};if($DesktopMode){$status.Text=if($_.Exception.Message -eq 'Incoming reception is already running for this modem'){'این درگاه مودم در پنجره دیگری در حال استفاده است؛ آن را آزاد کنید و دوباره تلاش کنید.'}else{'شروع پاسخ‌گویی ممکن نشد؛ درگاه مودم و وضعیت مرکز تلفن را بررسی کنید.'};$start.Enabled=(-not $run.session -and $ports.Count -gt 0);$portChoice.Enabled=(-not $run.session)}else{$status.Text='شروع آزمون ممکن نشد: '+$_.Exception.Message;$start.Enabled=$false}}
  })
- $stop.Add_Click({if($DesktopMode -and $run.desktopBusy){$run.stopping=$true;$run.resumePending=$false;$run.autoResumeAfterConfig=$false;$stop.Enabled=$false;$status.Text='پاسخ‌گویی پس از پایان اعمال تنظیمات متوقف می‌ماند.';return};if($ReceiveCalls){$run.stopping=$true;$run.nextStart=$null;if(-not $run.session -or ($run.session.Completed -and $run.finished)){$timer.Stop();Release-ReceiverLock;$stop.Enabled=$false;$run.session=$null;$start.Enabled=$consent.Checked;$consent.Enabled=$true;$portChoice.Enabled=$true;$status.Text='پاسخ‌گویی متوقف شد.'}};if($run.session -and -not $run.session.Completed){$run.session.Cancel();$stop.Enabled=$false;$status.Text='در حال قطع تماس و آزادسازی مودم…'}})
+ $stop.Add_Click({if($DesktopMode){Stop-TelephonyLineRuntime $run};if($DesktopMode -and $run.desktopBusy){$run.stopping=$true;$run.resumePending=$false;$run.autoResumeAfterConfig=$false;$stop.Enabled=$false;$status.Text='پاسخ‌گویی پس از پایان اعمال تنظیمات متوقف می‌ماند.';return};if($ReceiveCalls){$run.stopping=$true;$run.nextStart=$null;if(-not $run.session -or ($run.session.Completed -and $run.finished)){$timer.Stop();Release-ReceiverLock;$stop.Enabled=$false;$run.session=$null;$start.Enabled=$consent.Checked;$consent.Enabled=$true;$portChoice.Enabled=$true;$status.Text='پاسخ‌گویی متوقف شد.'}};if($run.session -and -not $run.session.Completed){$run.session.Cancel();$stop.Enabled=$false;$status.Text='در حال قطع تماس و آزادسازی مودم…'}})
  $timer.Add_Tick({
   if($ReceiveCalls -and $run.nextStart -and [datetime]::UtcNow -ge $run.nextStart){$run.nextStart=$null;$run.session=$null;$start.Enabled=$true;$start.PerformClick();return}
   if($ReceiveCalls -and $run.nextStart){return}
@@ -115,11 +122,17 @@ try {
    $timer.Stop();$stop.Enabled=$false
    $result=$run.session.Result
    $run.report=Join-Path $reportFolder ($(if($CompareGreetingModes){'modem-greeting-modes-'}else{'modem-bridge-result-'})+[datetime]::Now.ToString('yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6)+'.json')
-   $report=[ordered]@{report_type=$(if($CompareGreetingModes){'modem_greeting_mode_comparison'}else{'modem_bridge_test'});schema_version=1;receiver_mode=[bool]$ReceiveCalls;comparison_mode=[bool]$CompareGreetingModes;line_echo=$(if($run.echo){$run.echo.Metrics}else{$null});destination=$run.profile.modem_gateway.destination;port=[string]$portChoice.SelectedItem;audio_recorded=$false;result=($result|Select-Object DiagnosticVersion,DuplexStartedAtMilliseconds,TransmitOnlyStarted,SwitchedToDuplex,ModeTransitionMilliseconds,ModemSampleFormat,ModemCodec,ModemTransmitBytes,EffectiveFlowControl,HostFlowControlSynchronized,MaxSerialAvailabilityMilliseconds,MaxSerialReadMilliseconds,MaxSerialWriteMilliseconds,MaxDecodeMilliseconds,MaxEncodeMilliseconds,MaxEndpointMilliseconds,MaxTransmitLagMilliseconds,RequestedTransmitLevel,OriginalTransmitLevel,TransmitLevelApplied,TransmitLevelRestored,Status,ErrorCode,FailureStage,FailureError,CleanupError,RingDetected,Answered,DuplexStarted,BridgeStarted,CleanupConfirmed,Cancelled,PausedForConfiguration,EndReason,TransmittedSamples,ReceivedSamples,RawReceivedSamples,RemovedRepeatedSamples,ReceiveFraming,StreamMilliseconds,SampleWindows,ReceiveRateAfterWarmup,TransmitRateAfterWarmup,BridgeTimingReady,Events,Trace);greeting=$(if($run.useLocalGreeting){$run.endpoint|Select-Object PromptSha256,PromptSamples,GreetingSamples,GreetingPlaybackAudio,MenuStarted,BargeInRequested,HardwareKeypadMode,BufferedDigitCount,RelayedDigitCount}else{$null});sip=$(if(-not $CompareGreetingModes){$run.endpoint.Metrics}else{$null});comparison=$(if($CompareGreetingModes){$run.endpoint|Select-Object PromptSha256,PromptSamples,CurrentPhase,FirstMode,SecondMode,FirstPhaseSamples,SecondPhaseSamples,AudioRecorded}else{$null})}
+   $report=[ordered]@{report_type=$(if($CompareGreetingModes){'modem_greeting_mode_comparison'}else{'modem_bridge_test'});schema_version=1;direction=$result.Direction;receiver_mode=[bool]$ReceiveCalls;comparison_mode=[bool]$CompareGreetingModes;line_echo=$(if($run.echo){$run.echo.Metrics}else{$null});destination=$(if($result.Direction -eq 'outgoing'){'external'}else{$run.profile.modem_gateway.destination});port=[string]$portChoice.SelectedItem;audio_recorded=$false;result=($result|Select-Object DiagnosticVersion,Direction,DialAccepted,PausedForOutgoing,DuplexStartedAtMilliseconds,TransmitOnlyStarted,SwitchedToDuplex,ModeTransitionMilliseconds,ModemSampleFormat,ModemCodec,ModemTransmitBytes,EffectiveFlowControl,HostFlowControlSynchronized,MaxSerialAvailabilityMilliseconds,MaxSerialReadMilliseconds,MaxSerialWriteMilliseconds,MaxDecodeMilliseconds,MaxEncodeMilliseconds,MaxEndpointMilliseconds,MaxTransmitLagMilliseconds,RequestedTransmitLevel,OriginalTransmitLevel,TransmitLevelApplied,TransmitLevelRestored,Status,ErrorCode,FailureStage,FailureError,CleanupError,RingDetected,Answered,DuplexStarted,BridgeStarted,CleanupConfirmed,Cancelled,PausedForConfiguration,EndReason,TransmittedSamples,ReceivedSamples,RawReceivedSamples,RemovedRepeatedSamples,ReceiveFraming,StreamMilliseconds,SampleWindows,ReceiveRateAfterWarmup,TransmitRateAfterWarmup,BridgeTimingReady,Events,Trace);greeting=$(if($run.useLocalGreeting){$run.endpoint|Select-Object PromptSha256,PromptSamples,GreetingSamples,GreetingPlaybackAudio,MenuStarted,BargeInRequested,HardwareKeypadMode,BufferedDigitCount,RelayedDigitCount}else{$null});sip=$(if(-not $CompareGreetingModes){$run.endpoint.Metrics}else{$null});comparison=$(if($CompareGreetingModes){$run.endpoint|Select-Object PromptSha256,PromptSamples,CurrentPhase,FirstMode,SecondMode,FirstPhaseSamples,SecondPhaseSamples,AudioRecorded}else{$null})}
    $reportSaved=$false
    try{[IO.File]::WriteAllText($run.report,($report|ConvertTo-Json -Depth 9),[Text.UTF8Encoding]::new($false));$reportSaved=$true;if($result.Status -eq 'failed'){if($result.ErrorCode -eq 'serial_port_unavailable'){$status.Text='درگاه مودم در دسترس نیست؛ ممکن است برنامه دیگری از آن استفاده کند یا دسترسی ویندوز محدود باشد. درگاه را آزاد کنید و دوباره شروع کنید.'}elseif($result.ErrorCode -eq 'audio_transmit_timing_failed'){$status.Text='ارسال صدا به مودم از زمان مجاز عقب افتاد؛ آزمون متوقف شد. نتیجه بازیابی تنظیمات در گزارش ذخیره شده است.'}else{$status.Text='اتصال خط کامل نشد. گزارش خطا در همین پوشه ذخیره شد.'}}elseif($result.Cancelled){$status.Text='آزمون متوقف و گزارش در همین پوشه ذخیره شد.'}else{$status.Text='آزمون پایان یافت. گزارش در همین پوشه ذخیره شد. نتیجه شنیدن صدا و قطع تماس را اعلام کنید.'}}catch{$status.Text='آزمون پایان یافت؛ ذخیره گزارش ممکن نشد: '+$_.Exception.Message}
    $run.finished=$true
    $run.lastResult=$result
+   if($DesktopMode -and (Complete-TelephonyLineSession $run $result $reportSaved $start)){
+    if($run.nextStart){$timer.Start()}
+    elseif(-not $run.session){Release-ReceiverLock;$portChoice.Enabled=$true;$start.Enabled=($ports.Count -gt 0);$consent.Enabled=$true}
+    if($run.wantClose){$form.Close()}
+    return
+   }
    if($DesktopMode -and $run.pauseForConfiguration -and $result.CleanupConfirmed -and $reportSaved){
     $run.session=$null;$run.nextStart=$null
     Start-TelephonyDesktopApply -Resume:($run.autoResumeAfterConfig -and -not $run.stopping -and -not $run.wantClose)
@@ -138,6 +151,7 @@ try {
    if(($CompareGreetingModes -or $run.useLocalGreeting) -and $run.session.Progress -eq 'switching_playback_mode'){$status.Text='در حال تغییر از پخش پیام به حالت دوطرفه…';return}
    $messages=@{preparing='در حال آماده‌سازی مودم…';waiting_ring='آماده؛ اکنون با گوشی با خط شرکت تماس بگیرید.';connecting_pbx='در حال اتصال به مرکز تلفن…';answering='در حال پاسخ به تماس…';streaming='پل صوتی برقرار است؛ از داخلی پاسخ دهید. اگر مقصد راهنمای صوتی است، کلید آن را از گوشی بزنید. برای پایان، از داخلی قطع کنید.';hanging_up='در حال قطع تماس و بازیابی تنظیمات مودم…'}
    if($ReceiveCalls){$messages.waiting_ring='آماده دریافت تماس ورودی؛ برنامه را باز نگه دارید.'}
+   if($DesktopMode -and $run.line.direction -eq 'outgoing'){$messages.dialing='در حال شماره‌گیری روی خط بیرونی…';$messages.streaming='خط بیرونی به داخلی متصل است؛ برای پایان، تماس را از داخلی قطع کنید.'}
    $phase=$run.session.Progress;if($messages.ContainsKey($phase)){$status.Text=$messages[$phase]}
   }
  })

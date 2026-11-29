@@ -1,3 +1,11 @@
+## V4 resume and explicit IVR silence policy — 2026-11-29
+
+Owner resumed V4 on 2026-11-29. IVR silence policy is implemented in web/local settings and exported/imported configuration. Structural and native PBX tests pass for first-timeout transfer, repeated silence without transfer, and keypad routing after repetitions; telephony SQL Server tests pass27/235; final full SQL Server suite passes559/3560 and TypeScript/Vite pass. Desktop outbound integration now passes after fixing test port injection in module scope; allowed/denied native SIP and incoming rearm are verified with a simulated modem. Web outbound policy and per-extension permission are implemented with an additive default-false SQL Server migration. Audible post-answer transfer ringback is verified by native RTP samples. Full V4 remains in progress: scenarios/voicemail, shared history/directory/identity and fax delivery are not complete. The runtime also guards completed channel IDs against stale request snapshots (deterministic replay regression). Final extracted-package native desktop, standalone calling and editors pass; physical modem acceptance remains pending. No server deployment performed.
+
+## Owner-requested pause — 2026-11-25
+
+STOP requested explicitly. Current uncommitted outgoing-call work and actual validation/failure state are recorded in docs/V4_PAUSED_CHECKPOINT.md. Latest desktop end-to-end test failed with an uninspected caller AggregateException; do not publish or claim completion. Resume only after explicit owner instruction.
+
 ## Fax send/receive and Secretariat routing — 2026-11-25
 
 Owner adds explicit fax send/receive requirements and directs incoming faxes to Secretariat. The existing organization setting already provides secretariat_department_id; no new fixed recipient is needed. Fax inbox, protected access, offline retention/server delivery and physical send/receive remain planned, not implemented.

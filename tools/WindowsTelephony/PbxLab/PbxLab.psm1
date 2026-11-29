@@ -12,16 +12,20 @@ function Write-LabConfiguration([string]$Root,$LabState){
         $menu=$LabState.ivr
         $prompt=[Security.SecurityElement]::Escape([string]$menu.prompt_path)
         $timeout=[int]$menu.timeout_seconds*1000;$retries=[int]$menu.retries;$operator=$menu.operator_number
+        $noInputAction=if($menu.no_input_action){[string]$menu.no_input_action}else{'legacy'}
+        $maxTimeouts=if($noInputAction -eq 'repeat'){[int]::MaxValue}elseif($noInputAction -eq 'transfer'){1}else{$retries}
+        $timeoutDestination=if($noInputAction -eq 'transfer'){$menu.no_input_number}else{$operator}
+        $timeoutExec=if($noInputAction -eq 'repeat'){''}else{' exec-on-max-timeouts="transfer '+$timeoutDestination+' XML office_lab"'}
         $entries=New-Object Text.StringBuilder
         foreach($choice in $menu.choices){[void]$entries.Append(('<entry action="menu-exec-app" digits="'+$choice.digit+'" param="transfer '+$choice.number+' XML office_lab"/>'))}
         foreach($account in $LabState.accounts){[void]$entries.Append(('<entry action="menu-exec-app" digits="'+$account.extension+'" param="transfer '+$account.extension+' XML office_lab"/>'))}
         $fragment=$validation.CreateDocumentFragment()
-        $fragment.InnerXml='<configuration name="ivr.conf"><menus><menu name="office_main" greet-long="'+$prompt+'" greet-short="'+$prompt+'" timeout="'+$timeout+'" inter-digit-timeout="1500" max-failures="'+$retries+'" max-timeouts="'+$retries+'" digit-len="6" exec-on-max-failures="transfer '+$operator+' XML office_lab" exec-on-max-timeouts="transfer '+$operator+' XML office_lab">'+$entries.ToString()+'</menu></menus></configuration>'
+        $fragment.InnerXml='<configuration name="ivr.conf"><menus><menu name="office_main" greet-long="'+$prompt+'" greet-short="'+$prompt+'" timeout="'+$timeout+'" inter-digit-timeout="1500" max-failures="'+$retries+'" max-timeouts="'+$maxTimeouts+'" digit-len="6" exec-on-max-failures="transfer '+$operator+' XML office_lab"'+$timeoutExec+'>'+$entries.ToString()+'</menu></menus></configuration>'
         $initialMenu=$fragment.SelectSingleNode('configuration/menus/menu').CloneNode($true)
         $initialMenu.SetAttribute('name','office_modem_after_greeting');$initialMenu.SetAttribute('greet-long','silence_stream://100')
         [void]$fragment.SelectSingleNode('configuration/menus').AppendChild($initialMenu)
         [void]$validation.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($fragment)
-        $fragment=$validation.CreateDocumentFragment();$fragment.InnerXml='<extension name="office_ivr"><condition field="destination_number" expression="^9197$"><action application="answer"/><action application="ivr" data="office_main"/></condition></extension>'
+        $fragment=$validation.CreateDocumentFragment();$fragment.InnerXml='<extension name="office_ivr"><condition field="destination_number" expression="^9197$"><action application="answer"/><action application="sched_hangup" data="+86400 NORMAL_CLEARING"/><action application="ivr" data="office_main"/></condition></extension>'
         [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]/context').AppendChild($fragment)
         $xml=$validation.OuterXml
     }
@@ -37,16 +41,36 @@ function Write-LabConfiguration([string]$Root,$LabState){
         if($gateway.destination -eq '9197'){
             $parked='<extension name="modem_local_greeting"><condition field="destination_number" expression="^9197$"/><condition field="${sip_h_X-Office-Modem-Greeting}" expression="^local-v1$"><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="set" data="park_timeout=45"/><action application="export" data="nolocal:jitterbuffer_msec=60:200"/><action application="answer"/><action application="park"/></condition></extension>'
             $fragment=$validation.CreateDocumentFragment()
-            $fragment.InnerXml='<context name="office_modem_menu"><extension name="modem_menu_after_greeting"><condition field="destination_number" expression="^9197$"><action application="start_dtmf"/><action application="ivr" data="office_modem_after_greeting"/></condition></extension></context>'
+            $fragment.InnerXml='<context name="office_modem_menu"><extension name="modem_menu_after_greeting"><condition field="destination_number" expression="^9197$"><action application="start_dtmf"/><action application="sched_hangup" data="+86400 NORMAL_CLEARING"/><action application="ivr" data="office_modem_after_greeting"/></condition></extension></context>'
             [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
             $fragment=$validation.CreateDocumentFragment()
-            $fragment.InnerXml='<context name="office_modem_keypad"><extension name="modem_event_keys"><condition field="destination_number" expression="^9197$"><action application="ivr" data="office_modem_after_greeting"/></condition></extension></context>'
+            $fragment.InnerXml='<context name="office_modem_keypad"><extension name="modem_event_keys"><condition field="destination_number" expression="^9197$"><action application="sched_hangup" data="+86400 NORMAL_CLEARING"/><action application="ivr" data="office_modem_after_greeting"/></condition></extension></context>'
             [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
         }
         $fragment=$validation.CreateDocumentFragment()
         $fragment.InnerXml='<context name="office_modem_inbound">'+$parked+'<extension name="modem_selected_destination"><condition field="destination_number" expression="^'+$gateway.destination+'$"><action application="answer"/><action application="start_dtmf"/><action application="export" data="nolocal:jitterbuffer_msec=60:200"/><action application="sleep" data="750"/><action application="transfer" data="'+$gateway.destination+' XML office_lab"/></condition></extension></context>'
         [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
         $xml=$validation.OuterXml
+    }
+    if($LabState.outgoing -and $LabState.outgoing.enabled){
+        if($LabState.outgoing.enabled -isnot [bool] -or $LabState.outgoing.prefix -notmatch '\A[0-9]{1,3}\z'){throw 'Invalid outbound configuration'}
+        $allowedAccounts=@($LabState.accounts|Where-Object {$_.allow_outbound -eq $true})
+        foreach($account in $allowedAccounts){if($account.extension -notmatch '\A[1-9][0-9]{2,5}\z'){throw 'Invalid outbound identity'}}
+        if($allowedAccounts.Count){
+            $prefix=[string]$LabState.outgoing.prefix;$auth=($allowedAccounts.extension -join '|')
+            $fragment=$validation.CreateDocumentFragment()
+            $fragment.InnerXml='<extension name="office_outbound_request"><condition field="destination_number" expression="^'+$prefix+'[0-9]{3,20}$"><action application="transfer" data="${destination_number} XML office_outbound"/></condition></extension>'
+            [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]').AppendChild($fragment)
+            $fragment=$validation.CreateDocumentFragment()
+            $fragment.InnerXml='<context name="office_outbound"><extension name="authorized_request"><condition field="${sip_auth_username}" expression="^('+$auth+')$"/><condition field="destination_number" expression="^'+$prefix+'([0-9]{3,20})$"><action application="set" data="office_external_number=$1"/><action application="set" data="office_external_request=true"/><action application="set" data="park_timeout=45"/><action application="ring_ready"/><action application="park"/></condition></extension></context>'
+            [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+            if($LabState.modem_gateway){
+                $fragment=$validation.CreateDocumentFragment()
+                $fragment.InnerXml='<extension name="office_outbound_gateway"><condition field="destination_number" expression="^9198$"><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="set" data="park_timeout=45"/><action application="answer"/><action application="park"/></condition></extension>'
+                [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]').AppendChild($fragment)
+            }
+            $xml=$validation.OuterXml
+        }
     }
     [IO.File]::WriteAllText((Join-Path $Root 'conf\freeswitch.xml'),$xml,[Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllText((Join-Path $Root 'lab-state.json'),($LabState|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
@@ -127,11 +151,17 @@ function Assert-PbxOfficeConfiguration($Configuration){
     $extensions=@($Configuration.extensions)
     if($extensions.Count -lt 1 -or $extensions.Count -gt 1000 -or @($extensions.number|Select-Object -Unique).Count -ne $extensions.Count){throw 'Invalid extension list'}
     foreach($extension in $extensions){if($extension.number -notmatch '\A[1-9][0-9]{2,5}\z' -or $extension.number -in @('9196','9197')){throw 'Invalid or reserved extension number'}}
+    foreach($extension in $extensions){if($null -ne $extension.allow_outbound -and $extension.allow_outbound -isnot [bool]){throw 'Outbound permission must be boolean'}}
+    if($Configuration.outgoing){
+        if($Configuration.outgoing.enabled -isnot [bool] -or $Configuration.outgoing.prefix -notmatch '\A[0-9]{1,3}\z'){throw 'Invalid outbound configuration'}
+    }
     $ivr=$Configuration.ivr
     if($ivr.enabled -isnot [bool] -or [int]$ivr.timeout_seconds -lt 3 -or [int]$ivr.timeout_seconds -gt 30 -or [int]$ivr.retries -lt 1 -or [int]$ivr.retries -gt 3){throw 'Invalid IVR settings'}
     if(@($ivr.choices).Count -gt 10 -or @($ivr.choices.digit|Select-Object -Unique).Count -ne @($ivr.choices).Count){throw 'Invalid IVR choices'}
     foreach($choice in @($ivr.choices)){if($choice.digit -notmatch '\A[0-9]\z' -or $choice.number -notin $extensions.number){throw 'Invalid IVR destination'}}
     if($ivr.enabled -and $ivr.operator_number -notin $extensions.number){throw 'Invalid operator destination'}
+    if($ivr.no_input_action -and $ivr.no_input_action -notin @('repeat','transfer','legacy')){throw 'Invalid no-input action'}
+    if($ivr.enabled -and $ivr.no_input_action -eq 'transfer' -and $ivr.no_input_number -notin $extensions.number){throw 'Invalid no-input destination'}
     if($ivr.audio_file -and $ivr.audio_file -ne 'greeting.wav'){throw 'Invalid prompt path'}
     if($ivr.enabled -and -not $ivr.audio_file){throw 'IVR requires a prompt'}
 }
@@ -151,9 +181,11 @@ function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$Sou
         if(Test-Path -LiteralPath (Join-Path $Root 'lab-state.json')){$state=Read-PbxLabState $Root}else{$state=New-PbxLabProfile -Root $Root -BindAddress (Get-PbxLabLocalAddress) -Extensions $extensions.number;$created=$true}
         $backup=Join-Path $Root ('backup-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($backup)
         foreach($name in @('lab-state.json','accounts.html','conf/freeswitch.xml')){Copy-Item -LiteralPath (Join-Path $Root $name) -Destination (Join-Path $backup ([IO.Path]::GetFileName($name)))}
-        $accounts=@();foreach($extension in $extensions){$existing=@($state.accounts|Where-Object extension -eq $extension.number);$password=if($existing.Count){$existing[0].password}else{New-LabSecret};$accounts+=[pscustomobject]@{extension=$extension.number;label=[string]$extension.label;password=$password}}
+        $accounts=@();foreach($extension in $extensions){$existing=@($state.accounts|Where-Object extension -eq $extension.number);$password=if($existing.Count){$existing[0].password}else{New-LabSecret};$accounts+=[pscustomobject]@{extension=$extension.number;label=[string]$extension.label;allow_outbound=($extension.allow_outbound -eq $true);password=$password}}
         $state.accounts=$accounts
-        $menu=[pscustomobject]@{enabled=$ivr.enabled;timeout_seconds=[int]$ivr.timeout_seconds;retries=[int]$ivr.retries;operator_number=$ivr.operator_number;choices=@($ivr.choices);prompt_path=$null}
+        $outgoing=if($Configuration.outgoing){[pscustomobject]@{enabled=$Configuration.outgoing.enabled;prefix=[string]$Configuration.outgoing.prefix}}else{[pscustomobject]@{enabled=$false;prefix='9'}}
+        $state|Add-Member -NotePropertyName outgoing -NotePropertyValue $outgoing -Force
+        $menu=[pscustomobject]@{enabled=$ivr.enabled;timeout_seconds=[int]$ivr.timeout_seconds;retries=[int]$ivr.retries;operator_number=$ivr.operator_number;choices=@($ivr.choices);prompt_path=$null;no_input_action=if($ivr.no_input_action){[string]$ivr.no_input_action}else{'legacy'};no_input_number=$ivr.no_input_number}
         if($scratch){$newPrompt=Join-Path $Root ('sounds/greeting-'+[guid]::NewGuid().ToString('N')+'.wav');Copy-Item -LiteralPath $scratch -Destination $newPrompt;$menu.prompt_path=$newPrompt}
         $state|Add-Member -NotePropertyName ivr -NotePropertyValue $menu -Force
         Write-LabConfiguration $Root $state

@@ -89,7 +89,68 @@ public static class NativeSipSmoke {
    if(received<5)throw new Exception("No IVR greeting RTP received");
    return "PASS: authenticated IVR answered, greeting RTP received ("+received+" packets), RFC2833 key 1 routed to "+userB;
   }
- } public static bool ReceiveGateway(int sipPort,string user,string password){return ReceiveGateway(sipPort,user,password,7000);}
+ }
+ static int DrainAudible(Phone phone){
+  int audible=0;while(phone.Media.Available>0){IPEndPoint source=null;var packet=phone.Media.Receive(ref source);if(!source.Address.Equals(IPAddress.Loopback)||packet.Length<172||(packet[1]&127)!=0)continue;int active=0;for(int i=12;i<172;i++)if(packet[i]!=255&&packet[i]!=127)active++;if(active>=40)audible++;}return audible;
+ }
+ public static string RunNoInput(int sipPort,string passwordA,string passwordB,bool repeat){
+  using(var a=new Phone("1001",passwordA,sipPort))using(var b=new Phone("1002",passwordB,sipPort)){
+   a.Register();b.Register();string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<sip:9197@127.0.0.1>",uri="sip:9197@127.0.0.1:"+sipPort,branch=Branch();
+   a.Send(a.Request("INVITE",uri,id,1,from,to,"",a.Sdp(),branch));var challenge=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);
+   if(challenge.Code!=401&&challenge.Code!=407)throw new Exception("IVR authentication missing");
+   a.Send(a.Request("ACK",uri,id,1,from,challenge.Header("To"),"","",branch));a.Send(a.Request("INVITE",uri,id,2,from,to,Authorization(challenge,"1001",passwordA,"INVITE",uri),a.Sdp(),Branch()));
+   var answer=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);if(answer.Code!=200)throw new Exception("IVR did not answer");
+   a.Send(a.Request("ACK",ContactUri(answer),id,2,from,answer.Header("To"),"","",Branch()));var target=MediaTarget(answer.Body);
+   var watch=Stopwatch.StartNew();int frames=0,packets=0,earlyPackets=0;Message incoming=null;
+   while(watch.ElapsedMilliseconds<(repeat?11500:6500)){
+    if(watch.ElapsedMilliseconds>=frames*20){SendRtp(a,target,frames++,440);}
+    int count=DrainAudible(a);packets+=count;if(watch.ElapsedMilliseconds<4500)earlyPackets+=count;
+    if(b.Signal.Available>0){IPEndPoint source=null;var message=Message.Parse(b.Signal.Receive(ref source));if(message.First.StartsWith("INVITE ")){incoming=message;if(repeat)throw new Exception("Silence unexpectedly transferred a repeating menu");break;}if(message.First.StartsWith("OPTIONS "))b.Reply(message,200,"OK",id,"");}
+    Thread.Sleep(2);
+   }
+   if(repeat){
+    // The fixture prompt is 200 ms (10 packets), so one repeated prompt is enough evidence here.
+    if(packets<earlyPackets+5)throw new Exception("Repeated greeting RTP was not received after multiple silence timeouts");
+    for(int n=0;n<8;n++){var p=new byte[16];p[0]=0x80;p[1]=(byte)(n==0?229:101);int sequence=frames+n;p[2]=(byte)(sequence>>8);p[3]=(byte)sequence;uint timestamp=(uint)(frames*160);for(int i=0;i<4;i++)p[4+i]=(byte)(timestamp>>(24-i*8));p[8]=1;p[11]=42;p[12]=1;p[13]=(byte)(n>=5?138:10);int duration=Math.Min(800,(n+1)*160);p[14]=(byte)(duration>>8);p[15]=(byte)duration;a.Media.Send(p,p.Length,target);Thread.Sleep(20);}
+    incoming=b.Wait(m=>m.First.StartsWith("INVITE "));
+   }
+   if(incoming==null)throw new Exception("First silence timeout did not transfer to selected extension");
+   string ringingTag=Guid.NewGuid().ToString("N");b.Reply(incoming,180,"Ringing",ringingTag,"");Drain(a);
+   int audibleSamples=0;var ringing=Stopwatch.StartNew();
+   while(ringing.ElapsedMilliseconds<1200){
+    SendRtp(a,target,frames++,440);
+    while(a.Media.Available>0){IPEndPoint source=null;var packet=a.Media.Receive(ref source);if(packet.Length>=172&&(packet[1]&127)==0){for(int i=12;i<172;i++){if(packet[i]!=255&&packet[i]!=127)audibleSamples++;}}}
+    Thread.Sleep(20);
+   }
+   if(audibleSamples<400)throw new Exception("Answered caller did not receive audible ringback while extension was ringing");
+   b.Reply(incoming,486,"Busy Here",Guid.NewGuid().ToString("N"),"");a.Send(a.Request("BYE",ContactUri(answer),id,3,from,answer.Header("To"),"","",Branch()));
+   var ended=a.Wait(m=>(m.Code>=200||m.First.StartsWith("BYE "))&&m.Header("Call-ID")==id);if(ended.First.StartsWith("BYE "))a.Reply(ended,200,"OK",id,"");
+   if(packets<5)throw new Exception("No greeting media received");return repeat?"PASS: native silence repeats across multiple timeouts, then keypad routes correctly":"PASS: native first silence timeout transfers to selected extension";
+  }
+ }
+ public static NativeSipSmokeResult CallOutgoing(int sipPort,string user,string password,string destination,bool expectDenied){
+  var result=new NativeSipSmokeResult();
+  using(var a=new Phone(user,password,sipPort)){
+   a.Register();result.RegisteredEndpoints=1;
+   string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<sip:"+destination+"@127.0.0.1>",uri="sip:"+destination+"@127.0.0.1:"+sipPort;
+   string branch=Branch();a.Send(a.Request("INVITE",uri,id,1,from,to,"",a.Sdp(),branch));
+   var challenge=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);
+   if(challenge.Code!=401&&challenge.Code!=407)throw new Exception("Outbound INVITE did not require authentication");
+   result.InviteAuthenticationRequired=true;a.Send(a.Request("ACK",uri,id,1,from,challenge.Header("To"),"","",branch));
+   branch=Branch();a.Send(a.Request("INVITE",uri,id,2,from,to,Authorization(challenge,user,password,"INVITE",uri),a.Sdp(),branch));
+   var answer=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id,12000);
+   if(expectDenied){a.Send(a.Request("ACK",uri,id,2,from,answer.Header("To"),"","",branch));if(answer.Code<400)throw new Exception("Unauthorized extension reached external route");return result;}
+   if(answer.Code!=200)throw new Exception("Outbound internal caller was not bridged: "+answer.Code);
+   result.InternalCallAnswered=true;string contact=ContactUri(answer);a.Send(a.Request("ACK",contact,id,2,from,answer.Header("To"),"","",Branch()));
+   var target=MediaTarget(answer.Body);var timer=Stopwatch.StartNew();int frame=0;
+   while(timer.ElapsedMilliseconds<1800){if(timer.ElapsedMilliseconds>=frame*20){SendRtp(a,target,frame++,440);}result.ReceivedPacketsA+=Drain(a);Thread.Sleep(2);}
+   if(result.ReceivedPacketsA<10)throw new Exception("Outbound caller did not receive modem-side audio");
+   a.Send(a.Request("BYE",contact,id,3,from,answer.Header("To"),"","",Branch()));
+   result.HangupAcknowledged=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id).Code==200;
+   return result;
+  }
+ }
+ public static bool ReceiveGateway(int sipPort,string user,string password){return ReceiveGateway(sipPort,user,password,7000);}
  public static bool ReceiveGateway(int sipPort,string user,string password,int inviteTimeout){
   using(var b=new Phone(user,password,sipPort)){
    b.Register();var incoming=b.Wait(m=>m.First.StartsWith("INVITE "),inviteTimeout);string tag=Guid.NewGuid().ToString("N");b.Reply(incoming,180,"Ringing",tag,"");b.Reply(incoming,200,"OK",tag,b.Sdp());

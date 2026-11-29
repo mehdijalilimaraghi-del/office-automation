@@ -167,4 +167,67 @@ class PbxConfigurationTest extends TestCase
         config(['telephony.enabled' => false]);
         $this->actingAs($owner)->get(route('telephony.ivr.audio'))->assertNotFound();
     }
+
+    public function test_silence_policy_is_saved_exported_and_distinct_from_invalid_input(): void
+    {
+        $owner = $this->manager();
+        Extension::query()->create($this->extension($owner));
+        $fallback = Extension::query()->create($this->extension($owner, '1002'));
+        $this->actingAs($owner)->post(route('telephony.ivr.save'), $this->menu([
+            'audio' => $this->wave(), 'no_input_action' => 'transfer', 'no_input_number' => '1002',
+        ]))->assertSessionHas('success');
+        $configuration = app(PbxConfigurationService::class);
+        $this->assertSame('1002', $configuration->manifest()['ivr']['no_input_number']);
+        $this->assertSame('1001', $configuration->menu()['operator_number']);
+        $this->put(route('telephony.extensions.update', $fallback), array_replace($this->extension($owner, '1002'), ['is_active' => false]))->assertSessionHasErrors('is_active');
+        $this->post(route('telephony.ivr.save'), $this->menu([
+            'no_input_action' => 'repeat', 'no_input_number' => '9999',
+        ]))->assertSessionHas('success');
+        $this->assertSame('repeat', $configuration->manifest()['ivr']['no_input_action']);
+        $this->assertNull($configuration->menu()['no_input_number']);
+        $this->put(route('telephony.extensions.update', $fallback), array_replace($this->extension($owner, '1002'), ['is_active' => false]))->assertSessionHas('success');
+    }
+
+    public function test_silence_transfer_requires_an_active_destination_and_known_action(): void
+    {
+        $owner = $this->manager();
+        Extension::query()->create($this->extension($owner));
+        $this->actingAs($owner)->post(route('telephony.ivr.save'), $this->menu([
+            'no_input_action' => 'transfer',
+        ]))->assertSessionHasErrors('no_input_number');
+        $this->post(route('telephony.ivr.save'), $this->menu([
+            'no_input_action' => 'transfer', 'no_input_number' => '9999',
+        ]))->assertSessionHasErrors('no_input_number');
+        $this->post(route('telephony.ivr.save'), $this->menu([
+            'no_input_action' => 'execute',
+        ]))->assertSessionHasErrors('no_input_action');
+    }
+
+    public function test_disabled_menu_does_not_require_a_silence_destination(): void
+    {
+        $this->actingAs($this->manager())->post(route('telephony.ivr.save'), $this->menu([
+            'enabled' => false, 'operator_number' => null, 'choices' => [],
+            'no_input_action' => 'transfer', 'no_input_number' => null,
+        ]))->assertSessionHas('success');
+        $this->assertFalse(app(PbxConfigurationService::class)->menu()['enabled']);
+    }
+
+    public function test_outbound_is_disabled_by_default_and_exported_only_for_allowed_extensions(): void
+    {
+        $owner = $this->manager();
+        $this->actingAs($owner)->post(route('telephony.extensions.store'), $this->extension($owner))->assertSessionHas('success');
+        $configuration = app(PbxConfigurationService::class);
+        $this->assertFalse($configuration->manifest()['outgoing']['enabled']);
+        $this->assertFalse($configuration->manifest()['extensions'][0]['allow_outbound']);
+        $this->post(route('telephony.outgoing.save'), ['enabled' => true, 'prefix' => '9'])->assertSessionHasErrors('enabled');
+        $extension = Extension::query()->where('number', '1001')->firstOrFail();
+        $this->put(route('telephony.extensions.update', $extension), $this->extension($owner) + ['allow_outbound' => true])->assertSessionHas('success');
+        $this->post(route('telephony.outgoing.save'), ['enabled' => true, 'prefix' => '9'])->assertSessionHas('success');
+        $this->assertTrue($configuration->manifest()['outgoing']['enabled']);
+        $this->assertTrue($configuration->manifest()['extensions'][0]['allow_outbound']);
+        $this->post(route('telephony.outgoing.save'), ['enabled' => true, 'prefix' => '9;exec'])->assertSessionHasErrors('prefix');
+        $this->actingAs(User::factory()->create(['status' => 'active']))->post(route('telephony.outgoing.save'), ['enabled' => false, 'prefix' => '9'])->assertForbidden();
+        config(['telephony.enabled' => false]);
+        $this->actingAs($owner)->post(route('telephony.outgoing.save'), ['enabled' => false, 'prefix' => '9'])->assertNotFound();
+    }
 }

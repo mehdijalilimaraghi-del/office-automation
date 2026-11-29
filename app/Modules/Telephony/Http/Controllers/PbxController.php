@@ -23,10 +23,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PbxController
 {
-    public function index(): Response
+    public function index(PbxConfigurationService $configuration): Response
     {
         return Inertia::render('Telephony/Extensions', [
             'extensions' => Extension::query()->orderBy('number')->get(),
+            'outgoing' => $configuration->outgoing(),
             'users' => User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'departments' => Department::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
@@ -62,11 +63,26 @@ class PbxController
             'user_id' => ['nullable', 'required_if:owner_type,user', 'prohibited_unless:owner_type,user', Rule::exists('users', 'id')->where('status', 'active')],
             'department_id' => ['nullable', 'required_if:owner_type,department', 'prohibited_unless:owner_type,department', Rule::exists('departments', 'id')->where('is_active', true)],
             'is_active' => ['required', 'boolean'],
+            'allow_outbound' => ['sometimes', 'required', 'boolean'],
         ]);
         $data['user_id'] = $data['owner_type'] === 'user' ? $data['user_id'] : null;
         $data['department_id'] = $data['owner_type'] === 'department' ? $data['department_id'] : null;
 
         return $data;
+    }
+
+    public function saveOutgoing(Request $request, SystemSettingsService $settings): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'prefix' => ['required', 'string', 'regex:/\A[0-9]{1,3}\z/'],
+        ]);
+        if ($data['enabled'] && ! Extension::query()->where('is_active', true)->where('allow_outbound', true)->exists()) {
+            throw ValidationException::withMessages(['enabled' => 'ابتدا اجازهٔ تماس بیرونی را برای حداقل یک داخلی فعال کنید.']);
+        }
+        $settings->set(['telephony.outgoing' => json_encode(['enabled' => (bool) $data['enabled'], 'prefix' => $data['prefix']], JSON_THROW_ON_ERROR)]);
+
+        return back()->with('success', 'تنظیمات تماس خروجی ذخیره شد؛ پس از پایان تماس روی مرکز تلفن اعمال می‌شود.');
     }
 
     public function ivr(PbxConfigurationService $configuration): Response
@@ -97,6 +113,8 @@ class PbxController
         $request->merge(['choices' => $request->input('choices', [])]);
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
+            'no_input_action' => ['sometimes', 'required', Rule::in(['repeat', 'transfer'])],
+            'no_input_number' => ['exclude_unless:no_input_action,transfer', 'nullable', Rule::requiredIf(fn () => $request->boolean('enabled') && $request->input('no_input_action') === 'transfer'), 'string', Rule::exists('telephony_extensions', 'number')->where('is_active', true)],
             'timeout_seconds' => ['required', 'integer', 'between:3,30'],
             'retries' => ['required', 'integer', 'between:1,3'],
             'operator_number' => ['nullable', 'required_if:enabled,1', Rule::exists('telephony_extensions', 'number')->where('is_active', true)],
@@ -107,6 +125,8 @@ class PbxController
             'audio' => ['nullable', 'file', 'max:20480'],
         ]);
         $existing = $configuration->menu();
+        $noInputAction = $data['no_input_action'] ?? $existing['no_input_action'];
+        $noInputNumber = $noInputAction === 'repeat' ? null : ($data['no_input_number'] ?? ($noInputAction === 'legacy' ? ($data['operator_number'] ?? null) : $existing['no_input_number']));
         $audio = $request->file('audio');
         if ($audio) {
             app(WavePromptValidator::class)->validate($audio);
@@ -122,6 +142,7 @@ class PbxController
             $settings->set(['telephony.ivr' => json_encode([
                 'enabled' => (bool) $data['enabled'], 'timeout_seconds' => $data['timeout_seconds'],
                 'retries' => $data['retries'], 'operator_number' => $data['operator_number'] ?? null,
+                'no_input_action' => $noInputAction, 'no_input_number' => $noInputNumber,
                 'choices' => $data['choices'], 'audio_path' => $path,
                 'audio_name' => $audio ? 'فایل راهنمای بارگذاری‌شده' : $existing['audio_name'],
             ], JSON_THROW_ON_ERROR)]);

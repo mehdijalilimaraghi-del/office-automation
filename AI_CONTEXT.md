@@ -1,3 +1,7 @@
+## V4 resume and explicit IVR silence policy — 2026-11-29
+
+V4 resumed by owner on 2026-11-29. Phone/Aria sleep diagnosis is deferred. IVR silence behavior is explicit: repeat without automatic transfer, or transfer to a selected active extension after one wait. Invalid-input retries/operator are separate. Preserve legacy profiles until explicitly saved; never change accepted modem media settings for routing changes. Outbound calling is opt-in globally and per extension; the new SQL Server column defaults false. Do not claim a modem dial acknowledgement proves remote-human answer, or that simulated modem tests certify real-line outbound behavior.
+
 ## Fax send/receive and Secretariat routing — 2026-11-25
 
 V4 explicitly includes sending and receiving fax. Route incoming fax to the configured Secretariat department through the existing Core department-role service; retain locally on missing destination/offline failure. Do not claim fax implemented or assume the working voice bridge proves fax capability. See docs/V4_TELEPHONY_NEXT.md.

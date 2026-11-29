@@ -140,6 +140,7 @@ namespace OfficeAutomation.Telephony.Bridge
         private readonly IPEndPoint server;
         private readonly string host, username, password, destination;
         private readonly bool deferGreeting;
+        private readonly bool outgoingGateway;
         public string GreetingChannel { get; private set; }
         public string DialogCallId { get { return callId; } }
         private readonly Queue<byte> outgoing = new Queue<byte>();
@@ -157,7 +158,9 @@ namespace OfficeAutomation.Telephony.Bridge
         public bool Ended { get; private set; }
 
         public LocalSipAudioEndpoint(string host, int port, string username, string password, string destination) : this(host,port,username,password,destination,false) { }
-        public LocalSipAudioEndpoint(string host, int port, string username, string password, string destination, bool deferGreeting)
+        public static LocalSipAudioEndpoint ForOutgoingGateway(string host,int port,string password) { return new LocalSipAudioEndpoint(host,port,"office_modem",password,"9198",false,true); }
+        public LocalSipAudioEndpoint(string host, int port, string username, string password, string destination, bool deferGreeting) : this(host,port,username,password,destination,deferGreeting,false) { }
+        private LocalSipAudioEndpoint(string host, int port, string username, string password, string destination, bool deferGreeting,bool outgoingGateway)
         {
             IPAddress address;
             if (!IPAddress.TryParse(host, out address) || address.AddressFamily != AddressFamily.InterNetwork
@@ -167,7 +170,7 @@ namespace OfficeAutomation.Telephony.Bridge
                 || !Regex.IsMatch(password, @"\A[a-f0-9]{48}\z") || !Regex.IsMatch(destination, @"\A[1-9][0-9]{2,5}\z"))
                 throw new ArgumentException("Invalid local gateway settings");
             if(deferGreeting && (username != "office_modem" || destination != "9197"))throw new ArgumentException("Local greeting requires the configured modem IVR");
-            this.deferGreeting=deferGreeting;playout=new RtpPlayoutBuffer(metrics.Playout);
+            this.outgoingGateway=outgoingGateway;this.deferGreeting=deferGreeting;playout=new RtpPlayoutBuffer(metrics.Playout);
             this.host = host; this.username = username; this.password = password; this.destination = destination;
             server = new IPEndPoint(address, port);
             signal = new UdpClient(new IPEndPoint(address, 0));
@@ -312,7 +315,7 @@ namespace OfficeAutomation.Telephony.Bridge
             opened = true; invitePending = false; metrics.Authenticated = true;
             lastInviteOk = Request("ACK", remoteContact, 2, remoteTo, "", "", Branch()); Send(lastInviteOk);
             SetMedia(answer.Body); metrics.Answered = true;
-            if(deferGreeting){GreetingChannel=answer.Header("X-Office-Modem-Channel");if(!Regex.IsMatch(GreetingChannel,@"\A[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\z"))throw new InvalidOperationException("PBX local greeting support is missing; stop and restart the lab");}
+            if(deferGreeting||outgoingGateway){GreetingChannel=answer.Header("X-Office-Modem-Channel");if(!Regex.IsMatch(GreetingChannel,@"\A[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\z"))throw new InvalidOperationException("PBX local greeting support is missing; stop and restart the lab");}
         }
         public void ReceiveAudio(byte[] samples)
         {

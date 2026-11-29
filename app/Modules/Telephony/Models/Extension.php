@@ -10,10 +10,10 @@ class Extension extends Model
 {
     protected $table = 'telephony_extensions';
 
-    protected $fillable = ['number', 'label', 'owner_type', 'user_id', 'department_id', 'is_active'];
+    protected $fillable = ['number', 'label', 'owner_type', 'user_id', 'department_id', 'is_active', 'allow_outbound'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'user_id' => 'integer', 'department_id' => 'integer'];
+        return ['is_active' => 'boolean', 'allow_outbound' => 'boolean', 'user_id' => 'integer', 'department_id' => 'integer'];
     }
 }
