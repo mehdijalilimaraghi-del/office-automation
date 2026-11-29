@@ -1,6 +1,6 @@
 ## CI view-assets prerequisite — 2026-11-29
 
-CI Laravel HTTP tests require public/build/manifest.json in their own job workspace. Build assets there; do not hide rendering failures by skipping view tests.
+CI Laravel HTTP tests require public/build/manifest.json in their own job workspace. Build assets there; do not hide rendering failures by skipping view tests. Bootstrap seeder tests must control and restore $_ENV, $_SERVER and getenv consistently; production CoreRoleSeeder authorization is unchanged.
 
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 

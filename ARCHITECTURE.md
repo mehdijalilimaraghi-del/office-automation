@@ -1,6 +1,6 @@
 ## CI view-assets prerequisite — 2026-11-29
 
-GitHub PHP/frontend jobs are isolated. The PHP job now builds Vite assets locally so full HTTP view tests resolve the manifest; SQL Server and existing authorization assertions remain unchanged.
+GitHub PHP/frontend jobs are isolated. The PHP job now builds Vite assets locally so full HTTP view tests resolve the manifest; SQL Server and existing authorization assertions remain unchanged. CoreRoleSeeder production code is untouched; tests now override/restore all environment readers instead of putenv alone.
 
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 

@@ -1,6 +1,6 @@
 ## CI view-assets prerequisite — 2026-11-29
 
-HTTP acceptance checks must exercise pages with their required built assets; the CI correction changes no product behavior.
+HTTP acceptance checks must exercise pages with their required built assets; the CI correction changes no product behavior. The bootstrap test fixture correction does not change administrator creation, account status checks or permissions.
 
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 

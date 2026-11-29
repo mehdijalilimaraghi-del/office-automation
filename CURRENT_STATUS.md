@@ -1,6 +1,6 @@
 ## CI view-assets prerequisite — 2026-11-29
 
-GitHub CI had a pre-existing ViteManifestNotFoundException (also present on the previous commit): PHP and frontend jobs have isolated workspaces. The PHP job now builds its own assets before running the unchanged full Laravel suite; remote verification is pending.
+GitHub CI had a pre-existing ViteManifestNotFoundException (also present on the previous commit): PHP and frontend jobs have isolated workspaces. The PHP job now builds its own assets before running the unchanged full Laravel suite; remote verification is pending. The asset fix leaves one pre-existing bootstrap-fixture failure in CI (558 pass). Reproduced locally with empty dotenv superglobals, then corrected the test-only environment setup/restoration; focused3/7 passes under that reproduction. Full/remote rerun follows.
 
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 

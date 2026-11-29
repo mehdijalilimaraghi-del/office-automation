@@ -1,6 +1,6 @@
 ## CI view-assets prerequisite — 2026-11-29
 
-The CI asset prerequisite is corrected as part of the V4 validation gate; all remaining V4 product scope stays unchanged.
+The CI asset prerequisite is corrected as part of the V4 validation gate; all remaining V4 product scope stays unchanged. CI closeout also corrects the bootstrap test fixture across dotenv/process environment precedence; no product/security-policy change.
 
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 

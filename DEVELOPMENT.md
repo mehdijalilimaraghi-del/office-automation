@@ -1,6 +1,6 @@
 ## CI view-assets prerequisite — 2026-11-29
 
-The CI PHP job installs Node22/npm10.9.4 and builds assets before php artisan test. A successful frontend job does not provide files to the PHP job. Previous CI failures show ViteManifestNotFoundException; keep full view tests enabled.
+The CI PHP job installs Node22/npm10.9.4 and builds assets before php artisan test. A successful frontend job does not provide files to the PHP job. Previous CI failures show ViteManifestNotFoundException; keep full view tests enabled. To reproduce the CI-only bootstrap fixture failure, initialize both bootstrap keys to empty in $_ENV and $_SERVER before invoking PHPUnit. Before correction:1 failure/3 tests; after correction:3 tests/7 assertions pass. The fixture restores each reader and missing-key state in finally.
 
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 
