@@ -1,3 +1,7 @@
+## CI view-assets prerequisite — 2026-11-29
+
+The CI PHP job installs Node22/npm10.9.4 and builds assets before php artisan test. A successful frontend job does not provide files to the PHP job. Previous CI failures show ViteManifestNotFoundException; keep full view tests enabled.
+
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 
 Use Test-IvrNoInput.ps1 for policy persistence, legacy compatibility, invalid destination rejection, both generated menus and unchanged credentials. With -EngineDirectory it exercises the actual isolated Windows PBX: transfer on first silence, repeat across multiple timeouts and later RFC2833 routing. Run telephony PHP tests, TypeScript/Vite, actual local-editor and rendered UI checks. Physical modem acceptance and complete V4 regression remain separate gates. Test-DesktopOutgoingCall must inject the fake port in both calling and module scope; a global mock alone does not cover the callback invoked from the coordinator. The actual desktop start/tick/stop flow now verifies outgoing media, journal persistence and incoming rearm. Test-IvrNoInputEditor asserts the silence tab exists and selections survive tab switching; rendered UI confirms the fifth tab. Native no-input tests use an audible synthetic WAV and assert repeated active media plus audible RTP during post-answer transfer. Test-OutgoingReplay prevents restart of a completed UUID from stale monitor state while allowing a fresh UUID. Last full SQL Server run:559 tests/3560 assertions; TypeScript/Vite passed.

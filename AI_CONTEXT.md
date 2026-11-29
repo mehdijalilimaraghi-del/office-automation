@@ -1,3 +1,7 @@
+## CI view-assets prerequisite — 2026-11-29
+
+CI Laravel HTTP tests require public/build/manifest.json in their own job workspace. Build assets there; do not hide rendering failures by skipping view tests.
+
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 
 V4 resumed by owner on 2026-11-29. Phone/Aria sleep diagnosis is deferred. IVR silence behavior is explicit: repeat without automatic transfer, or transfer to a selected active extension after one wait. Invalid-input retries/operator are separate. Preserve legacy profiles until explicitly saved; never change accepted modem media settings for routing changes. Outbound calling is opt-in globally and per extension; the new SQL Server column defaults false. Do not claim a modem dial acknowledgement proves remote-human answer, or that simulated modem tests certify real-line outbound behavior.

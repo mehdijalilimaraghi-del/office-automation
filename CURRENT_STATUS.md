@@ -1,3 +1,7 @@
+## CI view-assets prerequisite — 2026-11-29
+
+GitHub CI had a pre-existing ViteManifestNotFoundException (also present on the previous commit): PHP and frontend jobs have isolated workspaces. The PHP job now builds its own assets before running the unchanged full Laravel suite; remote verification is pending.
+
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 
 Owner resumed V4 on 2026-11-29. IVR silence policy is implemented in web/local settings and exported/imported configuration. Structural and native PBX tests pass for first-timeout transfer, repeated silence without transfer, and keypad routing after repetitions; telephony SQL Server tests pass27/235; final full SQL Server suite passes559/3560 and TypeScript/Vite pass. Desktop outbound integration now passes after fixing test port injection in module scope; allowed/denied native SIP and incoming rearm are verified with a simulated modem. Web outbound policy and per-extension permission are implemented with an additive default-false SQL Server migration. Audible post-answer transfer ringback is verified by native RTP samples. Full V4 remains in progress: scenarios/voicemail, shared history/directory/identity and fax delivery are not complete. The runtime also guards completed channel IDs against stale request snapshots (deterministic replay regression). Final extracted-package native desktop, standalone calling and editors pass; physical modem acceptance remains pending. No server deployment performed.

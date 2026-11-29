@@ -1,3 +1,7 @@
+## CI view-assets prerequisite — 2026-11-29
+
+HTTP acceptance checks must exercise pages with their required built assets; the CI correction changes no product behavior.
+
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 
 A caller who enters no digits can either hear the greeting repeatedly, without automatic transfer, or be transferred to a configured active extension after the first input timeout. This destination is independent from the operator used after invalid input. Repetition remains subject to the existing overall call-duration limit. Existing saved behavior is retained until settings are explicitly saved. External calls require both global activation and permission on the originating extension; one analog channel remains shared with inbound voice and future fax. Ringing a selected extension after answering the external caller must provide audible ringback.

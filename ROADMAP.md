@@ -1,3 +1,7 @@
+## CI view-assets prerequisite — 2026-11-29
+
+The CI asset prerequisite is corrected as part of the V4 validation gate; all remaining V4 product scope stays unchanged.
+
 ## V4 resume and explicit IVR silence policy — 2026-11-29
 
 V4 continuation is active again (owner instruction 2026-11-29); Android background-connectivity diagnosis is deferred. IVR no-input repeat/transfer is implemented and automated native routing checks pass. Desktop outbound integration and web per-extension policy now pass automated tests, with real-line owner acceptance pending. Complete remaining call scenarios/voicemail, private history/directory/caller identity and fax send/receive with Secretariat delivery before declaring V4 complete.
