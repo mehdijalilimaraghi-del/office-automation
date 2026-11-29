@@ -1,3 +1,7 @@
+## Private telephony history and approved ownership — 2026-11-29
+
+Approved telephony history policy: personal owner and system administrator; department-owned extensions additionally allow the active manager and an explicitly assigned active member of that department. Ordinary membership and being the caller do not allow listening to another mailbox. Ownership comes from the immutable configuration revision at call time, never the current number assignee. Server intake/UI implemented; Windows durable capture/upload and full V4 remain unfinished.
+
 ## CI view-assets prerequisite — 2026-11-29
 
 CI Laravel HTTP tests require public/build/manifest.json in their own job workspace. Build assets there; do not hide rendering failures by skipping view tests. Bootstrap seeder tests must control and restore $_ENV, $_SERVER and getenv consistently; production CoreRoleSeeder authorization is unchanged.

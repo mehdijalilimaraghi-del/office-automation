@@ -1,3 +1,7 @@
+## Private telephony history and approved ownership — 2026-11-29
+
+CallHistoryTest covers paired/revoked device authorization, approved revision, explicit recording choice, invalid WAV, duplicate/conflicting retries, private metadata/audio, old owner after number reassignment, internal caller versus recipient mailbox, unit manager/responsible membership revocation, assignment boundaries, outgoing permission/status truth and module disablement. Focused telephony:37 tests/388 assertions passed after actual asset build; npm run build includes TypeScript and passed. Full SQL Server regression also passed:568 tests/3711 assertions. Never represent this server-only phase as end-to-end message delivery.
+
 ## CI view-assets prerequisite — 2026-11-29
 
 The CI PHP job installs Node22/npm10.9.4 and builds assets before php artisan test. A successful frontend job does not provide files to the PHP job. Previous CI failures show ViteManifestNotFoundException; keep full view tests enabled. To reproduce the CI-only bootstrap fixture failure, initialize both bootstrap keys to empty in $_ENV and $_SERVER before invoking PHPUnit. Before correction:1 failure/3 tests; after correction:3 tests/7 assertions pass. The fixture restores each reader and missing-key state in finally.

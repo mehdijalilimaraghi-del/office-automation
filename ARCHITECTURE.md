@@ -1,3 +1,7 @@
+## Private telephony history and approved ownership — 2026-11-29
+
+TelephonyAccessService scopes history and separately mailbox audio; CallCompletionService accepts authenticated device completions against persisted ConfigurationRevision manifests. CallRecord stores historical ownership and payload digest; private WAV files are served through authorized controllers. UnitResponsibility uses live Core department membership. NotificationService exposes a typed voicemail notification boundary. Additive migration2026_11_29_120000 creates history/revision/responsibility tables; historical owner IDs deliberately avoid SQL Server cascade paths and preserve records across Core deletion. Windows integration is not yet implemented.
+
 ## CI view-assets prerequisite — 2026-11-29
 
 GitHub PHP/frontend jobs are isolated. The PHP job now builds Vite assets locally so full HTTP view tests resolve the manifest; SQL Server and existing authorization assertions remain unchanged. CoreRoleSeeder production code is untouched; tests now override/restore all environment readers instead of putenv alone.

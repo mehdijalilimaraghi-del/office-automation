@@ -1,3 +1,7 @@
+## Private telephony history and approved ownership — 2026-11-29
+
+The owner approved personal extension ownership and administrator access; department mailbox access belongs to its current active manager and an explicitly designated active department member. A department manager assigns or clears the responsible member for that department. Removing membership immediately revokes delegated access. Reassigning a telephone number must not transfer historical private messages. Only explicit caller choice permits voicemail recording; general call recording is excluded.
+
 ## CI view-assets prerequisite — 2026-11-29
 
 HTTP acceptance checks must exercise pages with their required built assets; the CI correction changes no product behavior. The bootstrap test fixture correction does not change administrator creation, account status checks or permissions.

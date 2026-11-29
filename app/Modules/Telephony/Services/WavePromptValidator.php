@@ -11,6 +11,12 @@ final class WavePromptValidator
 {
     public function validate(UploadedFile $file): void
     {
+        $this->inspect($file);
+    }
+
+    /** @return array{seconds: float, rate: int, channels: int} */
+    public function inspect(UploadedFile $file): array
+    {
         $stream = fopen($file->getRealPath(), 'rb');
         if ($stream === false) {
             $this->invalid();
@@ -47,6 +53,8 @@ final class WavePromptValidator
                 || $dataSize > $format['rate'] * $format['channels'] * 2 * 600) {
                 $this->invalid();
             }
+
+            return ['seconds' => $dataSize / ($format['rate'] * $format['channels'] * 2), 'rate' => $format['rate'], 'channels' => $format['channels']];
         } finally {
             fclose($stream);
         }

@@ -6,6 +6,7 @@ namespace App\Modules\Telephony\Services;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use App\Modules\Telephony\Models\ConfigurationRevision;
 
 class PbxConfigurationArchive
 {
@@ -22,7 +23,11 @@ class PbxConfigurationArchive
         $json = json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         $audioHash = $audio === null ? '' : hash('sha256', $audio);
 
-        return ['json' => $json, 'audio' => $audio, 'revision' => hash('sha256', $json."\n".$audioHash)];
+        $revision = hash('sha256', $json."\n".$audioHash);
+        // Retain the approved ownership mapping for delayed/offline call delivery.
+        ConfigurationRevision::query()->firstOrCreate(['revision' => $revision], ['manifest' => $manifest]);
+
+        return ['json' => $json, 'audio' => $audio, 'revision' => $revision];
     }
 
     public function build(array $snapshot): string

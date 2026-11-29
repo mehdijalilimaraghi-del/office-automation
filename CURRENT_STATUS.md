@@ -1,3 +1,7 @@
+## Private telephony history and approved ownership — 2026-11-29
+
+Implemented private call-history/mailbox server intake and pages, explicit manager assignment of a unit telephone responsible, immutable configuration ownership, authenticated device intake, idempotent reports and private WAV delivery. Focused SQL Server tests:37 tests/388 assertions passed; TypeScript/Vite passed. Full SQL Server regression passed:568 tests/3711 assertions. No Windows call capture/upload is connected yet, so this is infrastructure, not a working end-to-end mailbox. Local additive history migration applied; no production migration/deploy. Earlier CI commit52aaed3d completed successfully.
+
 ## CI view-assets prerequisite — 2026-11-29
 
 GitHub CI had a pre-existing ViteManifestNotFoundException (also present on the previous commit): PHP and frontend jobs have isolated workspaces. The PHP job now builds its own assets before running the unchanged full Laravel suite; remote verification is pending. The asset fix leaves one pre-existing bootstrap-fixture failure in CI (558 pass). Reproduced locally with empty dotenv superglobals, then corrected the test-only environment setup/restoration; focused3/7 passes under that reproduction. Full/remote rerun follows.

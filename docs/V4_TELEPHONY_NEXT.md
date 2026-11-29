@@ -31,6 +31,10 @@ Status: V4 resumed on 2026-11-29. Controlled outbound voice, web/local per-exten
 - Fax shares the single analog line with voice. Wait for a free line; never seize it from an ongoing call. Validate actual device fax class/provider behavior rather than assuming the accepted G.711 voice path guarantees fax reliability.
 - Acceptance: native synthetic tests followed by owner-controlled real send/receive, multi-page content, busy/no-answer, cancellation/retry, Secretariat authorization, missing department, offline retention, duplicate delivery and content integrity. No real paid test transmission without a user-selected destination.
 
+## Mailbox/history access decision — approved 2026-11-29
+
+The owner selected personal-extension owner + department manager/designated responsible + system administrator. Personal mailbox content belongs to the personal extension owner and administrators; department mailbox content belongs to the current active department manager and explicitly designated active member, plus administrators. Ordinary department membership alone grants no mailbox/history access. A caller's access to their call-history row does not grant access to another person's voicemail attachment. Preserve historical ownership when extension numbers are reassigned; resolve ownership from the approved configuration revision, not from the current number mapping. Assigning/removing the department responsible must be authorized for that department and revoke access promptly.
+
 ## Product/version boundary
 The roadmap previously limited V4's phonebook to extensions and deferred customer lookups to V8. The owner now explicitly requests a basic directory and caller-name lookup from existing organization/contact records in V4. This is a Core directory projection, not a dependency on future CRM. CRM profiles, customer-linked history and business workflow integration remain V8.
 

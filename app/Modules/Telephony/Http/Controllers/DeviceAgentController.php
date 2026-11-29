@@ -6,6 +6,8 @@ namespace App\Modules\Telephony\Http\Controllers;
 
 use App\Modules\Telephony\Models\Device;
 use App\Modules\Telephony\Services\PbxConfigurationArchive;
+use App\Modules\Telephony\Services\CallCompletionService;
+use App\Modules\Telephony\Http\Requests\StoreCallCompletionRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +16,14 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DeviceAgentController
 {
+    public function completion(StoreCallCompletionRequest $request, CallCompletionService $service): JsonResponse
+    {
+        $record = $service->receive($request->attributes->get('telephony_device'), $request->validated(), $request->file('audio'));
+
+        return response()->json(['external_id' => $record->external_id, 'record_id' => $record->id, 'delivered' => true])
+            ->header('Cache-Control', 'no-store');
+    }
+
     public function pair(Request $request): JsonResponse
     {
         $data = $request->validate([

@@ -1,3 +1,7 @@
+## Private telephony history and approved ownership — 2026-11-29
+
+History/mailbox server authorization and intake are implemented under the approved owner/department-manager/responsible/administrator policy. Next integrate durable Windows call completion capture, independent local mailbox and acknowledged retry upload; then complete configurable scenarios, directory/caller identity and fax send/receive to Secretariat. Full V4 completion and real-device acceptance remain required.
+
 ## CI view-assets prerequisite — 2026-11-29
 
 The CI asset prerequisite is corrected as part of the V4 validation gate; all remaining V4 product scope stays unchanged. CI closeout also corrects the bootstrap test fixture across dotenv/process environment precedence; no product/security-policy change.

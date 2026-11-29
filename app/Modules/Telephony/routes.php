@@ -4,9 +4,18 @@ use App\Modules\Telephony\Http\Controllers\DeviceAgentController;
 use App\Modules\Telephony\Http\Controllers\DeviceController;
 use App\Modules\Telephony\Http\Controllers\ModemController;
 use App\Modules\Telephony\Http\Controllers\PbxController;
+use App\Modules\Telephony\Http\Controllers\CallRecordController;
+use App\Modules\Telephony\Http\Controllers\UnitTelephonyController;
 use App\Modules\Telephony\Http\Middleware\AuthenticateTelephonyDevice;
 use App\Modules\Telephony\Http\Middleware\EnsureTelephonyEnabled;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'can:telephony.access'])->prefix('telephony')->name('telephony.')->group(function (): void {
+    Route::get('/calls', [CallRecordController::class, 'index'])->name('calls.index');
+    Route::get('/calls/{record}/voicemail', [CallRecordController::class, 'voicemail'])->whereNumber('record')->name('calls.voicemail');
+    Route::get('/unit-settings', [UnitTelephonyController::class, 'index'])->name('unit-settings');
+    Route::put('/unit-settings/{department}', [UnitTelephonyController::class, 'update'])->whereNumber('department')->name('unit-settings.update');
+});
 
 Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'can:telephony.manage'])->prefix('telephony')->name('telephony.')->group(function (): void {
     Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');
@@ -36,5 +45,6 @@ Route::middleware([EnsureTelephonyEnabled::class, 'throttle:12,1'])
 Route::middleware([EnsureTelephonyEnabled::class, AuthenticateTelephonyDevice::class, 'throttle:120,1'])
     ->prefix('telephony/agent')->name('telephony.agent.')->group(function (): void {
         Route::post('/heartbeat', [DeviceAgentController::class, 'heartbeat'])->name('heartbeat');
+        Route::post('/completions', [DeviceAgentController::class, 'completion'])->name('completions');
         Route::get('/configuration', [DeviceAgentController::class, 'configuration'])->name('configuration');
     });

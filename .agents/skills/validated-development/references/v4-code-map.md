@@ -132,3 +132,9 @@ Use the local Graphify graph to trace VoiceSession, ModemLineEcho, ModemGreeting
 ## Continuous receiver
 
 Start-OfficeTelephony.cmd selects ReceiveCalls in Start-ModemBridge.ps1. VoiceSession.ForIncomingCalls and IncomingReception own long-call limits and safe rearm decisions. Test-IncomingReceiver exercises real-DSP fake sessions; Test-IncomingReceiverUi executes actual UI handlers without hardware; native Test-ModemBridge -Receiver uses two calls against one PBX. UI timers must restart on rearm and skip already completed sessions while the rearm deadline is pending. Private local journals are not web call history. Physical caller-disconnect/long-run acceptance and the rest of V4 remain pending.
+
+## Private history and unit responsibility — 2026-11-29
+
+- Server: TelephonyAccessService, CallCompletionService, ConfigurationRevision/CallRecord/UnitResponsibility, CallRecordController and UnitTelephonyController. Device completion route is token-authenticated; private audio uses mailbox-only authorization.
+- UI: Telephony/Calls.vue and UnitSettings.vue; shared telephony_access capability exposes history without management permissions. CallHistoryTest covers historical ownership, idempotence, assignment and private audio.
+- Windows CDR capture, local mailbox and retry upload remain pending. Do not infer completed delivery from server intake tests.

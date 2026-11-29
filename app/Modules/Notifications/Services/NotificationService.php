@@ -8,10 +8,18 @@ use App\Models\User;
 use App\Modules\Notifications\Notifications\TaskNotification;
 use App\Modules\Notifications\Notifications\CorrespondenceNotification;
 use App\Modules\Correspondence\Models\Correspondence;
+use App\Modules\Notifications\Notifications\TelephonyNotification;
 use App\Modules\Tasks\Models\Task;
 
 final class NotificationService
 {
+    public function telephonyVoicemail(User $recipient, int $recordId, string $extension): void
+    {
+        if ($recipient->isActive()) {
+            $recipient->notify(new TelephonyNotification($recordId, $extension));
+        }
+    }
+
     public function taskAssigned(Task $task, User $recipient, string $type = 'task_assigned'): void
     {
         $recipient->notify(new TaskNotification(
