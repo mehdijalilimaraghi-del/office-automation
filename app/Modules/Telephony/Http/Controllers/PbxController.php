@@ -9,6 +9,7 @@ use App\Core\Settings\Services\SystemSettingsService;
 use App\Models\User;
 use App\Modules\Telephony\Models\Extension;
 use App\Modules\Telephony\Services\PbxConfigurationService;
+use App\Modules\Telephony\Services\FaxConfigurationService;
 use App\Modules\Telephony\Services\WavePromptValidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,6 +49,9 @@ class PbxController
             if ($data['number'] !== $extension->number || ! $data['is_active']) {
                 $configuration->assertNotRouted($extension->number);
             }
+            if ($extension->owner_type === 'user' && $data['owner_type'] !== 'user') {
+                $configuration->assertNotGroupMember($extension->number);
+            }
             $extension->update($data);
         });
 
@@ -64,9 +68,20 @@ class PbxController
             'department_id' => ['nullable', 'required_if:owner_type,department', 'prohibited_unless:owner_type,department', Rule::exists('departments', 'id')->where('is_active', true)],
             'is_active' => ['required', 'boolean'],
             'allow_outbound' => ['sometimes', 'required', 'boolean'],
+            'ring_strategy' => ['sometimes', 'required', Rule::in(['single', 'simultaneous', 'sequential', 'queue'])],
+            'queue_wait_seconds' => ['sometimes', 'integer', 'between:5,600'],
+            'ring_members' => ['sometimes', 'array', 'max:10'],
+            'ring_members.*' => ['required', 'string', 'distinct', Rule::exists('telephony_extensions', 'number')->where('is_active', true)->where('owner_type', 'user')],
         ]);
         $data['user_id'] = $data['owner_type'] === 'user' ? $data['user_id'] : null;
         $data['department_id'] = $data['owner_type'] === 'department' ? $data['department_id'] : null;
+        $data['ring_strategy'] ??= $extension?->ring_strategy ?? 'single';
+        $data['ring_members'] ??= $extension?->ring_members ?? [];
+        if ($data['ring_strategy'] === 'single') {
+            $data['ring_members'] = [];
+        } elseif ($data['owner_type'] !== 'department' || count($data['ring_members']) < 1 || in_array($data['number'], $data['ring_members'], true)) {
+            throw ValidationException::withMessages(['ring_members' => 'گروه زنگ متعلق به داخلی واحد است؛ حداقل یک داخلی شخصیِ متفاوت انتخاب کنید.']);
+        }
 
         return $data;
     }
@@ -88,11 +103,13 @@ class PbxController
     public function ivr(PbxConfigurationService $configuration): Response
     {
         $menu = $configuration->menu();
+        $fax = app(FaxConfigurationService::class)->settings();
         unset($menu['audio_path']);
 
         return Inertia::render('Telephony/Ivr', [
             'menu' => $menu,
             'extensions' => Extension::query()->where('is_active', true)->orderBy('number')->get(['number', 'label']),
+            'faxDestination' => $fax['enabled'] ? ['number' => $fax['number'], 'label' => 'دریافت فکس دبیرخانه'] : null,
         ]);
     }
 
@@ -121,7 +138,7 @@ class PbxController
             'choices' => ['present', 'array', 'max:10'],
             'choices.*' => ['required', 'array:digit,number'],
             'choices.*.digit' => ['required', 'string', 'regex:/\A[0-9]\z/', 'distinct'],
-            'choices.*.number' => ['required', 'string', Rule::exists('telephony_extensions', 'number')->where('is_active', true)],
+            'choices.*.number' => ['required', 'string', Rule::in($configuration->destinations())],
             'audio' => ['nullable', 'file', 'max:20480'],
         ]);
         $existing = $configuration->menu();
@@ -174,7 +191,13 @@ class PbxController
                 abort_unless(Storage::disk('local')->exists($menu['audio_path']), 409, 'فایل راهنما در دسترس نیست؛ دوباره بارگذاری کنید.');
                 $zip->addFile(Storage::disk('local')->path($menu['audio_path']), 'greeting.wav');
             }
-            foreach (['Apply-OfficeConfig.ps1', 'Apply-OfficeConfig.cmd', 'PbxLab.psm1', 'freeswitch.template.xml', 'Normalize-Prompt.cs', 'Start-PbxLab.ps1', 'Start-PbxLab.cmd', 'Stop-PbxLab.ps1', 'Stop-PbxLab.cmd', 'Configure-PbxLab.ps1', 'Collect-PbxLabDiagnostics.ps1', 'Collect-PbxLabDiagnostics.cmd', 'README.fa.md'] as $name) {
+            foreach (app(\App\Modules\Telephony\Services\CallFlowService::class)->audio() as $role => $asset) {
+                abort_unless(in_array($role, \App\Modules\Telephony\Services\CallFlowService::ROLES, true) && Storage::disk('local')->exists($asset['path']), 409);
+                if (! $zip->addFile(Storage::disk('local')->path($asset['path']), $role.'.wav')) {
+                    throw new \RuntimeException('Scenario audio unavailable');
+                }
+            }
+            foreach (['Apply-OfficeConfig.ps1', 'Apply-OfficeConfig.cmd', 'PbxLab.psm1', 'freeswitch.template.xml', 'timezones.conf.xml', 'Normalize-Prompt.cs', 'Start-PbxLab.ps1', 'Start-PbxLab.cmd', 'Stop-PbxLab.ps1', 'Stop-PbxLab.cmd', 'Configure-PbxLab.ps1', 'Collect-PbxLabDiagnostics.ps1', 'Collect-PbxLabDiagnostics.cmd', 'README.fa.md'] as $name) {
                 if (! $zip->addFile(base_path('tools/WindowsTelephony/PbxLab/'.$name), $name)) {
                     throw new \RuntimeException('Configuration helper file unavailable');
                 }

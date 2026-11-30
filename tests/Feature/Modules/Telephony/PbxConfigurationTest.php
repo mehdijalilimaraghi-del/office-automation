@@ -120,6 +120,7 @@ class PbxConfigurationTest extends TestCase
             $this->assertStringNotContainsString('audio_path', json_encode($manifest));
             $this->assertNotFalse($zip->getFromName('greeting.wav'));
             $this->assertNotFalse($zip->getFromName('Apply-OfficeConfig.ps1'));
+            $this->assertStringContainsString('name="Asia/Tehran"', $zip->getFromName('timezones.conf.xml'));
         } finally {
             $zip->close();
             @unlink($file);

@@ -47,6 +47,7 @@ const props = defineProps<{
     taskId?: number | null;
     sourceCorrespondenceId?: number | null;
     sourceCorrespondence?: ReplyOption | null;
+    preparedPdf?: { token: string; name: string; preview_url: string } | null;
 }>();
 
 const relatedSearchQuery = ref('');
@@ -100,9 +101,9 @@ function selectRelatedLetter(letter: ReplyOption): void {
     relatedSearchResults.value = [];
 }
 const scannerLoading = ref(false);
-const scannerMessage = ref('');
-const scannerFileName = ref('');
-const scannerPreviewUrl = ref('');
+const scannerMessage = ref(props.preparedPdf ? 'فایل فکس آماده است؛ اطلاعات نامه را بررسی و تکمیل کنید. هنوز نامه‌ای ثبت نشده است.' : '');
+const scannerFileName = ref(props.preparedPdf?.name ?? '');
+const scannerPreviewUrl = ref(props.preparedPdf?.preview_url ?? '');
 const scannerPreviewOpen = ref(false);
 const scannerPreviewCanConfirm = ref(false);
 const scannerSession = ref<{ token: string; uploadUrl: string; statusUrl: string } | null>(null);
@@ -120,7 +121,7 @@ const appendixImagesProcessing = ref(false);
 const preparingImages = computed(() => bodyImagesProcessing.value || appendixImagesProcessing.value);
 const form = useForm({
     source_correspondence_id: props.sourceCorrespondenceId ?? null,
-    type: existing?.type ?? props.types[0]?.value ?? 'internal',
+    type: existing?.type ?? (props.preparedPdf ? 'incoming' : props.types[0]?.value ?? 'internal'),
     created_department_id: existing?.created_department_id ?? props.createdDepartment?.id ?? '' as number | '',
     classification: existing?.classification ?? 'ordinary',
     subject: existing?.subject ?? '',
@@ -143,7 +144,7 @@ const form = useForm({
     reply_to_ids: existing?.related_letters?.map((letter) => letter.id) ?? (props.sourceCorrespondence ? [props.sourceCorrespondence.id] : []) as number[],
     task_id: props.taskId ?? '' as number | '',
     original_letters: [] as File[],
-    scanner_upload_token: '',
+    scanner_upload_token: props.preparedPdf?.token ?? '',
     attachments: [] as File[],
     appendix_files: [] as File[],
 });
@@ -355,7 +356,7 @@ async function prepareScannerSession(): Promise<void> {
 }
 
 onMounted(() => {
-    if (!props.isEditing && form.type === 'incoming') void prepareScannerSession();
+    if (!props.isEditing && !props.preparedPdf && form.type === 'incoming') void prepareScannerSession();
 });
 
 onBeforeUnmount(() => {

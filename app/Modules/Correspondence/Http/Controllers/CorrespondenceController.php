@@ -673,6 +673,20 @@ class CorrespondenceController extends Controller
         return response()->json(['data' => $letters]);
     }
 
+    private function preparedIncomingPdf(Request $request, CorrespondenceAccessService $access): ?array
+    {
+        if (! $request->filled('prepared_pdf')) {
+            return null;
+        }
+        abort_unless($access->canCreateType(Correspondence::TYPE_INCOMING, $request->user()), 403);
+        $token = (string) $request->query('prepared_pdf');
+        abort_unless(preg_match('/\A[a-zA-Z0-9]{64}\z/', $token), 404);
+        $upload = app(ScannerStagingService::class)->readyUpload('correspondence', $token, $request->user());
+        abort_unless($upload, 404);
+
+        return ['token' => $token, 'name' => $upload['original_name'], 'preview_url' => route('correspondence.scanner.preview', $token)];
+    }
+
     public function create(Request $request, CorrespondenceAccessService $access, SystemSettingsService $settings): Response
     {
         $types = array_values(array_filter([
@@ -735,6 +749,7 @@ class CorrespondenceController extends Controller
 
         return Inertia::render('Correspondence/Create', [
             'isEditing' => false,
+            'preparedPdf' => $this->preparedIncomingPdf($request, $access),
             'taskId' => $taskId,
             'sourceCorrespondenceId' => $sourceCorrespondenceId,
             'sourceCorrespondence' => $sourceCorrespondence === null ? null : [

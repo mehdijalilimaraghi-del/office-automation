@@ -5,7 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TelephonyNav from '@/Components/TelephonyNav.vue';
 import { Download, Plus, Trash2, Volume2 } from '@lucide/vue';
 type Menu = { enabled: boolean; timeout_seconds: number; retries: number; operator_number: string | null; no_input_action: 'repeat' | 'transfer' | 'legacy'; no_input_number: string | null; choices: { digit: string; number: string }[]; audio_name: string | null };
-const props = defineProps<{ menu: Menu; extensions: { number: string; label: string }[] }>();
+const props = defineProps<{ menu: Menu; extensions: { number: string; label: string }[]; faxDestination: { number: string; label: string } | null }>();
 const form = useForm({ enabled: props.menu.enabled, timeout_seconds: props.menu.timeout_seconds, retries: props.menu.retries, operator_number: props.menu.operator_number, no_input_action: props.menu.no_input_action === 'repeat' ? 'repeat' : 'transfer', no_input_number: props.menu.no_input_number ?? props.menu.operator_number, choices: props.menu.choices.map(choice => ({ ...choice })), audio: null as File | null });
 const selectedAudioUrl = ref<string | null>(null);
 watch(() => form.audio, file => {
@@ -43,7 +43,7 @@ function fileChanged(event: Event): void { form.audio = (event.target as HTMLInp
                 <p v-if="!form.choices.length" class="rounded-xl bg-slate-50 p-5 text-sm leading-7 text-slate-500">کلیدی تعریف نشده است. تماس‌گیرنده می‌تواند شماره کامل داخلی را وارد کند.</p>
                 <div v-for="(choice, index) in form.choices" :key="index" class="flex flex-wrap items-end gap-3 rounded-xl border bg-slate-50 p-4">
                     <label class="text-sm">کلید<select v-model="choice.digit" class="mt-2 block w-20 rounded-xl border-slate-300"><option v-for="digit in 10" :key="digit" :value="String(digit-1)">{{ digit-1 }}</option></select></label>
-                    <label class="min-w-40 flex-1 text-sm">مقصد<select v-model="choice.number" required class="mt-2 block w-full rounded-xl border-slate-300"><option value="" disabled>انتخاب داخلی</option><option v-for="extension in extensions" :key="extension.number" :value="extension.number">{{ extension.number }} — {{ extension.label }}</option></select></label>
+                    <label class="min-w-40 flex-1 text-sm">مقصد<select v-model="choice.number" required class="mt-2 block w-full rounded-xl border-slate-300"><option value="" disabled>انتخاب داخلی</option><option v-for="extension in extensions" :key="extension.number" :value="extension.number">{{ extension.number }} — {{ extension.label }}</option><option v-if="faxDestination" :value="faxDestination.number">{{ faxDestination.number }} — {{ faxDestination.label }}</option></select></label>
                     <button type="button" :aria-label="'حذف کلید '+choice.digit" class="min-h-11 rounded-xl border border-red-100 p-3 text-red-700" @click="form.choices.splice(index, 1)"><Trash2 class="size-4" /></button>
                 </div>
             </section>

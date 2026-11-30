@@ -13,6 +13,12 @@ use App\Modules\Tasks\Models\Task;
 
 final class NotificationService
 {
+    public function faxReceived(User $recipient, int $faxId, int $pages): void
+    {
+        if ($recipient->isActive()) {
+            $recipient->notify(new \App\Modules\Notifications\Notifications\FaxNotification($faxId, $pages));
+        }
+    }
     public function telephonyVoicemail(User $recipient, int $recordId, string $extension): void
     {
         if ($recipient->isActive()) {

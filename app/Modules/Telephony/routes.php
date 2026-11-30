@@ -12,12 +12,19 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'can:telephony.access'])->prefix('telephony')->name('telephony.')->group(function (): void {
     Route::get('/calls', [CallRecordController::class, 'index'])->name('calls.index');
+    Route::get('/directory', [\App\Modules\Telephony\Http\Controllers\DirectoryController::class, 'index'])->name('directory');
     Route::get('/calls/{record}/voicemail', [CallRecordController::class, 'voicemail'])->whereNumber('record')->name('calls.voicemail');
     Route::get('/unit-settings', [UnitTelephonyController::class, 'index'])->name('unit-settings');
     Route::put('/unit-settings/{department}', [UnitTelephonyController::class, 'update'])->whereNumber('department')->name('unit-settings.update');
 });
 
 Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'can:telephony.manage'])->prefix('telephony')->name('telephony.')->group(function (): void {
+    Route::get('/fax-settings', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'settings'])->name('fax-settings');
+    Route::post('/fax-settings', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'saveSettings'])->name('fax-settings.save');
+    Route::get('/scenarios', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'index'])->name('scenarios');
+    Route::post('/scenarios', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'save'])->name('scenarios.save');
+    Route::get('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'audio'])->name('scenarios.audio');
+    Route::post('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'upload'])->name('scenarios.audio.save');
     Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::post('/devices', [DeviceController::class, 'store'])->name('devices.store');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
@@ -45,6 +52,25 @@ Route::middleware([EnsureTelephonyEnabled::class, 'throttle:12,1'])
 Route::middleware([EnsureTelephonyEnabled::class, AuthenticateTelephonyDevice::class, 'throttle:120,1'])
     ->prefix('telephony/agent')->name('telephony.agent.')->group(function (): void {
         Route::post('/heartbeat', [DeviceAgentController::class, 'heartbeat'])->name('heartbeat');
+        Route::get('/caller-directory', [DeviceAgentController::class, 'callerDirectory'])->name('caller-directory');
         Route::post('/completions', [DeviceAgentController::class, 'completion'])->name('completions');
+        Route::post('/faxes', [DeviceAgentController::class, 'faxCompletion'])->name('faxes');
+        Route::post('/fax-jobs/claim', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'claim'])->name('fax-jobs.claim');
+        Route::get('/fax-jobs/{job}/source', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'source'])->whereNumber('job')->name('fax-jobs.source');
+        Route::post('/fax-jobs/{job}/start', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'start'])->whereNumber('job')->name('fax-jobs.start');
+        Route::post('/fax-jobs/{job}/complete', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'complete'])->whereNumber('job')->name('fax-jobs.complete');
         Route::get('/configuration', [DeviceAgentController::class, 'configuration'])->name('configuration');
+        Route::get('/prompts/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'audio'])->name('prompts');
     });
+
+Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'can:telephony.fax'])->prefix('telephony/faxes')->name('telephony.faxes.')->group(function (): void {
+    Route::get('/', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'index'])->name('index');
+    Route::get('/dispatch', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'index'])->name('dispatch');
+    Route::post('/dispatch', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'store'])->name('dispatch.store');
+    Route::post('/dispatch/{job}/cancel', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'cancel'])->whereNumber('job')->name('dispatch.cancel');
+    Route::post('/dispatch/{job}/resolve', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'resolve'])->whereNumber('job')->name('dispatch.resolve');
+    Route::post('/dispatch/{job}/retry', [\App\Modules\Telephony\Http\Controllers\FaxDispatchController::class, 'retry'])->whereNumber('job')->name('dispatch.retry');
+    Route::get('/{fax}', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'show'])->whereNumber('fax')->name('show');
+    Route::get('/{fax}/document', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'document'])->whereNumber('fax')->name('document');
+    Route::post('/{fax}/prepare-letter', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'prepareLetter'])->whereNumber('fax')->name('prepare-letter');
+});

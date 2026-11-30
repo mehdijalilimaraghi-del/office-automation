@@ -85,6 +85,7 @@ final class CallCompletionService
                     'external_id' => $canonical['external_id'], 'device_id' => $device->id, 'configuration_revision_id' => $revision->id,
                     'direction' => $data['direction'], 'result' => $data['result'], ...$owners,
                     'caller_number' => $data['caller_number'] ?? null, 'dialed_number' => $data['dialed_number'] ?? null,
+                    'caller_name' => $data['direction'] === 'incoming' ? app(\App\Core\ExternalParties\Services\PhoneIdentityService::class)->findUnique($data['caller_number'] ?? null)['name'] ?? null : null,
                     'started_at' => $start->setTimezone(config('app.timezone')), 'ended_at' => $end->setTimezone(config('app.timezone')),
                     'duration_seconds' => $duration, 'connected_seconds' => $data['connected_seconds'],
                     'voicemail_path' => $path ?: null, 'voicemail_sha256' => $audioHash,

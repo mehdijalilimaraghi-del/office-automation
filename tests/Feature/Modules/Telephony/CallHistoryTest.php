@@ -28,6 +28,22 @@ class CallHistoryTest extends TestCase
 
     private string $token;
 
+    public function test_device_caller_directory_is_minimal_authenticated_and_omits_ambiguous_or_inactive_numbers(): void
+    {
+        $organizations = \App\Core\ExternalParties\Models\ExternalOrganization::query();
+        $organizations->create(['name' => 'First', 'phone' => '02112345678', 'status' => 'active']);
+        $organizations->create(['name' => 'Ambiguous', 'phone' => '+98 21 1234 5678', 'status' => 'active']);
+        $organizations->create(['name' => 'Unique', 'phone' => '02122223333', 'status' => 'active']);
+        $organizations->create(['name' => 'Inactive', 'phone' => '02199998888', 'status' => 'inactive']);
+        $this->getJson(route('telephony.agent.caller-directory'))->assertUnauthorized();
+        $response = $this->getJson(route('telephony.agent.caller-directory'), ['Authorization' => 'Bearer '.$this->token])
+            ->assertOk()->assertJsonCount(1, 'entries')->assertJsonPath('entries.0.number', '+982122223333')->assertJsonPath('entries.0.name', 'Unique');
+        $this->assertSame(['number', 'name'], array_keys($response->json('entries.0')));
+        $this->assertNotNull($response->json('expires_at'));
+        config(['telephony.enabled' => false]);
+        $this->getJson(route('telephony.agent.caller-directory'), ['Authorization' => 'Bearer '.$this->token])->assertNotFound();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -224,6 +240,45 @@ class CallHistoryTest extends TestCase
         $this->completion(array_replace($data, ['result' => 'answered']))->assertUnprocessable()->assertJsonValidationErrors('result');
         $this->completion($data)->assertOk();
         $this->assertDatabaseHas('telephony_call_records', ['result' => 'dialed', 'dialed_number' => '02112345678']);
+    }
+
+    public function test_directory_preserves_existing_external_party_permissions(): void
+    {
+        $owner = $this->user();
+        $this->extension($owner);
+        $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'شرکت نمونه', 'phone' => '02112345678', 'status' => 'active']);
+        $this->actingAs($owner)->get(route('telephony.directory'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Telephony/Directory')->where('canViewExternal', false)->has('extensions', 1)->has('contacts', 0));
+        $this->get(route('telephony.directory', ['search' => '۱۰۰۱']))->assertOk()->assertInertia(fn (Assert $page) => $page->has('extensions', 1));
+        $role = Role::query()->create(['name' => 'Directory reader', 'code' => 'directory-reader', 'is_active' => true]);
+        $role->permissions()->attach(Permission::query()->where('code', 'external_parties.view')->firstOrFail()->id, ['scope' => 'organization']);
+        $owner->roles()->attach($role);
+        $this->actingAs($owner->fresh())->get(route('telephony.directory', ['search' => '+982112345678']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('canViewExternal', true)->has('contacts', 1)->where('contacts.0.name', $organization->name)->missing('contacts.0.address')->missing('contacts.0.email'));
+        $organization->update(['status' => 'inactive']);
+        $this->get(route('telephony.directory'))->assertOk()->assertInertia(fn (Assert $page) => $page->has('contacts', 0));
+    }
+
+    public function test_caller_identity_requires_a_unique_normalized_active_number(): void
+    {
+        $directory = app(\App\Core\ExternalParties\Services\PhoneIdentityService::class);
+        $this->assertSame('+982112345678', $directory->normalize('۰۲۱ (۱۲۳۴) ۵۶۷۸'));
+        $this->assertSame('+982112345678', $directory->normalize('0098 21 1234 5678'));
+        $this->assertNull($directory->normalize('private'));
+        $this->assertNull($directory->normalize('02112345678 / 02187654321'));
+        $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'شرکت پاسخگو', 'phone' => '02112345678', 'status' => 'active']);
+        $this->extension($this->user());
+        $data = $this->data($this->revision());
+        $id = $this->completion($data)->assertOk()->json('record_id');
+        $this->assertDatabaseHas('telephony_call_records', ['id' => $id, 'caller_name' => 'شرکت پاسخگو']);
+        $organization->update(['name' => 'نام جدید']);
+        $this->completion($data)->assertOk()->assertJsonPath('record_id', $id);
+        $this->assertDatabaseHas('telephony_call_records', ['id' => $id, 'caller_name' => 'شرکت پاسخگو']);
+        \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'Duplicate', 'phone' => '+98 21 1234 5678', 'status' => 'active']);
+        $this->assertNull($directory->findUnique('02112345678'));
+        $organization->update(['status' => 'inactive']);
+        $this->assertSame('Duplicate', $directory->findUnique('02112345678')['name']);
+        $this->assertNull($directory->findUnique(null));
     }
 
     public function test_inactive_users_and_disabled_module_cannot_read_or_upload(): void

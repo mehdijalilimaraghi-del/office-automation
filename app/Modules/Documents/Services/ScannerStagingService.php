@@ -7,6 +7,7 @@ namespace App\Modules\Documents\Services;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -14,6 +15,26 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ScannerStagingService
 {
+    /** Public staging boundary for an already-authorized incoming PDF; the source is never moved. */
+    public function stagePdf(User $user, UploadedFile $file): string
+    {
+        $this->removeExpiredStagingFiles();
+        validator(['file' => $file], ['file' => ['required', 'file', 'max:20480', 'mimes:pdf']])->validate();
+        $token = Str::random(64);
+        $path = Storage::disk('local')->putFileAs('scanner-staging/'.(int) $user->id, $file, hash('sha256', $token).'.pdf');
+        abort_unless(is_string($path) && $path !== '', 500);
+        try {
+            Cache::put(self::cacheKey('correspondence', $token), [
+                'user_id' => (int) $user->id, 'status' => 'ready', 'created_at' => now()->toIso8601String(),
+                'path' => $path, 'original_name' => Str::limit($file->getClientOriginalName(), 255, ''),
+            ], now()->addMinutes(30));
+        } catch (\Throwable $error) {
+            Storage::disk('local')->delete($path);
+            throw $error;
+        }
+
+        return $token;
+    }
     private static function cacheKey(string $purpose, string $token): string
     {
         return $purpose.'_scanner_upload:'.hash('sha256', $token);

@@ -15,6 +15,7 @@ class TelephonyServiceProvider extends ServiceProvider
     {
         Gate::define('telephony.manage', fn (User $user): bool => $user->isActive() && $user->hasPermission('settings.manage'));
         Gate::define('telephony.access', fn (User $user): bool => app(TelephonyAccessService::class)->canEnter($user));
+        Gate::define('telephony.fax', fn (User $user): bool => app(\App\Modules\Telephony\Services\FaxAccessService::class)->mayRead($user));
         $this->loadRoutesFrom(__DIR__.'/../routes.php');
     }
 }

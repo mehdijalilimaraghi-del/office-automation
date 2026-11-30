@@ -40,7 +40,8 @@ final class TelephonyAccessService
 
         return $this->administers($user) || $this->departmentIds($user) !== []
             || Extension::query()->where('owner_type', 'user')->where('user_id', $user->id)->where('is_active', true)->exists()
-            || CallRecord::query()->where('source_user_id', $user->id)->orWhere('target_user_id', $user->id)->exists();
+            || CallRecord::query()->where('source_user_id', $user->id)->orWhere('target_user_id', $user->id)->exists()
+            || app(FaxAccessService::class)->mayRead($user);
     }
 
     public function scope(Builder $query, User $user, bool $mailboxOnly = false): Builder

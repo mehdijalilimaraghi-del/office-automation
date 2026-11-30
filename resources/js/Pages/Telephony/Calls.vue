@@ -16,7 +16,7 @@ const player = ref<HTMLDialogElement | null>(null);
 const selected = ref<Call | null>(null);
 const numberFormat = new Intl.NumberFormat('fa-IR');
 const dateFormat = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.timeZone });
-const results: Record<string, string> = { answered: 'پاسخ داده شد', missed: 'بدون پاسخ', busy: 'اشغال', cancelled: 'لغو شد', failed: 'ناموفق', abandoned: 'پیش از انتخاب قطع شد', dialed: 'شماره‌گیری شد', voicemail: 'پیام صوتی ثبت شد' };
+const results: Record<string, string> = { answered: 'پاسخ داده شد', missed: 'بدون پاسخ', busy: 'اشغال', cancelled: 'لغو شد', failed: 'ناموفق', abandoned: 'پایان بدون مکالمه', dialed: 'شماره‌گیری شد', voicemail: 'پیام صوتی ثبت شد' };
 const title = computed(() => filters.mailbox ? 'صندوق پیام‌های صوتی' : 'سوابق تماس‌های شما');
 function apply(): void {
     filterError.value = '';

@@ -16,6 +16,33 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DeviceAgentController
 {
+    public function callerDirectory(\App\Core\ExternalParties\Services\PhoneIdentityService $identities): JsonResponse
+    {
+        $rows = [];
+        $ambiguous = [];
+        $count = 0;
+        foreach ($identities->entries() as $entry) {
+            abort_if(++$count > 5000, 413);
+            $number = $entry['normalized'];
+            if (isset($rows[$number])) {
+                $ambiguous[$number] = true;
+            } else {
+                $rows[$number] = ['number' => $number, 'name' => $entry['name']];
+            }
+        }
+        $rows = array_values(array_diff_key($rows, $ambiguous));
+        $json = json_encode($rows, JSON_THROW_ON_ERROR);
+        abort_if(strlen($json) > 900000, 413);
+
+        return response()->json(['entries' => $rows, 'country_code' => config('telephony.country_code'),
+            'expires_at' => now()->addMinutes(5)->toIso8601String()])->header('Cache-Control', 'private, no-store');
+    }
+    public function faxCompletion(\App\Modules\Telephony\Http\Requests\StoreFaxCompletionRequest $request, \App\Modules\Telephony\Services\FaxCompletionService $service): JsonResponse
+    {
+        $fax = $service->receive($request->attributes->get('telephony_device'), $request->validated(), $request->file('original'), $request->file('document'));
+
+        return response()->json(['external_id' => $fax->external_id, 'fax_id' => $fax->id, 'delivered' => true], headers: ['Cache-Control' => 'no-store']);
+    }
     public function completion(StoreCallCompletionRequest $request, CallCompletionService $service): JsonResponse
     {
         $record = $service->receive($request->attributes->get('telephony_device'), $request->validated(), $request->file('audio'));
@@ -55,12 +82,14 @@ class DeviceAgentController
             'runtime_state' => ['required', 'in:ready,busy,stopped,error'],
             'applied_revision' => ['nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'error_code' => ['nullable', 'string', 'max:80', 'regex:/\A[a-z0-9_]+\z/'],
+            'agent_protocol' => ['sometimes', 'integer', 'between:1,2'],
         ]);
         $device = $request->attributes->get('telephony_device');
         $device->update([
             'last_seen_at' => now(), 'runtime_state' => $data['runtime_state'],
             'applied_revision' => $data['applied_revision'] ?? $device->applied_revision,
             'error_code' => $data['error_code'] ?? null,
+            'agent_protocol' => $data['agent_protocol'] ?? 1,
         ]);
         try {
             $revision = $archive->snapshot()['revision'];
@@ -72,8 +101,11 @@ class DeviceAgentController
             ->header('Cache-Control', 'no-store');
     }
 
-    public function configuration(PbxConfigurationArchive $archive): BinaryFileResponse
+    public function configuration(Request $request, PbxConfigurationArchive $archive): BinaryFileResponse
     {
+        if ((int) ($request->attributes->get('telephony_device')->agent_protocol ?? 1) < app(\App\Modules\Telephony\Services\PbxConfigurationService::class)->requiredAgentProtocol()) {
+            abort(response()->json(['error' => 'configuration_agent_upgrade_required', 'message' => 'برنامهٔ کامپیوتر مرکز تلفن را به‌روز کنید.'], 409)->header('X-Office-Error', 'configuration_agent_upgrade_required'));
+        }
         $snapshot = $archive->snapshot();
 
         return response()->download($archive->build($snapshot), 'office-telephony.zip', [
