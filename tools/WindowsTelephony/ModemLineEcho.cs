@@ -54,11 +54,14 @@ namespace OfficeAutomation.Telephony.Bridge {
  }
  // Pair by sample position, not arrival time: modem framing can initially retain ~480ms of RX.
  // The exact bytes successfully written to VTR are the reference; VTX greeting never trains it.
- public sealed class ModemLineEcho : IVoiceDuplexProcessor {
+ public sealed class ModemLineEcho : IVoiceDuplexProcessor,IFaxAudioProcessor {
   readonly NativeLineEcho native;
   readonly Queue<short> reference = new Queue<short>(), receive = new Queue<short>();
   readonly LineEchoMetrics metrics = new LineEchoMetrics();
   bool active, disposed;
+  volatile bool faxPassthrough;
+  public bool FaxPassthrough {get{return faxPassthrough;}}
+  public void EnableFaxPassthrough(){faxPassthrough=true;}
   public LineEchoMetrics Metrics { get { return metrics; } }
   public ModemLineEcho(string libraryPath){native=new NativeLineEcho(libraryPath);}
   void Check(){if(disposed)throw new ObjectDisposedException("ModemLineEcho");if(!active)throw new InvalidOperationException("line_echo_duplex_not_started");}
@@ -68,9 +71,9 @@ namespace OfficeAutomation.Telephony.Bridge {
    if(queue.Count+samples.Length>16000)throw new InvalidOperationException("line_echo_clock_alignment_overflow");
    foreach(byte sample in samples)queue.Enqueue(VoiceCodec.DecodeMuLaw(sample));
   }
-  public void ObserveTransmit(byte[] samples){Check();Append(reference,samples);metrics.ReferenceSamples+=samples.Length;metrics.MaxReferenceQueue=Math.Max(metrics.MaxReferenceQueue,reference.Count);}
+  public void ObserveTransmit(byte[] samples){Check();if(faxPassthrough)return;Append(reference,samples);metrics.ReferenceSamples+=samples.Length;metrics.MaxReferenceQueue=Math.Max(metrics.MaxReferenceQueue,reference.Count);}
   public byte[] ProcessReceive(byte[] samples){
-   Check();Append(receive,samples);metrics.ReceiveSamples+=samples.Length;metrics.MaxReceiveQueue=Math.Max(metrics.MaxReceiveQueue,receive.Count);
+   Check();if(faxPassthrough)return (byte[])samples.Clone();Append(receive,samples);metrics.ReceiveSamples+=samples.Length;metrics.MaxReceiveQueue=Math.Max(metrics.MaxReceiveQueue,receive.Count);
    var output=new List<byte>();
    while(reference.Count>=160 && receive.Count>=160){
     var tx=new short[160];var rx=new short[160];for(int i=0;i<160;i++){tx[i]=reference.Dequeue();rx[i]=receive.Dequeue();}

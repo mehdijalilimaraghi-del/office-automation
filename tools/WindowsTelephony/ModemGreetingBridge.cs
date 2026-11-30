@@ -16,7 +16,7 @@ namespace OfficeAutomation.Telephony.Bridge {
  // Fixed loopback-only commands for this authenticated SIP dialog. No general API exposed.
  public sealed class GreetingCallControl : IGreetingCallControl {
   readonly int port; readonly string secret;
-  TcpClient client; NetworkStream stream; string channel; CancellationToken cancellation; Stopwatch deadline;
+  TcpClient client; NetworkStream stream; string channel; CancellationToken cancellation; Stopwatch deadline;bool closedRoute;
   sealed class Frame { public Dictionary<string,string> Headers=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase); public string Body; }
   public GreetingCallControl(int port,string secret) {
    if(port<1024||port>65535||!Regex.IsMatch(secret??"","\\A[a-f0-9]{48}\\z"))throw new ArgumentException("Invalid local control settings");
@@ -56,12 +56,16 @@ namespace OfficeAutomation.Telephony.Bridge {
    Send("auth "+secret);if(Header(Read(),"Reply-Text")!="+OK accepted")throw new IOException("local_control_authentication_rejected");
    // A response UUID alone is insufficient: bind it to our random SIP Call-ID.
    if(Api("uuid_getvar "+channel+" sip_call_id")!=callId)throw new IOException("local_greeting_dialog_mismatch");
+   string route=Api("uuid_getvar "+channel+" office_after_greeting");
+   if(route!="closed"&&route!="_undef_"&&route!="")throw new IOException("local_greeting_route_invalid");
+   closedRoute=route=="closed";
    var watch=Stopwatch.StartNew();
    while(Api("uuid_getvar "+channel+" current_application")!="park"){cancellation.ThrowIfCancellationRequested();if(watch.ElapsedMilliseconds>2000)throw new IOException("local_greeting_channel_not_parked");Thread.Sleep(20);}
   }
   public void BeginMenu(CancellationToken cancellation,bool hardwareDigits) {
    this.cancellation=cancellation;
    if(Api("uuid_getvar "+channel+" current_application")!="park")throw new IOException("local_greeting_park_lost");
+   if(closedRoute){if(!Api("uuid_transfer "+channel+" 9197 XML office_closed_after_prompt").StartsWith("+OK",StringComparison.Ordinal))throw new IOException("closed_greeting_transfer_failed");return;}
    if(!Api("uuid_transfer "+channel+" 9197 XML "+(hardwareDigits?"office_modem_keypad":"office_modem_menu")).StartsWith("+OK",StringComparison.Ordinal))throw new IOException("local_greeting_menu_transfer_failed");
    var watch=Stopwatch.StartNew();
    while(Api("uuid_getvar "+channel+" current_application")!="ivr"){cancellation.ThrowIfCancellationRequested();if(watch.ElapsedMilliseconds>2000)throw new IOException("local_greeting_menu_not_ready");Thread.Sleep(10);}
@@ -69,14 +73,15 @@ namespace OfficeAutomation.Telephony.Bridge {
   public int RelayDigits(string digits,CancellationToken cancellation) {
    if(!Regex.IsMatch(digits??"","\\A[0-9A-D*#]{1,32}\\z"))throw new ArgumentException("Invalid bounded modem keys");
    this.cancellation=cancellation;
+   if(closedRoute)return 0;
    if(Api("uuid_getvar "+channel+" current_application")!="ivr")return 0;
    if(!Api("uuid_recv_dtmf "+channel+" "+digits).StartsWith("+OK",StringComparison.Ordinal))throw new IOException("modem_key_delivery_failed");
    return digits.Length;
   }
   public void Dispose(){if(client!=null)client.Close();stream=null;}
  }
- public sealed class ModemGreetingBridge : ITransmitGreetingEndpoint, IVoiceDigitEndpoint {
-  readonly LocalSipAudioEndpoint sip;readonly IVoiceAudioEndpoint audio;readonly IGreetingCallControl control;readonly GreetingPrompt prompt;
+ public sealed class ModemGreetingBridge : ITransmitGreetingEndpoint, IVoiceDigitEndpoint, ICallerIdentityEndpoint {
+  readonly LocalSipAudioEndpoint sip;readonly IVoiceAudioEndpoint audio;readonly IGreetingCallControl control;GreetingPrompt prompt;readonly GreetingPrompt closedPrompt;
   CancellationToken cancellation;int position,duplexSamples;bool opened,duplex,disposed;
   readonly StringBuilder pendingDigits=new StringBuilder();
   public bool BargeInRequested {get;private set;}
@@ -88,11 +93,13 @@ namespace OfficeAutomation.Telephony.Bridge {
   public int GreetingSamples {get;private set;}
   public AudioLevelMeter GreetingPlaybackAudio {get;private set;}
   public int PromptSamples {get{return prompt.Audio.Length;}}
+  public void SetCallerNumber(string number){if(sip!=null)sip.SetCallerNumber(number);}
   public string PromptSha256 {get{return prompt.Sha256;}}
   public SipBridgeMetrics Metrics {get{return sip==null?null:sip.Metrics;}}
   public bool NeedsDuplex {get{return !duplex&&(pendingDigits.Length>0||position>=8000+((prompt.Audio.Length+159)/160)*160+8000);}}
   public bool Ended {get{return disposed||audio.Ended;}}
   public ModemGreetingBridge(LocalSipAudioEndpoint sip,IGreetingCallControl control,string path):this(sip,control,path,sip.GreetingChannel,sip.DialogCallId){this.sip=sip;}
+  public ModemGreetingBridge(LocalSipAudioEndpoint sip,IGreetingCallControl control,string path,string closedPath):this(sip,control,path){if(!string.IsNullOrEmpty(closedPath))closedPrompt=new GreetingPrompt(closedPath,30);}
   // The identifiers are read after Open; the overload permits deterministic audio/control fixtures.
   readonly string fixtureChannel,fixtureCallId;
   public ModemGreetingBridge(IVoiceAudioEndpoint audio,IGreetingCallControl control,string path,string channel,string callId) {
@@ -100,9 +107,12 @@ namespace OfficeAutomation.Telephony.Bridge {
   }
   public void Open(CancellationToken cancellation) {
    if(opened||disposed)throw new InvalidOperationException("Invalid greeting bridge lifecycle");
-   this.cancellation=cancellation;audio.Open(cancellation);control.Open(sip==null?fixtureChannel:sip.GreetingChannel,sip==null?fixtureCallId:sip.DialogCallId,cancellation);opened=true;
+   this.cancellation=cancellation;audio.Open(cancellation);
+   if(sip!=null&&sip.InitialPromptRole=="closed"){if(closedPrompt==null)throw new IOException("closed_greeting_prompt_missing");prompt=closedPrompt;}
+   control.Open(sip==null?fixtureChannel:sip.GreetingChannel,sip==null?fixtureCallId:sip.DialogCallId,cancellation);opened=true;
   }
   public void ReceiveDigit(char digit) {
+   if(sip!=null&&sip.InitialPromptRole=="closed")return;
    if(disposed||!opened||(MenuStarted&&!HardwareKeypadMode))return;
    if(!((digit>='0'&&digit<='9')||digit=='*'||digit=='#'||(digit>='A'&&digit<='D')))return;
    if(pendingDigits.Length>=32)throw new InvalidDataException("modem_key_queue_limit");

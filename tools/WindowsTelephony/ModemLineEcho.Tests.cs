@@ -55,6 +55,11 @@ public static class NativeEchoChecks {
    processor.StartDuplex();processor.ProcessReceive(new byte[16000]);rejected=false;try{processor.ProcessReceive(new byte[1]);}catch(InvalidOperationException){rejected=true;}Require(rejected,"Unbounded RX history must fail safely");
    Require(processor.Metrics.Epochs==4,"Duplex epoch reset must be explicit");
   }
-  Console.WriteLine("PASS: sample alignment, initial framing burst, split reads, bounded queues, preserved speech level, epoch reset, native pinning and disposal");
+  using(var fax=new ModemLineEcho(path)){
+   fax.StartDuplex();fax.EnableFaxPassthrough();var samples=new byte[]{0,1,127,128,254,255};fax.ObserveTransmit(samples);var forwarded=fax.ProcessReceive(samples);
+   Require(fax.FaxPassthrough&&forwarded.Length==samples.Length,"Fax passthrough must preserve every sample");for(int index=0;index<samples.Length;index++)Require(forwarded[index]==samples[index],"Fax audio was altered by voice echo processing");
+   Require(fax.Metrics.ProcessedSamples==0&&fax.Metrics.ReferenceSamples==0,"Voice DSP must not process fax audio");
+  }
+  Console.WriteLine("PASS: sample alignment, initial framing burst, split reads, bounded queues, preserved speech level, epoch reset, native pinning, fax passthrough and disposal");
  }
 }

@@ -15,6 +15,7 @@ try {
     if($service -and $service.Status -ne 'Stopped'){throw 'The Windows PBX service is already active. No changes were made.'}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'A PBX console is already active. Use Stop-PbxLab.cmd before starting another instance.'}
     $labState=Sync-PbxLabAddress $LabRoot
+    Initialize-PbxHistoryConfiguration $LabRoot
     if(Get-NetUDPEndpoint -LocalPort $labState.sip_port -ErrorAction SilentlyContinue){throw 'Lab SIP port is already in use'}
     if(Get-NetTCPConnection -LocalPort $labState.esl_port -State Listen -ErrorAction SilentlyContinue){throw 'Lab control port is already in use'}
     $arguments=Get-PbxLabArguments $LabRoot $EngineDirectory

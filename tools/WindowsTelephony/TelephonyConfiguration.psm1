@@ -49,7 +49,7 @@ function Apply-TelephonyConfiguration {
   foreach($name in $files){Copy-Item -LiteralPath (Join-Path $LabRoot $name) -Destination (Join-Path $backup ([IO.Path]::GetFileName($name)))}
  }
  try{
-  $configuration=$pending.manifest;$numbers=@($configuration.extensions.number)
+  $configuration=$pending.manifest;$numbers=@($configuration.extensions.number);if($configuration.fax -and $configuration.fax.enabled){$numbers+=[string]$configuration.fax.number}
   $destination=$null
   if($configuration.incoming){
    if($configuration.incoming.mode -eq 'ivr' -and $configuration.ivr.enabled){$destination='9197'}
@@ -62,7 +62,8 @@ function Apply-TelephonyConfiguration {
    [IO.File]::WriteAllText($temporary,($status.profile|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
    [IO.File]::Replace($temporary,(Join-Path $LabRoot 'lab-state.json'),[System.Management.Automation.Language.NullString]::Value)
   }
-  Import-PbxOfficeConfiguration -Root $LabRoot -Configuration $configuration -SourceDirectory $pending.path
+  $binding=if($LocalConfigurationPath){$null}else{Get-TelephonyConnectionBinding -DataRoot $DataRoot}
+  Import-PbxOfficeConfiguration -Root $LabRoot -Configuration $configuration -SourceDirectory $pending.path -Revision $pending.revision -DeviceBinding $binding
   $state=Read-PbxLabState $LabRoot
   if(-not $destination){$destination=if($state.modem_gateway){[string]$state.modem_gateway.destination}elseif($state.ivr -and $state.ivr.enabled){'9197'}else{[string]$state.accounts[0].extension}}
   Set-PbxModemGateway -Root $LabRoot -Destination $destination

@@ -92,6 +92,7 @@ try {
     $run.stopping=$false;$run.finished=$false
    }
    if($DesktopMode){Enter-TelephonyLineSession $run}
+   $run.sip=$null;if($run.faxObserver){$run.faxObserver.Dispose();$run.faxObserver=$null}
    if($DesktopMode -and $run.line.direction -eq 'outgoing'){
     $run.useLocalGreeting=$false
     $run.endpoint=New-TelephonyOutgoingEndpoint $run $run.profile
@@ -101,15 +102,19 @@ try {
    }elseif($run.useLocalGreeting){
     $run.sip=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::new($run.profile.bind_address,[int]$run.profile.sip_port,$run.profile.modem_gateway.username,$run.profile.modem_gateway.password,'9197',$true)
     $run.control=[OfficeAutomation.Telephony.Bridge.GreetingCallControl]::new([int]$run.profile.esl_port,$run.profile.esl_secret)
-    try{$run.endpoint=[OfficeAutomation.Telephony.Bridge.ModemGreetingBridge]::new($run.sip,$run.control,$run.profile.ivr.prompt_path)}catch{$run.sip.Dispose();$run.control.Dispose();throw}
-   }else{$run.endpoint=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::new($run.profile.bind_address,[int]$run.profile.sip_port,$run.profile.modem_gateway.username,$run.profile.modem_gateway.password,$run.profile.modem_gateway.destination)}
+    $closedPrompt=if($run.profile.call_flow -and $run.profile.call_flow.audio.closed){[string]$run.profile.call_flow.audio.closed}else{$null}
+    try{$run.endpoint=[OfficeAutomation.Telephony.Bridge.ModemGreetingBridge]::new($run.sip,$run.control,$run.profile.ivr.prompt_path,$closedPrompt)}catch{$run.sip.Dispose();$run.control.Dispose();throw}
+   }else{$run.sip=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::new($run.profile.bind_address,[int]$run.profile.sip_port,$run.profile.modem_gateway.username,$run.profile.modem_gateway.password,$run.profile.modem_gateway.destination);$run.endpoint=$run.sip}
+   if($DesktopMode -and $run.sip){Set-TelephonyIncomingIdentity $run.sip}
    if($LineEchoCancellation){$run.echo=[OfficeAutomation.Telephony.Bridge.ModemLineEcho]::new($lineEchoLibrary)}
    $serial=if($DesktopMode){New-TelephonyVoicePort -Name ([string]$portChoice.SelectedItem) -BaudRate 115200}else{[OfficeAutomation.Telephony.Diagnostics.SerialVoicePort]::new([string]$portChoice.SelectedItem,$(if($Pcm16Modem){230400}else{115200}))}
    $trialLevel=if($NominalTransmitVolume){[Nullable[int]]128}else{$null}
    if($DesktopMode -and $run.line.direction -eq 'outgoing'){
-    $run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForOutgoingCall($serial,$reportFolder,$run.endpoint,$run.echo,$run.line.active.Number,$run.line.arbiter,[guid]$run.line.active.Channel)
+    if($run.line.active.Fax){$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForOutgoingFax($serial,$reportFolder,$run.endpoint,$run.echo,$run.line.active.Number,$run.line.arbiter,[guid]$run.line.active.Channel)}
+    else{$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForOutgoingCall($serial,$reportFolder,$run.endpoint,$run.echo,$run.line.active.Number,$run.line.arbiter,[guid]$run.line.active.Channel)}
    }elseif($ReceiveCalls){$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::ForIncomingCalls($serial,$reportFolder,$run.endpoint,$run.echo)}else{$run.session=[OfficeAutomation.Telephony.Diagnostics.VoiceSession]::new($serial,(Join-Path $LabRoot 'bridge-reports'),60000,60000,$run.endpoint,$trialLevel,[bool]$Pcm16Modem,$run.echo)}
    $start.Enabled=$false;$consent.Enabled=$false;$portChoice.Enabled=$false;$stop.Enabled=$true
+   if($run.profile.fax -and $run.profile.fax.enabled -and $run.sip -and $run.echo){$run.faxObserver=[OfficeAutomation.Telephony.Bridge.GatewayFaxMediaObserver]::new([int]$run.profile.esl_port,$run.profile.esl_secret,$run.sip,$run.echo)}
    $run.session.Start();$timer.Start()
   }catch{if($run.session -and $run.session.Started){$run.session.Cancel();$timer.Start()}else{if($run.endpoint){$run.endpoint.Dispose()};if($run.echo){$run.echo.Dispose()};if($ReceiveCalls){Release-ReceiverLock};if($DesktopMode){Abort-TelephonyLineStart $run};$run.session=$null};if($DesktopMode){$status.Text=if($_.Exception.Message -eq 'Incoming reception is already running for this modem'){'این درگاه مودم در پنجره دیگری در حال استفاده است؛ آن را آزاد کنید و دوباره تلاش کنید.'}else{'شروع پاسخ‌گویی ممکن نشد؛ درگاه مودم و وضعیت مرکز تلفن را بررسی کنید.'};$start.Enabled=(-not $run.session -and $ports.Count -gt 0);$portChoice.Enabled=(-not $run.session)}else{$status.Text='شروع آزمون ممکن نشد: '+$_.Exception.Message;$start.Enabled=$false}}
  })
@@ -119,6 +124,7 @@ try {
   if($ReceiveCalls -and $run.nextStart){return}
   if(-not $run.session){return}
   if($run.session.Completed){
+   if($run.faxObserver){$run.faxObserver.Dispose();$run.faxObserver=$null}
    $timer.Stop();$stop.Enabled=$false
    $result=$run.session.Result
    $run.report=Join-Path $reportFolder ($(if($CompareGreetingModes){'modem-greeting-modes-'}else{'modem-bridge-result-'})+[datetime]::Now.ToString('yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6)+'.json')
@@ -166,7 +172,8 @@ try {
   $layout.Controls.Remove($consent)
   $desktopPanel=@($layout.Controls | Where-Object {$_ -is [Windows.Forms.TableLayoutPanel]})[0]
   $layout.RowStyles.Clear();$layout.RowCount=6
-  foreach($height in @(100,60,65,100,65,160)){[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,$height))}
+  foreach($height in @(100,60,65,100,65,220)){[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,$height))}
+  $layout.AutoScrollMinSize=[Drawing.Size]::new(0,650)
   $layout.SetRow($notice,0);$layout.SetRow($destination,1);$layout.SetRow($portPanel,2);$layout.SetRow($status,3);$layout.SetRow($buttons,4);$layout.SetRow($desktopPanel,5)
   $notice.BackColor=[Drawing.Color]::FromArgb(49,46,129);$notice.ForeColor=[Drawing.Color]::White;$notice.Padding=[Windows.Forms.Padding]::new(18);$notice.Font=[OfficeAutomation.Telephony.DesktopFont]::Create(12,[Drawing.FontStyle]::Regular)
   $destination.BackColor=[Drawing.Color]::White;$destination.Padding=[Windows.Forms.Padding]::new(16)

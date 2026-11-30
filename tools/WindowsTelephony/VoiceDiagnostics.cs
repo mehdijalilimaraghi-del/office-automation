@@ -33,6 +33,9 @@ namespace OfficeAutomation.Telephony.Diagnostics
     }
     public interface IGreetingModeComparison : ITransmitGreetingEndpoint { }
     public interface IVoiceDigitEndpoint { void ReceiveDigit(char digit); }
+    public interface IOutgoingDialObserver { void DialAccepted(); }
+    public interface IFaxAudioProcessor { void EnableFaxPassthrough(); }
+    public interface ICallerIdentityEndpoint { void SetCallerNumber(string number); }
     // Only DLE-shielded key events are digits; escaped audio bytes are never keypad input.
     public sealed class VoiceDigitDetector {
         readonly Action<char> receive; bool dle, framed, delivered;
@@ -250,6 +253,30 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 if (Audio.Count > 240000) throw new InvalidDataException("Audio size limit exceeded");
             }
         }
+    }
+    public sealed class CallerIdDetector
+    {
+        readonly StringBuilder line=new StringBuilder();bool overflow;
+        public string Number {get;private set;}
+        public bool Complete {get;private set;}
+        public bool SensitiveSeen {get;private set;}
+        public void Feed(byte value){
+            if(value==13||value==10){
+                if(!overflow){
+                    var match=Regex.Match(line.ToString(),@"\A\s*(?:NMBR|NUMBER)\s*[:=]\s*(.*?)\s*\z",RegexOptions.IgnoreCase);
+                    if(match.Success){SensitiveSeen=true;Complete=true;string number=match.Groups[1].Value;Number=Regex.IsMatch(number,@"\A\+?[0-9]{3,20}\z")?number:null;}
+                    if(Regex.IsMatch(line.ToString(),@"\A\s*NAME\s*[:=]",RegexOptions.IgnoreCase))SensitiveSeen=true;
+                }
+                line.Clear();overflow=false;return;
+            }
+            if(value<32||value>126){overflow=true;return;}
+            if(line.Length>=256){overflow=true;return;}line.Append((char)value);
+        }
+        public static string Mode(string reply){
+            if(!Regex.IsMatch(reply??"",@"(?:^|[\r\n])OK\s*(?:$|[\r\n])")||Regex.IsMatch(reply,@"(?:^|[\r\n])ERROR\b"))return "";
+            foreach(string raw in Regex.Split(reply,@"[\r\n]+")){string value=Regex.Replace(raw.Trim(),@"^\+VCID\s*:\s*","",RegexOptions.IgnoreCase);if(Regex.IsMatch(value,@"\A[0-2]\z"))return value;}return "";
+        }
+        public static string Redact(string reply){return Regex.Replace(reply??"",@"(?im)^[ \t]*(NMBR|NUMBER|NAME|DATE|TIME)[ \t]*[:=][^\r\n]*","$1=<redacted>");}
     }
     public sealed class RingDetector
     {
@@ -536,7 +563,11 @@ namespace OfficeAutomation.Telephony.Diagnostics
         private readonly string folder;
         private readonly bool receiverMode;
         private string outgoingNumber; private TelephonyLineArbiter outgoingArbiter; private Guid outgoingRequest;
+        private TelephonyLinePurpose outgoingPurpose = TelephonyLinePurpose.OutgoingVoice;
         private readonly RingDetector outgoingRing = new RingDetector();
+        private readonly CallerIdDetector callerId=new CallerIdDetector();
+        private bool callerIdEnabled,changedCallerId;private string originalCallerId="";
+        public string CallerNumber {get{return callerId.Number;}}
         private volatile bool idlePauseRequested;
         private string idlePauseReason="configuration";
         private readonly int ringTimeout;
@@ -568,17 +599,27 @@ namespace OfficeAutomation.Telephony.Diagnostics
 
         // This factory is not wired to SIP clients until the coordinator has granted an exclusive line lease.
         public static VoiceSession ForOutgoingCall(IVoicePort port,string folder,IVoiceAudioEndpoint endpoint,IVoiceDuplexProcessor processor,string number,TelephonyLineArbiter arbiter,Guid requestId) {
+            return CreateOutgoing(port,folder,endpoint,processor,number,arbiter,requestId,TelephonyLinePurpose.OutgoingVoice);
+        }
+        public static VoiceSession ForOutgoingFax(IVoicePort port,string folder,IVoiceAudioEndpoint endpoint,IVoiceDuplexProcessor processor,string number,TelephonyLineArbiter arbiter,Guid requestId) {
+            var faxProcessor=processor as IFaxAudioProcessor;
+            if(faxProcessor==null)throw new ArgumentException("Fax requires an explicit passthrough processor");
+            var session=CreateOutgoing(port,folder,endpoint,processor,number,arbiter,requestId,TelephonyLinePurpose.FaxSend);
+            faxProcessor.EnableFaxPassthrough();
+            return session;
+        }
+        private static VoiceSession CreateOutgoing(IVoicePort port,string folder,IVoiceAudioEndpoint endpoint,IVoiceDuplexProcessor processor,string number,TelephonyLineArbiter arbiter,Guid requestId,TelephonyLinePurpose purpose) {
             if(endpoint==null||processor==null||arbiter==null)throw new ArgumentNullException("Outgoing call dependencies");
             if(endpoint is ITransmitGreetingEndpoint)throw new ArgumentException("Outgoing calls cannot use an incoming greeting endpoint");
             if(!Regex.IsMatch(number??"",@"\A[0-9]{3,20}\z"))throw new ArgumentException("invalid_outgoing_number");
-            if(!arbiter.Owns(requestId,TelephonyLinePurpose.OutgoingVoice))throw new InvalidOperationException("outgoing_line_not_owned");
+            if(!arbiter.Owns(requestId,purpose))throw new InvalidOperationException("outgoing_line_not_owned");
             var session=new VoiceSession(port,folder,60000,86400000,endpoint,null,false,processor,true);
-            session.outgoingNumber=number;session.outgoingArbiter=arbiter;session.outgoingRequest=requestId;session.result.Direction="outgoing";
+            session.outgoingNumber=number;session.outgoingArbiter=arbiter;session.outgoingRequest=requestId;session.outgoingPurpose=purpose;session.result.Direction="outgoing";
             return session;
         }
         void VerifyOutgoingLease() {
             stop.Token.ThrowIfCancellationRequested();
-            if(outgoingArbiter!=null&&!outgoingArbiter.Owns(outgoingRequest,TelephonyLinePurpose.OutgoingVoice))throw new InvalidOperationException("outgoing_line_lease_lost");
+            if(outgoingArbiter!=null&&!outgoingArbiter.Owns(outgoingRequest,outgoingPurpose))throw new InvalidOperationException("outgoing_line_lease_lost");
         }
         private VoiceSession(IVoicePort port,string folder,int ringTimeout,int captureDuration,IVoiceAudioEndpoint endpoint,int? transmitLevel,bool pcm16,IVoiceDuplexProcessor duplexProcessor,bool receiverMode)
         {
@@ -612,7 +653,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                     if (port.Available > 0)
                     {
                         byte[] b = new byte[1];
-                        port.Read(b, 0, 1); if(outgoingNumber!=null&&!answerAttempted)outgoingRing.Feed(b[0]); if(answerAttempted&&digitDetector!=null)digitDetector.Feed(b[0]);text.Append((char)b[0]);
+                        port.Read(b, 0, 1); if(outgoingNumber!=null&&!answerAttempted)outgoingRing.Feed(b[0]); if(outgoingNumber==null&&!answerAttempted)callerId.Feed(b[0]); if(answerAttempted&&digitDetector!=null)digitDetector.Feed(b[0]);text.Append((char)b[0]);
                         if (text.Length > 8192) throw new InvalidDataException("Reply size limit exceeded");
                         if (Regex.IsMatch(text.ToString(), @"(?:^|[\r\n])(OK|ERROR|CONNECT|NO CARRIER|BUSY|NO DIALTONE|NO ANSWER)\r?\n$")) return text.ToString();
                     }
@@ -626,6 +667,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 trace.Response = trace.Command == "<DLE>^" || trace.Command == "<DLE><ETX>"
                     ? Regex.Match(text.ToString(), @"(?:^|[\r\n])(OK|ERROR|NO CARRIER|BUSY)[ \t]*(?:$|[\r\n])").Value.Trim()
                     : trace.Command=="ATDT<number>;" ? Regex.Replace(text.ToString(),@"ATDT[0-9]{3,20};","ATDT<number>;",RegexOptions.IgnoreCase) : text.ToString();
+                trace.Response=CallerIdDetector.Redact(trace.Response);
             }
         }
         private string Exchange(string command, byte[] bytes, bool connect, bool cancellable, int responseTimeout=2500)
@@ -696,6 +738,18 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 if (originalFlow.Length == 0) throw new InvalidOperationException("cannot_preserve_flow_control");
                 stage = "inspect_ring_settings";
                 ReadRingDiagnostics();
+                if(outgoingNumber==null&&endpoint is ICallerIdentityEndpoint){
+                    try{originalCallerId=CallerIdDetector.Mode(Exchange("AT+VCID?",Encoding.ASCII.GetBytes("AT+VCID?\r"),false,true,600));}catch(InvalidOperationException){}catch(TimeoutException){}
+                    if(originalCallerId=="1")callerIdEnabled=true;
+                    else if(originalCallerId.Length>0){
+                        string supported="";try{supported=Exchange("AT+VCID=?",Encoding.ASCII.GetBytes("AT+VCID=?\r"),false,true,600);}catch(InvalidOperationException){}catch(TimeoutException){}
+                        if(Regex.IsMatch(supported,@"(?:^|[\r\n])(?:\+VCID\s*:\s*)?\(?[0-2, ]*\b1\b[0-2, ]*\)?\s*[\r\n]")){
+                            changedCallerId=true;Command("AT+VCID=1",false,true);
+                            if(CallerIdDetector.Mode(Command("AT+VCID?",false,true))!="1")throw new InvalidOperationException("caller_id_mode_not_confirmed");
+                            callerIdEnabled=true;
+                        }
+                    }
+                }
                 if (transmitLevel.HasValue)
                 {
                     stage = "read_transmit_level";
@@ -740,25 +794,27 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 }
                 if(outgoingNumber==null) {
                 progress = "waiting_ring"; stage = "wait_for_incoming_call";
-                var ringWatch = Stopwatch.StartNew(); var ring = new RingDetector();
+                var ringWatch = Stopwatch.StartNew(); var ring = new RingDetector();Stopwatch callerWatch=null;
                 while (receiverMode || ringWatch.ElapsedMilliseconds < ringTimeout)
                 {
                     stop.Token.ThrowIfCancellationRequested();
+                    if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=2500)break;
                     if (port.Available > 0)
                     {
                         byte[] b = new byte[1]; port.Read(b, 0, 1);
                         result.RingBytesObserved++;
                         if (ringInput.Count < 4096) ringInput.Add(b[0]); else result.RingInputTruncated = true;
-                        ring.Feed(b[0]);
-                        if (ring.Detected) { result.RingDetected = true; result.RingSignal = ring.Signal; break; }
+                        ring.Feed(b[0]);callerId.Feed(b[0]);
+                        if(ring.Detected){result.RingDetected=true;result.RingSignal=ring.Signal;if(callerWatch==null)callerWatch=Stopwatch.StartNew();if(!callerIdEnabled||callerId.Complete)break;progress="identifying_caller";}
                     }
-                    else { if(idlePauseRequested)throw new OperationCanceledException();Thread.Sleep(10); }
+                    else { if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=2500)break;if(idlePauseRequested&&callerWatch==null)throw new OperationCanceledException();Thread.Sleep(10); }
                 }
                 if (!result.RingDetected) throw new TimeoutException("incoming_call_timeout");
                 }
                 stop.Token.ThrowIfCancellationRequested();
                 if (endpoint != null)
                 {
+                    var identity=endpoint as ICallerIdentityEndpoint;if(identity!=null&&outgoingNumber==null)identity.SetCallerNumber(callerId.Number);
                     stage = "connect_pbx"; progress = "connecting_pbx";
                     endpoint.Open(stop.Token); result.BridgeStarted = true;
                 }
@@ -770,6 +826,8 @@ namespace OfficeAutomation.Telephony.Diagnostics
                     stage="dial_outgoing_call";progress="dialing";answerAttempted=true;
                     Exchange("ATDT<number>;",Encoding.ASCII.GetBytes("ATDT"+outgoingNumber+";\r"),false,true,45000);
                     result.DialAccepted=true;
+                    var dialObserver=endpoint as IOutgoingDialObserver;
+                    if(dialObserver!=null)dialObserver.DialAccepted();
                     // OK acknowledges dialing, not that the remote human answered.
                     stage="select_outgoing_line";Command("AT+VLS=1",false,true);
                 } else {
@@ -862,7 +920,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
             finally
             {
                 if (streamClock != null) { result.StreamMilliseconds = (int)streamClock.ElapsedMilliseconds; streamClock.Stop(); }
-                result.RingInputHex = BitConverter.ToString(ringInput.ToArray());
+                result.RingInputHex = callerIdEnabled||callerId.SensitiveSeen?"":BitConverter.ToString(ringInput.ToArray());
                 progress = "hanging_up";
                 if (opened)
                 {
@@ -885,6 +943,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                             }
                             catch (Exception exception) { result.CleanupError = exception.Message; }
                         }
+                        if(changedCallerId){Command("AT+VCID="+originalCallerId,false,false);if(CallerIdDetector.Mode(Command("AT+VCID?",false,false))!=originalCallerId)throw new InvalidOperationException("caller_id_restore_not_confirmed");}
                         if (changedMode && originalClass.Length > 0) Command("AT+FCLASS=" + originalClass, false, false);
                         result.CleanupConfirmed = result.CleanupError.Length == 0;
                     }

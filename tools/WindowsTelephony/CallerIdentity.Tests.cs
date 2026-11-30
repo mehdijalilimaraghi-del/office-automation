@@ -1,0 +1,57 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using OfficeAutomation.Telephony.Diagnostics;
+public sealed class CallerIdFakePort:IVoicePort,IVoiceFlowControlPort {
+ public readonly DiagnosticFakePort Inner=new DiagnosticFakePort{NoRing=true};readonly Queue<byte> replies=new Queue<byte>();
+ public string Mode="0",Report="NMBR = 02112345678\r\nNAME = Private network label\r\n";public bool Unsupported,RejectRestore;
+ bool configured,reported;
+ public void Open(){Inner.Open();}
+ public int Available{get{
+  if(replies.Count==0&&Inner.Available==0&&configured&&!reported){reported=true;Enqueue("\r\nRING\r\n"+Report);}
+  return replies.Count>0?replies.Count:Inner.Available;
+ }}
+ void Enqueue(string value){foreach(byte b in Encoding.ASCII.GetBytes(value))replies.Enqueue(b);}
+ public int Read(byte[] bytes,int offset,int count){if(replies.Count==0)return Inner.Read(bytes,offset,count);int n=0;while(n<count&&replies.Count>0)bytes[offset+n++]=replies.Dequeue();return n;}
+ public void Write(byte[] bytes,int offset,int count){
+  string command=Encoding.ASCII.GetString(bytes,offset,count).Trim();
+  if(command=="AT+VCID?"){Enqueue(Unsupported?"\r\nERROR\r\n":"\r\n+VCID: "+Mode+"\r\nOK\r\n");return;}
+  if(command=="AT+VCID=?"){Enqueue("\r\n0,1,2\r\nOK\r\n");return;}
+  if(command=="AT+VCID=1"||command=="AT+VCID=0"){
+   if(command=="AT+VCID=0"&&RejectRestore){Enqueue("\r\nERROR\r\n");return;}Mode=command.Substring(command.Length-1);Enqueue("\r\nOK\r\n");return;
+  }
+  Inner.Write(bytes,offset,count);if(command=="AT+VSM=4,8000")configured=true;
+ }
+ public void SetFlowControl(string value){Inner.SetFlowControl(value);}public void ReleaseDtr(){Inner.ReleaseDtr();}public void Dispose(){Inner.Dispose();}
+}
+public sealed class CallerIdFakeEndpoint:IVoiceAudioEndpoint,ICallerIdentityEndpoint {
+ readonly BridgeLifecycleEndpoint inner=new BridgeLifecycleEndpoint{EndAfterBlocks=15};public string Number;
+ public bool Ended{get{return inner.Ended;}}public void SetCallerNumber(string value){Number=value;}
+ public void Open(CancellationToken cancellation){inner.Open(cancellation);}public void ReceiveAudio(byte[] bytes){inner.ReceiveAudio(bytes);}
+ public byte[] TransmitAudio(int count){return inner.TransmitAudio(count);}public void Dispose(){inner.Dispose();}
+}
+public static class CallerIdentityChecks {
+ static void Check(bool value,string message){if(!value)throw new Exception(message);}
+ public static string Run(){
+  foreach(string value in new[]{"NMBR = 02112345678\r\n","NMBR=+982112345678\r\n","NUMBER: 02112345678\n"}){var parser=new CallerIdDetector();foreach(byte b in Encoding.ASCII.GetBytes(value))parser.Feed(b);Check(parser.Complete&&parser.Number!=null,"Formatted caller number was lost");}
+  foreach(string value in new[]{"NMBR=P\r\n","NMBR=O\r\n","NMBR=123;ATZ\r\n","NMBR=123456789012345678901\r\n"}){var parser=new CallerIdDetector();foreach(byte b in Encoding.ASCII.GetBytes(value))parser.Feed(b);Check(parser.Complete&&parser.Number==null,"Invalid/private caller was fabricated as a number");}
+  foreach(string scenario in new[]{"normal","withheld","unsupported","restore_failure"}){
+   var port=new CallerIdFakePort();var endpoint=new CallerIdFakeEndpoint();
+   if(scenario=="withheld")port.Report="NMBR=P\r\n";
+   if(scenario=="unsupported"){port.Unsupported=true;port.Report="";}
+   if(scenario=="restore_failure")port.RejectRestore=true;
+   var session=VoiceSession.ForIncomingCalls(port,"unused",endpoint,new LifecycleDuplexProcessor(port.Inner));session.Start();
+   var watch=System.Diagnostics.Stopwatch.StartNew();while(!session.Completed&&watch.ElapsedMilliseconds<12000)Thread.Sleep(5);
+   if(!session.Completed){session.Cancel();throw new Exception("Caller-ID fixture timed out");}
+   Check(session.Result.Status==(scenario=="restore_failure"?"failed":"bridged")&&session.Result.DuplexStarted,"Caller-ID prevented a valid voice call: "+scenario+"/"+session.Result.ErrorCode);
+   Check(endpoint.Number==((scenario=="normal"||scenario=="restore_failure")?"02112345678":null),"Wrong caller identity on endpoint");
+   if(scenario=="restore_failure")Check(!session.Result.CleanupConfirmed,"Unrestored caller-ID mode was claimed clean");
+   else Check(session.Result.CleanupConfirmed&&port.Mode=="0","Caller-ID setting was not restored");
+   Check(session.Result.Trace.All(t=>!t.Response.Contains("02112345678")&&!t.Response.Contains("Private network label")),"Caller identity leaked into raw traces");
+   if(scenario!="unsupported")Check(session.Result.RingInputHex=="","Private caller bytes leaked into ring diagnostics");
+  }
+  return "PASS: formatted/withheld/invalid caller parsing, capability fallback, actual session propagation, preserved voice streaming, confirmed setting restore and trace privacy; no modem or network.";
+ }
+}

@@ -24,10 +24,17 @@ $driver.Add_Tick({
     $check.duplicateTried=$true;$edit.number.Text='1001';$confirm.PerformClick()
     $check.validationPassed=$edit.error.Text.Contains('قبلاً');return
    }
-   $edit.number.Text=$item.number;$check.dialogIndex++;$confirm.PerformClick()
+   $edit.number.Text=$item.number
+   if($check.dialogIndex -eq 2){
+    $edit.strategy.SelectedIndex=2;for($index=0;$index -lt $edit.members.Items.Count;$index++){$edit.members.SetItemChecked($index,$true)}
+    $edit.members.SelectedIndex=1;$edit.order.Controls[0].PerformClick()
+    $bitmap=[Drawing.Bitmap]::new($edit.window.Width,$edit.window.Height);try{$edit.window.DrawToBitmap($bitmap,[Drawing.Rectangle]::new(0,0,$bitmap.Width,$bitmap.Height));$bitmap.Save((Join-Path $global:EditorCheck.parametersRoot 'group-editor.png'))}finally{$bitmap.Dispose()}
+   }
+   $check.dialogIndex++;$confirm.PerformClick()
   }catch{$global:EditorCheck.errors+=($_.Exception.Message);$edit.window.Close()}
  }
 })
+$global:EditorCheck.parametersRoot=$root
 $watch=[Windows.Forms.Timer]::new();$watch.Interval=150
 $watch.Add_Tick({
  $global:EditorCheck.ticks++
@@ -48,4 +55,6 @@ finally{$driver.Stop();$driver.Dispose();$watch.Stop();$watch.Dispose();$owner.C
 if(-not $success -or -not $global:EditorCheck.validationPassed -or $global:EditorCheck.called -ne 1 -or $global:EditorCheck.errors.Count){throw ('Actual add/edit/save controls failed: '+($global:EditorCheck.errors -join ', '))}
 $manifest=[IO.File]::ReadAllText($global:EditorCheck.parameters.LocalConfigurationPath)|ConvertFrom-Json
 if($manifest.incoming.number -ne '1005' -or $manifest.extensions.Count -ne 3 -or @($manifest.extensions|Where-Object {$_.number -eq '1004' -and $_.label -eq 'Edited office'}).Count -ne 1){throw 'Editor lost added/edited data or failed to update the route'}
+$group=@($manifest.extensions|Where-Object number -eq '1005')[0]
+if($group.ring_strategy -ne 'sequential' -or ($group.ring_members -join ',') -ne '1004,1001'){throw 'Actual group selection/order controls were not preserved'}
 Write-Output 'PASS: actual Add/Edit dialogs, duplicate-number rejection, new and existing extension edits, route propagation and save submission; no direct grid mutation, modem or network.'

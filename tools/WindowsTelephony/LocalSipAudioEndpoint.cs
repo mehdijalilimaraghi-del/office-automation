@@ -134,13 +134,26 @@ namespace OfficeAutomation.Telephony.Bridge
     }
 
     // A single, bounded, local-PC SIP/PCMU dialog. No registration, external dialing or credential logging.
-    public sealed class LocalSipAudioEndpoint : IVoiceAudioEndpoint
+    public sealed class LocalSipAudioEndpoint : IVoiceAudioEndpoint, ICallerIdentityEndpoint
     {
         private readonly UdpClient signal, media;
         private readonly IPEndPoint server;
         private readonly string host, username, password, destination;
         private readonly bool deferGreeting;
         private readonly bool outgoingGateway;
+        private string callerNumber="";
+        private readonly object callerSync=new object();private Dictionary<string,string> callerNames=new Dictionary<string,string>(StringComparer.Ordinal);private string callerCountry="98";private DateTimeOffset callerExpiry=DateTimeOffset.MinValue;
+        public void SetCallerDirectory(IDictionary<string,string> entries,string countryCode){SetCallerDirectory(entries,countryCode,DateTimeOffset.UtcNow.AddMinutes(5));}
+        public void SetCallerDirectory(IDictionary<string,string> entries,string countryCode,DateTimeOffset expiresAt){
+            if(opened||disposed||entries==null||entries.Count>5000||!Regex.IsMatch(countryCode??"",@"\A[1-9][0-9]{0,2}\z"))throw new ArgumentException("Invalid caller directory");
+            var names=new Dictionary<string,string>(StringComparer.Ordinal);
+            foreach(var entry in entries){if(!Regex.IsMatch(entry.Key??"",@"\A\+?[0-9]{7,15}\z"))throw new ArgumentException("Invalid directory number");string name=Regex.Replace(entry.Value??"",@"[^\p{L}\p{M}\p{N} \u200c._()-]","").Trim();if(name.Length>100)name=name.Substring(0,100);if(name.Length>0)names.Add(entry.Key,name);}
+            lock(callerSync){callerNames=names;callerCountry=countryCode;callerExpiry=expiresAt;}
+        }
+        private string CallerName {
+            get{lock(callerSync){if(DateTimeOffset.UtcNow>=callerExpiry)return "";string normalized=callerNumber;if(normalized.StartsWith("00",StringComparison.Ordinal))normalized="+"+normalized.Substring(2);else if(normalized.StartsWith("0",StringComparison.Ordinal))normalized="+"+callerCountry+normalized.Substring(1);string name;return callerNames.TryGetValue(normalized,out name)?name:"";}}
+        }
+        public void SetCallerNumber(string number){if(opened||disposed)throw new InvalidOperationException("Caller identity must precede the dialog");if(number!=null&&!Regex.IsMatch(number,@"\A\+?[0-9]{3,20}\z"))throw new ArgumentException("Invalid caller number");callerNumber=number??"";}
         public string GreetingChannel { get; private set; }
         public string DialogCallId { get { return callId; } }
         private readonly Queue<byte> outgoing = new Queue<byte>();
@@ -295,7 +308,9 @@ namespace OfficeAutomation.Telephony.Bridge
             if (disposed || opened) throw new InvalidOperationException("SIP endpoint already used");
             cancellation.ThrowIfCancellationRequested();
             inviteBranch = Branch(); invitePending = true;
-            var first = Exchange(Request("INVITE", Target, 1, InitialTo, deferGreeting ? "X-Office-Modem-Greeting: local-v1\r\n" : "", Sdp(), inviteBranch), cancellation);
+            string knownCallerName=CallerName;
+            string gatewayHeaders=(deferGreeting ? "X-Office-Modem-Greeting: local-v1\r\n" : "")+(outgoingGateway ? "X-Office-Outgoing-Gateway: v1\r\n" : "")+(callerNumber.Length>0?"X-Office-Caller-Number: "+callerNumber+"\r\n":"")+(knownCallerName.Length>0?"X-Office-Caller-Name: "+knownCallerName+"\r\n":"");
+            var first = Exchange(Request("INVITE", Target, 1, InitialTo, gatewayHeaders, Sdp(), inviteBranch), cancellation);
             if (first.Code != 401 && first.Code != 407)
             {
                 Send(Request("ACK", Target, 1, first.Header("To"), "", "", first.Code == 200 ? Branch() : inviteBranch)); invitePending = false;
@@ -304,7 +319,7 @@ namespace OfficeAutomation.Telephony.Bridge
             }
             Send(Request("ACK", Target, 1, first.Header("To"), "", "", inviteBranch));
             inviteSequence = 2; inviteBranch = Branch();
-            var answer = Exchange(Request("INVITE", Target, 2, InitialTo, Authorization(first)+(deferGreeting ? "X-Office-Modem-Greeting: local-v1\r\n" : ""), Sdp(), inviteBranch), cancellation);
+            var answer = Exchange(Request("INVITE", Target, 2, InitialTo, Authorization(first)+gatewayHeaders, Sdp(), inviteBranch), cancellation);
             if (answer.Code != 200) { Send(Request("ACK", Target, 2, answer.Header("To"), "", "", inviteBranch)); invitePending = false; throw new InvalidOperationException("PBX rejected gateway call: " + answer.Code); }
             remoteTo = answer.Header("To"); remoteContact = Target; opened = true; invitePending = false;
             var contact = Regex.Match(answer.Header("Contact"), "<(sip:[^>]+)>");
@@ -315,8 +330,13 @@ namespace OfficeAutomation.Telephony.Bridge
             opened = true; invitePending = false; metrics.Authenticated = true;
             lastInviteOk = Request("ACK", remoteContact, 2, remoteTo, "", "", Branch()); Send(lastInviteOk);
             SetMedia(answer.Body); metrics.Answered = true;
-            if(deferGreeting||outgoingGateway){GreetingChannel=answer.Header("X-Office-Modem-Channel");if(!Regex.IsMatch(GreetingChannel,@"\A[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\z"))throw new InvalidOperationException("PBX local greeting support is missing; stop and restart the lab");}
+            InitialPromptRole=answer.Header("X-Office-Prompt-Role");
+            if(InitialPromptRole!=""&&InitialPromptRole!="closed")throw new InvalidOperationException("Invalid initial prompt role");
+            string responseChannel=answer.Header("X-Office-Modem-Channel");
+            if(Regex.IsMatch(responseChannel,@"\A[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}\z"))GreetingChannel=responseChannel;
+            else if(deferGreeting||outgoingGateway)throw new InvalidOperationException("PBX local greeting support is missing; stop and restart the lab");
         }
+        public string InitialPromptRole {get;private set;}
         public void ReceiveAudio(byte[] samples)
         {
             if (samples == null || samples.Length > 8192 || outgoing.Count + samples.Length > 8000) throw new InvalidOperationException("modem_to_pbx_audio_backlog");

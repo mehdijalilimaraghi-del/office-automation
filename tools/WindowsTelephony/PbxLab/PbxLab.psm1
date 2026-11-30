@@ -8,6 +8,9 @@ function Write-LabConfiguration([string]$Root,$LabState){
     foreach($account in $LabState.accounts){[void]$users.Append(('<user id="'+$account.extension+'"><params><param name="password" value="'+$account.password+'"/></params><variables><variable name="user_context" value="office_lab"/><variable name="effective_caller_id_number" value="'+$account.extension+'"/><variable name="effective_caller_id_name" value="Extension '+$account.extension+'"/></variables></user>'))}
     $xml=$template.Replace('__IP__',$LabState.bind_address).Replace('__SIP_PORT__',[string]$LabState.sip_port).Replace('__ESL_PORT__',[string]$LabState.esl_port).Replace('__ESL_SECRET__',$LabState.esl_secret).Replace('__EXTENSIONS__',(($LabState.accounts|ForEach-Object {$_.extension})-join '|')).Replace('__USERS__',$users.ToString())
     $validation=New-Object Xml.XmlDocument;$validation.XmlResolver=$null;$validation.PreserveWhitespace=$true;$validation.LoadXml($xml)
+    $zones=[Xml.XmlDocument]::new();$zones.XmlResolver=$null;$zones.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'))
+    [void]$validation.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($validation.ImportNode($zones.DocumentElement,$true))
+    $xml=$validation.OuterXml
     if($LabState.ivr -and $LabState.ivr.enabled){
         $menu=$LabState.ivr
         $prompt=[Security.SecurityElement]::Escape([string]$menu.prompt_path)
@@ -32,10 +35,10 @@ function Write-LabConfiguration([string]$Root,$LabState){
     if($LabState.modem_gateway){
         $gateway=$LabState.modem_gateway
         if($gateway.username -ne 'office_modem' -or $gateway.password -notmatch '\A[a-f0-9]{48}\z' -or $gateway.destination -notmatch '\A[1-9][0-9]{2,5}\z'){throw 'Invalid gateway identity'}
-        $allowed=@($LabState.accounts.extension);if($LabState.ivr -and $LabState.ivr.enabled){$allowed+='9197'}
+        $allowed=@($LabState.accounts.extension);if($LabState.ivr -and $LabState.ivr.enabled){$allowed+='9197'};if($LabState.fax -and $LabState.fax.enabled){$allowed+=[string]$LabState.fax.number}
         if($gateway.destination -notin $allowed){throw 'Existing modem gateway destination is missing; select another destination before applying this configuration.'}
         $fragment=$validation.CreateDocumentFragment()
-        $fragment.InnerXml='<user id="office_modem"><params><param name="password" value="'+$gateway.password+'"/></params><variables><variable name="user_context" value="office_modem_inbound"/><variable name="effective_caller_id_number" value="office_modem"/><variable name="rtp_rewrite_timestamps" value="true"/></variables></user>'
+        $fragment.InnerXml='<user id="office_modem"><params><param name="password" value="'+$gateway.password+'"/></params><variables><variable name="user_context" value="office_modem_inbound"/><variable name="effective_caller_id_number" value="anonymous"/><variable name="effective_caller_id_name" value="Unknown caller"/><variable name="rtp_rewrite_timestamps" value="true"/></variables></user>'
         [void]$validation.SelectSingleNode('/document/section[@name="directory"]/domain/groups/group/users').AppendChild($fragment)
         $parked=''
         if($gateway.destination -eq '9197'){
@@ -48,7 +51,7 @@ function Write-LabConfiguration([string]$Root,$LabState){
             [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
         }
         $fragment=$validation.CreateDocumentFragment()
-        $fragment.InnerXml='<context name="office_modem_inbound">'+$parked+'<extension name="modem_selected_destination"><condition field="destination_number" expression="^'+$gateway.destination+'$"><action application="answer"/><action application="start_dtmf"/><action application="export" data="nolocal:jitterbuffer_msec=60:200"/><action application="sleep" data="750"/><action application="transfer" data="'+$gateway.destination+' XML office_lab"/></condition></extension></context>'
+        $fragment.InnerXml='<context name="office_modem_inbound">'+$parked+'<extension name="modem_selected_destination"><condition field="destination_number" expression="^'+$gateway.destination+'$"><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="answer"/><action application="start_dtmf"/><action application="export" data="nolocal:jitterbuffer_msec=60:200"/><action application="sleep" data="750"/><action application="transfer" data="'+$gateway.destination+' XML office_lab"/></condition></extension></context>'
         [void]$validation.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
         $xml=$validation.OuterXml
     }
@@ -72,11 +75,202 @@ function Write-LabConfiguration([string]$Root,$LabState){
             $xml=$validation.OuterXml
         }
     }
+    $validation.LoadXml($xml)
+    if($LabState.modem_gateway -and $LabState.fax -and $LabState.fax.enabled){
+        $inbound=$validation.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]')
+        $previous=$inbound.SelectSingleNode('extension[@name="office_outbound_gateway"]');if($previous){[void]$inbound.RemoveChild($previous)}
+        if($inbound){
+            $fragment=$validation.CreateDocumentFragment()
+            $fragment.InnerXml='<extension name="office_outbound_gateway"><condition field="destination_number" expression="^9198$"/><condition field="${sip_h_X-Office-Outgoing-Gateway}" expression="^v1$"><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="set" data="park_timeout=45"/><action application="answer"/><action application="park"/></condition></extension>'
+            [void]$inbound.PrependChild($fragment)
+        }
+    }
+    Add-PbxHistoryConfiguration $validation $LabState
+    Add-PbxRingGroups $validation $LabState
+    Add-PbxQueues $validation $LabState
+    Add-PbxCallFlow $validation $LabState $Root
+    Add-PbxBusinessHours $validation $LabState
+    Add-PbxFaxConfiguration $validation $LabState $Root
+    Add-PbxCallerIdentity $validation $LabState
+    $xml=$validation.OuterXml
     [IO.File]::WriteAllText((Join-Path $Root 'conf\freeswitch.xml'),$xml,[Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllText((Join-Path $Root 'lab-state.json'),($LabState|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
     $rows=($LabState.accounts|ForEach-Object {'<tr><td>'+ $_.extension+'</td><td>'+ $_.extension+'</td><td><code>'+ $_.password+'</code></td></tr>'})-join ''
-    $html='<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>داخلی‌های آزمایشی</title><style>body{font-family:Tahoma,sans-serif;max-width:950px;margin:40px auto;padding:24px;line-height:2;background:#f8fafc;color:#172554}table{border-collapse:collapse;width:100%;background:white}td,th{padding:12px;border:1px solid #cbd5e1}code,bdi{direction:ltr;unicode-bidi:embed;user-select:all}h1{font-size:24px}</style><h1>مرکز تلفن آزمایشی</h1><p>آدرس سرور: <bdi>'+ $LabState.bind_address+':'+$LabState.sip_port+'</bdi> — SIP Proxy: <bdi>'+ $LabState.bind_address+':'+$LabState.sip_port+'</bdi> — دامنه: <bdi>'+$LabState.bind_address+'</bdi> — پروتکل: UDP</p><table><tr><th>داخلی</th><th>نام کاربری و شناسه ورود</th><th>رمز اختصاصی</th></tr>'+$rows+'</table><p>هر حساب را در یک نرم‌افزار تلفن SIP روی یک کامپیوتر تنظیم کنید؛ سپس شماره داخلی دیگر را بگیرید. برای تست صدای همان حساب، 9196 را بگیرید.</p><p>این صفحه شامل رمزهاست؛ آن را برای بررسی یا در گزارش ارسال نکنید. تنظیم داخلی‌ها در اتوماسیون و اتصال مودم هنوز مرحله بعد است.</p></html>'
+    $html='<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>اطلاعات اتصال داخلی‌ها</title><style>body{font-family:Tahoma,sans-serif;max-width:950px;margin:40px auto;padding:24px;line-height:2;background:#f8fafc;color:#172554}table{border-collapse:collapse;width:100%;background:white}td,th{padding:12px;border:1px solid #cbd5e1}code,bdi{direction:ltr;unicode-bidi:embed;user-select:all}h1{font-size:24px}</style><h1>حساب‌های تلفن سازمانی</h1><p>آدرس سرور: <bdi>'+ $LabState.bind_address+':'+$LabState.sip_port+'</bdi> — SIP Proxy: <bdi>'+ $LabState.bind_address+':'+$LabState.sip_port+'</bdi> — دامنه: <bdi>'+$LabState.bind_address+'</bdi> — پروتکل: UDP</p><table><tr><th>داخلی</th><th>نام کاربری و شناسه ورود</th><th>رمز اختصاصی</th></tr>'+$rows+'</table><p>هر حساب را در یک نرم‌افزار تلفن SIP روی یک کامپیوتر تنظیم کنید؛ سپس شماره داخلی دیگر را بگیرید. برای تست صدای همان حساب، 9196 را بگیرید.</p><p>این صفحه شامل رمزهاست؛ آن را برای بررسی یا در گزارش ارسال نکنید. حساب هر داخلی را فقط روی دستگاه مجازِ همان شخص یا واحد استفاده کنید.</p></html>'
     [IO.File]::WriteAllText((Join-Path $Root 'accounts.html'),$html,[Text.UTF8Encoding]::new($false))
+}
+function Add-PbxCallerIdentity([Xml.XmlDocument]$Xml,$State){
+    if(-not $State.modem_gateway){return}
+    $context=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]');if(-not $context){throw 'Modem gateway context is missing'}
+    if($context.SelectSingleNode('extension[@name="modem_caller_identity"]')){return}
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="modem_caller_identity" continue="true"><condition field="${sip_h_X-Office-Caller-Number}" expression="^(\+?[0-9]{3,20})$"><action application="set" data="effective_caller_id_number=$1" inline="true"/><action application="set" data="effective_caller_id_name=$1" inline="true"/><action application="set" data="office_external_number=$1" inline="true"/></condition></extension><extension name="modem_caller_name" continue="true"><condition field="${sip_h_X-Office-Caller-Number}" expression="^\+?[0-9]{3,20}$"/><condition field="${sip_h_X-Office-Caller-Name}" expression="^(.{1,400})$"><action application="set" data="effective_caller_id_name=$1" inline="true"/></condition></extension>'
+    [void]$context.PrependChild($fragment)
+    $number=$Xml.SelectSingleNode('/document/section[@name="directory"]/domain/groups/group/users/user[@id="office_modem"]/variables/variable[@name="effective_caller_id_number"]')
+    if($number -and $number.GetAttribute('value') -eq 'office_modem'){$number.SetAttribute('value','anonymous')}
+}
+function Add-PbxHistoryConfiguration([Xml.XmlDocument]$validation,$LabState){
+    # Persist only a whitelist of call facts, never complete channel/authentication data.
+    $fragment=$validation.CreateDocumentFragment();$fragment.InnerXml='<load module="mod_cdr_csv"/>'
+    [void]$validation.SelectSingleNode('/document/section/configuration[@name="modules.conf"]/modules').AppendChild($fragment)
+    $cdr=$validation.CreateElement('configuration');$cdr.SetAttribute('name','cdr_csv.conf')
+    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}&#10;</template></templates>'
+    [void]$validation.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($cdr)
+    $revision=[string]$LabState.configuration_revision
+    if($revision -and $revision -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call ownership revision'}
+    foreach($user in $validation.SelectNodes('/document/section[@name="directory"]/domain/groups/group/users/user')){
+        $variables=$user.SelectSingleNode('variables')
+        foreach($pair in @(@('office_authenticated_extension',$user.GetAttribute('id')),@('office_configuration_revision',$revision),@('office_device_binding',[string]$LabState.device_binding))){
+            $variable=$validation.CreateElement('variable');$variable.SetAttribute('name',$pair[0]);$variable.SetAttribute('value',$pair[1]);[void]$variables.AppendChild($variable)
+        }
+    }
+    $condition=$validation.SelectSingleNode('/document/section[@name="dialplan"]/context/extension[@name="known_extensions"]/condition')
+    $target=$validation.CreateElement('action');$target.SetAttribute('application','set');$target.SetAttribute('data','office_target_extension=${destination_number}');[void]$condition.PrependChild($target)
+    $helper=$validation.SelectSingleNode('/document/section[@name="dialplan"]/context/extension[@name="office_outbound_gateway"]/condition')
+    if($helper){$action=$validation.CreateElement('action');$action.SetAttribute('application','set');$action.SetAttribute('data','office_gateway_helper=true');[void]$helper.PrependChild($action)}
+}
+function Initialize-PbxHistoryConfiguration([string]$Root){
+    $state=Read-PbxLabState $Root;$path=Join-Path $Root 'conf/freeswitch.xml'
+    $xml=[Xml.XmlDocument]::new();$xml.XmlResolver=$null;$xml.PreserveWhitespace=$true;$xml.Load($path)
+    $history=$xml.SelectSingleNode('/document/section/configuration[@name="cdr_csv.conf"]')
+    $zones=$xml.SelectSingleNode('/document/section/configuration[@name="timezones.conf"]')
+    $identity= -not $state.modem_gateway -or $xml.SelectSingleNode('//context[@name="office_modem_inbound"]/extension[@name="modem_caller_identity"]')
+    if($history -and $zones -and $identity){return}
+    if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
+    $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
+    if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
+    if(-not $history){Add-PbxHistoryConfiguration $xml $state}
+    if(-not $zones){$data=[Xml.XmlDocument]::new();$data.XmlResolver=$null;$data.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'));[void]$xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($xml.ImportNode($data.DocumentElement,$true))}
+    Add-PbxCallerIdentity $xml $state
+    $backup=$path+'.before-history-'+[guid]::NewGuid().ToString('N');Copy-Item -LiteralPath $path -Destination $backup
+    [IO.File]::WriteAllText($path,$xml.OuterXml,[Text.UTF8Encoding]::new($false))
+}
+function Assert-PbxCallFlow($Flow,[string[]]$Numbers){
+    if(-not $Flow){return}
+    if($Flow.unavailable_action -notin @('hangup','operator','voicemail') -or [int]$Flow.ring_seconds -lt 5 -or [int]$Flow.ring_seconds -gt 90 -or [int]$Flow.menu_timeout -lt 3 -or [int]$Flow.menu_timeout -gt 30 -or [int]$Flow.message_seconds -lt 10 -or [int]$Flow.message_seconds -gt 120){throw 'Invalid call-flow bounds'}
+    if($Flow.unavailable_action -ne 'hangup' -and $Flow.operator_number -notin $Numbers){throw 'Invalid call-flow operator'}
+    if($Flow.voicemail_key -notmatch '\A[0-9]\z' -or $Flow.operator_key -notmatch '\A[0-9]\z' -or $Flow.voicemail_key -eq $Flow.operator_key){throw 'Conflicting call-flow keys'}
+    if($Flow.audio -is [Array] -and @($Flow.audio).Count){throw 'Invalid call-flow audio map'}
+    foreach($property in @($Flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
+        if($property.Name -notin @('waiting','no_answer','busy','closed','recording','farewell') -or $property.Value.file -ne ($property.Name+'.wav') -or $property.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call-flow audio asset'}
+    }
+    if($Flow.unavailable_action -eq 'voicemail' -and (-not $Flow.audio.no_answer -or -not $Flow.audio.recording)){throw 'Voicemail requires caller-choice and recording prompts'}
+    if($Flow.business_enabled){
+        if($Flow.business_enabled -isnot [bool] -or @($Flow.business_days).Count -lt 1 -or @($Flow.business_days).Count -gt 7 -or @($Flow.business_days|Select-Object -Unique).Count -ne @($Flow.business_days).Count -or $Flow.business_timezone -notmatch '\A[A-Za-z_]+(?:/[A-Za-z0-9_+.-]+)*\z' -or $Flow.business_start -notmatch '\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z' -or $Flow.business_end -notmatch '\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z' -or $Flow.business_start -eq $Flow.business_end -or $Flow.closed_action -notin @('hangup','operator') -or -not $Flow.audio.closed){throw 'Invalid business-hours configuration'}
+        foreach($day in $Flow.business_days){if([string]$day -notmatch '\A[1-7]\z'){throw 'Invalid business weekday'}}
+        if($Flow.closed_action -eq 'operator' -and $Flow.closed_number -notin $Numbers){throw 'Invalid closed-hours operator'}
+    }
+}
+function Add-PbxBusinessHours([Xml.XmlDocument]$Xml,$State){
+    $flow=$State.call_flow;if(-not $flow -or -not $flow.business_enabled -or -not $State.modem_gateway){return}
+    $variables=$Xml.SelectSingleNode('/document/section[@name="directory"]/domain/groups/group/users/user[@id="office_modem"]/variables')
+    $zone=$Xml.CreateElement('variable');$zone.SetAttribute('name','timezone');$zone.SetAttribute('value',[string]$flow.business_timezone);[void]$variables.AppendChild($zone)
+    $destination=[string]$State.modem_gateway.destination;$days=($flow.business_days -join ',');$window=[string]$flow.business_start+'-'+[string]$flow.business_end
+    $inbound=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]')
+    $local='<extension name="closed_local_prompt" continue="true"><condition field="destination_number" expression="^'+$destination+'$"/><condition field="${sip_h_X-Office-Modem-Greeting}" expression="^local-v1$"/><condition wday="'+$days+'" time-of-day="'+$window+'"><anti-action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><anti-action application="set" data="sip_rh_X-Office-Prompt-Role=closed"/><anti-action application="set" data="office_after_greeting=closed"/><anti-action application="set" data="park_timeout=45"/><anti-action application="answer"/><anti-action application="park"/></condition></extension>'
+    $direct='<extension name="closed_direct_route" continue="true"><condition field="destination_number" expression="^'+$destination+'$"/><condition wday="'+$days+'" time-of-day="'+$window+'"><anti-action application="transfer" data="'+$destination+' XML office_closed"/></condition></extension>'
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml=$local+$direct
+    # A private outbound gateway remains reachable independently of office reception hours.
+    $outbound=$inbound.SelectSingleNode('extension[@name="office_outbound_gateway"]')
+    if($outbound){[void]$inbound.InsertAfter($fragment,$outbound)}else{[void]$inbound.PrependChild($fragment)}
+    $end=if($flow.closed_action -eq 'operator'){'<action application="set" data="office_operator_attempted=true"/><action application="transfer" data="'+$flow.closed_number+' XML office_lab"/>'}else{'<action application="hangup"/>'}
+    $prompt=[Security.SecurityElement]::Escape([string]$flow.audio.closed)
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<context name="office_closed"><extension name="closed_message"><condition><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="answer"/><action application="set" data="playback_terminators=none"/><action application="playback" data="'+$prompt+'"/>'+$end+'</condition></extension></context><context name="office_closed_after_prompt"><extension name="closed_local_complete"><condition field="destination_number" expression="^9197$">'+$end+'</condition></extension></context>'
+    [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+}
+function Assert-PbxFaxConfiguration($Fax,[string[]]$Numbers){
+    if(-not $Fax){return}
+    if($Fax.enabled -isnot [bool] -or $Fax.auto_detect -isnot [bool] -or $Fax.number -notmatch '\A[1-9][0-9]{2,5}\z' -or $Fax.number -in @('9196','9197','9198') -or [int]$Fax.max_seconds -lt 30 -or [int]$Fax.max_seconds -gt 3600 -or $Fax.ident -notmatch '\A\+?[0-9 ]{0,20}\z' -or $Fax.header -notmatch '\A[\x20-\x7E]{0,50}\z'){throw 'Invalid fax settings'}
+    if($Fax.enabled -and $Fax.number -in $Numbers){throw 'Fax number conflicts with a voice extension'}
+}
+function Add-PbxFaxConfiguration([Xml.XmlDocument]$Xml,$State,[string]$Root){
+    $fax=$State.fax;if(-not $fax -or -not $fax.enabled){return}
+    if($Root -match '[\r\n"]|\$\{'){throw 'Unsupported fax storage path'}
+    $load=$Xml.CreateElement('load');$load.SetAttribute('module','mod_spandsp');[void]$Xml.SelectSingleNode('/document/section/configuration[@name="modules.conf"]/modules').AppendChild($load)
+    $file=[Security.SecurityElement]::Escape((Join-Path $Root 'storage/fax-${uuid}.tif').Replace('\','/'))
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="office_fax_receive"><condition field="destination_number" expression="^'+$fax.number+'$"><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="set" data="office_media_mode=fax"/><action application="set" data="office_fax_direction=incoming"/><action application="spandsp_stop_fax_detect"/><action application="set" data="fax_enable_t38=false"/><action application="set" data="fax_use_ecm=true"/><action application="set" data="fax_disable_v17=true"/><action application="set" data="fax_ident='+[Security.SecurityElement]::Escape([string]$fax.ident)+'"/><action application="answer"/><action application="sched_hangup" data="+'+[int]$fax.max_seconds+' NORMAL_CLEARING"/><action application="stop_dtmf"/><action application="playback" data="silence_stream://1000"/><action application="rxfax" data="'+$file+'"/><action application="hangup"/></condition></extension>'
+    [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]').AppendChild($fragment)
+    # Only the authenticated private gateway can reach this context through the typed controller.
+    $fragment=$Xml.CreateDocumentFragment()
+    $fragment.InnerXml='<context name="office_fax_send"><extension name="prepared_fax"><condition field="${sip_auth_username}" expression="^office_modem$"/><condition field="destination_number" expression="^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"><action application="set" data="office_media_mode=fax"/><action application="set" data="office_fax_direction=outgoing"/><action application="set" data="fax_enable_t38=false"/><action application="set" data="fax_use_ecm=true"/><action application="set" data="fax_disable_v17=true"/><action application="set" data="fax_ident='+[Security.SecurityElement]::Escape([string]$fax.ident)+'"/><action application="sched_hangup" data="+'+[int]$fax.max_seconds+' NORMAL_CLEARING"/><action application="stop_dtmf"/><action application="txfax" data="'+$file+'"/><action application="hangup"/></condition></extension></context>'
+    [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+    if($fax.auto_detect){
+        # The detector is scoped to authenticated modem calls; ordinary internal calls are unchanged.
+        foreach($condition in $Xml.SelectNodes('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]/extension[@name="modem_selected_destination"]/condition | /document/section[@name="dialplan"]/context[@name="office_modem_menu" or @name="office_modem_keypad"]/extension/condition')){
+            $action=$Xml.CreateElement('action');$action.SetAttribute('application','spandsp_start_fax_detect');$action.SetAttribute('data',("transfer '"+$fax.number+" XML office_lab' 30 cng"));$answer=$condition.SelectSingleNode('action[@application="answer"]');if($answer){[void]$condition.InsertAfter($action,$answer)}else{[void]$condition.PrependChild($action)}
+        }
+    }
+}
+function Add-PbxQueues([Xml.XmlDocument]$Xml,$State){
+    $groups=@($State.accounts|Where-Object ring_strategy -eq 'queue');if(-not $groups.Count){return}
+    $configuration=$Xml.SelectSingleNode('/document/section[@name="configuration"]');$modules=$configuration.SelectSingleNode('configuration[@name="modules.conf"]/modules')
+    $load=$Xml.CreateElement('load');$load.SetAttribute('module','mod_callcenter');[void]$modules.AppendChild($load)
+    $config=$Xml.CreateElement('configuration');$config.SetAttribute('name','callcenter.conf');$config.InnerXml='<settings/><queues/><agents/><tiers/>'
+    $seen=[Collections.Generic.HashSet[string]]::new();$seconds=if($State.call_flow){[int]$State.call_flow.ring_seconds}else{30}
+    $sound=if($State.call_flow -and $State.call_flow.audio.waiting){[string]$State.call_flow.audio.waiting}else{'tone_stream://%(1000,4000,425)'}
+    foreach($group in $groups){
+        $wait=if($group.queue_wait_seconds){[int]$group.queue_wait_seconds}else{120}
+        $hash=[Security.Cryptography.SHA256]::Create();try{$suffix=([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes(($group.ring_members -join ',')+'|'+$seconds+'|'+$wait+'|'+$sound)))).Replace('-','').Substring(0,16).ToLowerInvariant()}finally{$hash.Dispose()}
+        # Changed membership gets a distinct queue; stale persisted tiers can never ring removed members.
+        $name='office_queue_'+$group.extension+'_'+$suffix;$queue=$Xml.CreateElement('queue');$queue.SetAttribute('name',$name)
+        foreach($pair in @(@('strategy','longest-idle-agent'),@('moh-sound',$sound),@('max-wait-time',[string]$wait),@('max-wait-time-with-no-agent',[string]$wait),@('max-wait-time-with-no-agent-time-reached','0'),@('tier-rules-apply','false'),@('abandoned-resume-allowed','false'),@('discard-abandoned-after','0'))){$param=$Xml.CreateElement('param');$param.SetAttribute('name',$pair[0]);$param.SetAttribute('value',$pair[1]);[void]$queue.AppendChild($param)}
+        [void]$config.SelectSingleNode('queues').AppendChild($queue);$position=0
+        foreach($member in $group.ring_members){
+            $agentName='office_agent_'+$member
+            if($seen.Add($agentName)){$agent=$Xml.CreateElement('agent');foreach($pair in @(@('name',$agentName),@('type','callback'),@('contact',('[leg_timeout='+$seconds+']user/'+$member+'@'+$State.bind_address)),@('status','Available'),@('max-no-answer','0'),@('wrap-up-time','0'),@('reject-delay-time','3'),@('busy-delay-time','3'),@('no-answer-delay-time','3'))){$agent.SetAttribute($pair[0],$pair[1])};[void]$config.SelectSingleNode('agents').AppendChild($agent)}
+            $tier=$Xml.CreateElement('tier');$tier.SetAttribute('agent',$agentName);$tier.SetAttribute('queue',$name);$tier.SetAttribute('level','1');$tier.SetAttribute('position',[string](++$position));[void]$config.SelectSingleNode('tiers').AppendChild($tier)
+        }
+        $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
+        $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="queue_'+$group.extension+'"><condition field="destination_number" expression="^'+$group.extension+'$"><action application="set" data="office_target_extension='+$group.extension+'"/><action application="set" data="hangup_after_bridge=true"/><action application="answer"/><action application="callcenter" data="'+$name+'"/>'+$failure+'</condition></extension>'
+        [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]').PrependChild($fragment)
+    }
+    [void]$configuration.AppendChild($config)
+}
+function Add-PbxRingGroups([Xml.XmlDocument]$Xml,$State){
+    $context=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]')
+    $seconds=if($State.call_flow){[int]$State.call_flow.ring_seconds}else{30}
+    $ringback=if($State.call_flow -and $State.call_flow.audio.waiting){[Security.SecurityElement]::Escape([string]$State.call_flow.audio.waiting)}else{'%(1000,4000,425)'}
+    foreach($group in @($State.accounts|Where-Object {$_.ring_strategy -in @('simultaneous','sequential')})){
+        $separator=if($group.ring_strategy -eq 'simultaneous'){','}else{'|'}
+        $dial=(@($group.ring_members|ForEach-Object {'user/'+$_+'@'+$State.bind_address}) -join $separator)
+        $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
+        $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="ring_group_'+$group.extension+'"><condition field="destination_number" expression="^'+$group.extension+'$"><action application="set" data="office_target_extension='+$group.extension+'"/><action application="set" data="hangup_after_bridge=true"/><action application="set" data="call_timeout='+$seconds+'"/><action application="set" data="transfer_ringback='+$ringback+'"/><action application="set" data="continue_on_fail=USER_BUSY,NO_ANSWER,NO_USER_RESPONSE,USER_NOT_REGISTERED,NORMAL_TEMPORARY_FAILURE,SUBSCRIBER_ABSENT,CALL_REJECTED"/><action application="bridge" data="'+$dial+'"/>'+$failure+'</condition></extension>'
+        [void]$context.PrependChild($fragment)
+    }
+}
+function Add-PbxCallFlow([Xml.XmlDocument]$Xml,$State,[string]$Root){
+    $flow=$State.call_flow;if(-not $flow){return}
+    $condition=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context/extension[@name="known_extensions"]/condition')
+    $condition.SelectSingleNode('action[@data="call_timeout=30"]').SetAttribute('data',('call_timeout='+[int]$flow.ring_seconds))
+    if($flow.audio.waiting){$condition.SelectSingleNode('action[@application="set" and starts-with(@data,"transfer_ringback=")]').SetAttribute('data',('transfer_ringback='+$flow.audio.waiting))}
+    if($flow.unavailable_action -eq 'hangup' -and -not $flow.audio.busy -and -not $flow.audio.no_answer){return}
+    $action=$Xml.CreateElement('action');$action.SetAttribute('application','set');$action.SetAttribute('data','continue_on_fail=USER_BUSY,NO_ANSWER,NO_USER_RESPONSE,USER_NOT_REGISTERED,NORMAL_TEMPORARY_FAILURE,SUBSCRIBER_ABSENT,CALL_REJECTED');[void]$condition.PrependChild($action)
+    $action=$Xml.CreateElement('action');$action.SetAttribute('application','transfer');$action.SetAttribute('data','${office_target_extension} XML office_unavailable');[void]$condition.AppendChild($action)
+    $fallback='<extension name="prevent_operator_loop"><condition field="${office_operator_attempted}" expression="^true$"><action application="hangup"/></condition></extension>'
+    $operator='<action application="set" data="office_operator_attempted=true"/><action application="transfer" data="'+$flow.operator_number+' XML office_lab"/>'
+    if($flow.unavailable_action -eq 'operator'){$unavailable=$operator}elseif($flow.unavailable_action -eq 'voicemail'){
+        $prompt=[Security.SecurityElement]::Escape([string]$flow.audio.no_answer)
+        $unavailable='<action application="answer"/><action application="ivr" data="office_unavailable_menu"/>'
+        $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<configuration name="office_mailbox_ivr.conf"><menus/></configuration>'
+        # Menus belong to the existing ivr.conf (create it when no initial IVR is enabled).
+        $ivr=$Xml.SelectSingleNode('/document/section/configuration[@name="ivr.conf"]')
+        if(-not $ivr){$ivr=$Xml.CreateElement('configuration');$ivr.SetAttribute('name','ivr.conf');$menus=$Xml.CreateElement('menus');[void]$ivr.AppendChild($menus);[void]$Xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($ivr)}
+        $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<menu name="office_unavailable_menu" greet-long="'+$prompt+'" greet-short="'+$prompt+'" timeout="'+([int]$flow.menu_timeout*1000)+'" inter-digit-timeout="1000" digit-len="1" max-failures="2" max-timeouts="1"><entry action="menu-exec-app" digits="'+$flow.voicemail_key+'" param="transfer ${office_target_extension} XML office_record_message"/><entry action="menu-exec-app" digits="'+$flow.operator_key+'" param="transfer '+$flow.operator_number+' XML office_operator"/></menu>'
+        [void]$ivr.SelectSingleNode('menus').AppendChild($fragment)
+        if($Root -match '[\r\n"]|\$\{'){throw 'Unsupported recording storage path'}
+        $recording=[Security.SecurityElement]::Escape([string]$flow.audio.recording)
+        $path=[Security.SecurityElement]::Escape((Join-Path $Root 'recordings/voicemail-${uuid}.wav').Replace('\','/'))
+        $farewell=if($flow.audio.farewell){'<action application="set" data="playback_terminators=none"/><action application="playback" data="'+[Security.SecurityElement]::Escape([string]$flow.audio.farewell)+'"/>'}else{''}
+        $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<context name="office_record_message"><extension name="record_only_after_choice"><condition field="destination_number" expression="^([1-9][0-9]{2,5})$"><action application="answer"/><action application="set" data="playback_terminators=none"/><action application="playback" data="'+$recording+'"/><action application="playback" data="tone_stream://%(250,0,1000)"/><action application="set" data="office_voicemail_selected=true"/><action application="set" data="playback_terminators=#"/><action application="record" data="&apos;'+$path+'&apos; '+[int]$flow.message_seconds+' 200 5"/>'+$farewell+'<action application="hangup"/></condition></extension></context>'
+        [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+        $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<context name="office_operator"><extension name="selected_operator"><condition field="destination_number" expression="^'+$flow.operator_number+'$">'+$operator+'</condition></extension></context>';[void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+    }else{
+        $unavailable=if($flow.audio.no_answer){'<action application="answer"/><action application="set" data="playback_terminators=none"/><action application="playback" data="'+[Security.SecurityElement]::Escape([string]$flow.audio.no_answer)+'"/>'}else{''}
+    }
+    $busy=''
+    if($flow.audio.busy){
+        $busy='<extension name="busy_notice" continue="'+$(if($flow.unavailable_action -eq 'hangup'){'false'}else{'true'})+'"><condition field="${bridge_hangup_cause}" expression="^(USER_BUSY|CALL_REJECTED)$"><action application="answer"/><action application="set" data="playback_terminators=none"/><action application="playback" data="'+[Security.SecurityElement]::Escape([string]$flow.audio.busy)+'"/>'+$(if($flow.unavailable_action -eq 'hangup'){'<action application="hangup"/>'}else{''})+'</condition></extension>'
+    }
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<context name="office_unavailable">'+$fallback+$busy+'<extension name="no_answer"><condition field="destination_number" expression="^([1-9][0-9]{2,5})$">'+$unavailable+'<action application="hangup"/></condition></extension></context>';[void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
 }
 function New-PbxLabProfile {
     param([string]$Root,[string]$BindAddress,[string[]]$Extensions=@('1001','1002'),[int]$SipPort=5160,[int]$EslPort=18021)
@@ -152,26 +346,41 @@ function Assert-PbxOfficeConfiguration($Configuration){
     if($extensions.Count -lt 1 -or $extensions.Count -gt 1000 -or @($extensions.number|Select-Object -Unique).Count -ne $extensions.Count){throw 'Invalid extension list'}
     foreach($extension in $extensions){if($extension.number -notmatch '\A[1-9][0-9]{2,5}\z' -or $extension.number -in @('9196','9197')){throw 'Invalid or reserved extension number'}}
     foreach($extension in $extensions){if($null -ne $extension.allow_outbound -and $extension.allow_outbound -isnot [bool]){throw 'Outbound permission must be boolean'}}
+    foreach($extension in $extensions){
+        $strategy=if($extension.ring_strategy){[string]$extension.ring_strategy}else{'single'}
+        if($strategy -notin @('single','simultaneous','sequential','queue')){throw 'Invalid ring strategy'}
+        if($strategy -ne 'single'){
+            $members=@($extension.ring_members)
+            if($members.Count -lt 1 -or $members.Count -gt 10 -or @($members|Select-Object -Unique).Count -ne $members.Count){throw 'Invalid ring group members'}
+            foreach($member in $members){$target=@($extensions|Where-Object number -eq $member);if($member -eq $extension.number -or $target.Count -ne 1 -or ($target[0].ring_strategy -and $target[0].ring_strategy -ne 'single')){throw 'Nested, missing or recursive ring group member'}}
+            if($strategy -eq 'queue' -and $null -ne $extension.queue_wait_seconds -and ([int]$extension.queue_wait_seconds -lt 5 -or [int]$extension.queue_wait_seconds -gt 600)){throw 'Invalid queue wait limit'}
+        }
+    }
+    Assert-PbxFaxConfiguration $Configuration.fax $extensions.number
     if($Configuration.outgoing){
         if($Configuration.outgoing.enabled -isnot [bool] -or $Configuration.outgoing.prefix -notmatch '\A[0-9]{1,3}\z'){throw 'Invalid outbound configuration'}
     }
     $ivr=$Configuration.ivr
     if($ivr.enabled -isnot [bool] -or [int]$ivr.timeout_seconds -lt 3 -or [int]$ivr.timeout_seconds -gt 30 -or [int]$ivr.retries -lt 1 -or [int]$ivr.retries -gt 3){throw 'Invalid IVR settings'}
     if(@($ivr.choices).Count -gt 10 -or @($ivr.choices.digit|Select-Object -Unique).Count -ne @($ivr.choices).Count){throw 'Invalid IVR choices'}
-    foreach($choice in @($ivr.choices)){if($choice.digit -notmatch '\A[0-9]\z' -or $choice.number -notin $extensions.number){throw 'Invalid IVR destination'}}
+    $destinations=@($extensions.number);if($Configuration.fax -and $Configuration.fax.enabled){$destinations+=[string]$Configuration.fax.number}
+    foreach($choice in @($ivr.choices)){if($choice.digit -notmatch '\A[0-9]\z' -or $choice.number -notin $destinations){throw 'Invalid IVR destination'}}
     if($ivr.enabled -and $ivr.operator_number -notin $extensions.number){throw 'Invalid operator destination'}
     if($ivr.no_input_action -and $ivr.no_input_action -notin @('repeat','transfer','legacy')){throw 'Invalid no-input action'}
     if($ivr.enabled -and $ivr.no_input_action -eq 'transfer' -and $ivr.no_input_number -notin $extensions.number){throw 'Invalid no-input destination'}
     if($ivr.audio_file -and $ivr.audio_file -ne 'greeting.wav'){throw 'Invalid prompt path'}
     if($ivr.enabled -and -not $ivr.audio_file){throw 'IVR requires a prompt'}
+    Assert-PbxCallFlow $Configuration.call_flow $extensions.number
 }
-function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$SourceDirectory){
+function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$SourceDirectory,[string]$Revision,[string]$DeviceBinding){
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX lab before applying office settings.'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'The Windows PBX service is active.'}
     Assert-PbxOfficeConfiguration $Configuration
+    if($Revision -and $Revision -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call ownership revision'}
+    if($DeviceBinding -and $DeviceBinding -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid device ownership binding'}
     $extensions=@($Configuration.extensions);$ivr=$Configuration.ivr
-    $scratch=$null;$newPrompt=$null;$backup=$null;$created=$false
+    $scratch=$null;$newPrompt=$null;$backup=$null;$created=$false;$newFlowFiles=@()
     try {
         if($ivr.audio_file){
             if(-not ('OfficePromptWave' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'Normalize-Prompt.cs')}
@@ -181,8 +390,23 @@ function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$Sou
         if(Test-Path -LiteralPath (Join-Path $Root 'lab-state.json')){$state=Read-PbxLabState $Root}else{$state=New-PbxLabProfile -Root $Root -BindAddress (Get-PbxLabLocalAddress) -Extensions $extensions.number;$created=$true}
         $backup=Join-Path $Root ('backup-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($backup)
         foreach($name in @('lab-state.json','accounts.html','conf/freeswitch.xml')){Copy-Item -LiteralPath (Join-Path $Root $name) -Destination (Join-Path $backup ([IO.Path]::GetFileName($name)))}
-        $accounts=@();foreach($extension in $extensions){$existing=@($state.accounts|Where-Object extension -eq $extension.number);$password=if($existing.Count){$existing[0].password}else{New-LabSecret};$accounts+=[pscustomobject]@{extension=$extension.number;label=[string]$extension.label;allow_outbound=($extension.allow_outbound -eq $true);password=$password}}
+        $accounts=@();foreach($extension in $extensions){$existing=@($state.accounts|Where-Object extension -eq $extension.number);$password=if($existing.Count){$existing[0].password}else{New-LabSecret};$accounts+=[pscustomobject]@{extension=$extension.number;label=[string]$extension.label;allow_outbound=($extension.allow_outbound -eq $true);password=$password;ring_strategy=$(if($extension.ring_strategy){[string]$extension.ring_strategy}else{'single'});ring_members=@($extension.ring_members|Where-Object {$_});queue_wait_seconds=$(if($null -ne $extension.queue_wait_seconds){[int]$extension.queue_wait_seconds}else{120})}}
         $state.accounts=$accounts
+        $state|Add-Member -NotePropertyName configuration_revision -NotePropertyValue $Revision -Force
+        $state|Add-Member -NotePropertyName device_binding -NotePropertyValue $DeviceBinding -Force
+        if($Configuration.fax){$state|Add-Member -NotePropertyName fax -NotePropertyValue $Configuration.fax -Force}
+        if($Configuration.call_flow){
+            $flow=$Configuration.call_flow|ConvertTo-Json -Depth 12|ConvertFrom-Json
+            $audio=[pscustomobject]@{}
+            foreach($asset in @($flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
+                $source=Join-Path $SourceDirectory $asset.Value.file
+                if(-not(Test-Path -LiteralPath $source) -or (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant() -ne $asset.Value.sha256){throw 'Call-flow audio hash mismatch'}
+                if(-not ('OfficePromptWave' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'Normalize-Prompt.cs')}
+                $destination=Join-Path $Root ('sounds/'+$asset.Name+'-'+[guid]::NewGuid().ToString('N')+'.wav');$newFlowFiles+=$destination
+                [OfficePromptWave]::Convert($source,$destination);$audio|Add-Member -NotePropertyName $asset.Name -NotePropertyValue ($destination.Replace('\','/'))
+            }
+            $flow.audio=$audio;$state|Add-Member -NotePropertyName call_flow -NotePropertyValue $flow -Force
+        }
         $outgoing=if($Configuration.outgoing){[pscustomobject]@{enabled=$Configuration.outgoing.enabled;prefix=[string]$Configuration.outgoing.prefix}}else{[pscustomobject]@{enabled=$false;prefix='9'}}
         $state|Add-Member -NotePropertyName outgoing -NotePropertyValue $outgoing -Force
         $menu=[pscustomobject]@{enabled=$ivr.enabled;timeout_seconds=[int]$ivr.timeout_seconds;retries=[int]$ivr.retries;operator_number=$ivr.operator_number;choices=@($ivr.choices);prompt_path=$null;no_input_action=if($ivr.no_input_action){[string]$ivr.no_input_action}else{'legacy'};no_input_number=$ivr.no_input_number}
@@ -192,6 +416,7 @@ function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$Sou
     }catch{
         if($backup){foreach($name in @('lab-state.json','accounts.html','conf/freeswitch.xml')){$old=Join-Path $backup ([IO.Path]::GetFileName($name));if(Test-Path -LiteralPath $old){Copy-Item -LiteralPath $old -Destination (Join-Path $Root $name) -Force}}}
         if($newPrompt -and (Test-Path -LiteralPath $newPrompt)){Remove-Item -LiteralPath $newPrompt -Force}
+        foreach($path in $newFlowFiles){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
         throw
     }finally{if($scratch -and (Test-Path -LiteralPath $scratch)){Remove-Item -LiteralPath $scratch -Force}}
 }
@@ -200,7 +425,7 @@ function Set-PbxModemGateway([string]$Root,[string]$Destination){
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'The Windows PBX service is active.'}
     $state=Read-PbxLabState $Root
-    $allowed=@($state.accounts.extension);if($state.ivr -and $state.ivr.enabled){$allowed+='9197'}
+    $allowed=@($state.accounts.extension);if($state.ivr -and $state.ivr.enabled){$allowed+='9197'};if($state.fax -and $state.fax.enabled){$allowed+=[string]$state.fax.number}
     if($Destination -notin $allowed){throw 'Select an existing extension or enabled IVR destination'}
     $secret=if($state.modem_gateway){$state.modem_gateway.password}else{New-LabSecret}
     $backup=Join-Path $Root ('gateway-backup-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($backup)
@@ -210,4 +435,4 @@ function Set-PbxModemGateway([string]$Root,[string]$Destination){
         Write-LabConfiguration $Root $state
     }catch{foreach($name in @('lab-state.json','accounts.html','conf/freeswitch.xml')){Copy-Item -LiteralPath (Join-Path $backup ([IO.Path]::GetFileName($name))) -Destination (Join-Path $Root $name) -Force};throw}
 }
-Export-ModuleMember -Function Assert-PbxOfficeConfiguration,New-PbxLabProfile,Read-PbxLabState,Invoke-PbxLabCommand,Get-PbxLabArguments,Get-PbxLabLocalAddress,Sync-PbxLabAddress,Import-PbxOfficeConfiguration,Set-PbxModemGateway
+Export-ModuleMember -Function Initialize-PbxHistoryConfiguration,Assert-PbxOfficeConfiguration,New-PbxLabProfile,Read-PbxLabState,Invoke-PbxLabCommand,Get-PbxLabArguments,Get-PbxLabLocalAddress,Sync-PbxLabAddress,Import-PbxOfficeConfiguration,Set-PbxModemGateway

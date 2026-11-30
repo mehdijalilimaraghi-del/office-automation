@@ -7,6 +7,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
 using System.Threading.Tasks;
+[assembly: AssemblyTitle("Office Automation Telephony Setup")]
+[assembly: AssemblyProduct("Office Automation Telephony")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
+[assembly: AssemblyInformationalVersion("4.0.0-rc.1")]
 namespace OfficeAutomation.Telephony.Setup {
  internal static class Program {
   static string BaseDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OfficeAutomation","Telephony","Desktop");}}
@@ -97,7 +102,7 @@ namespace OfficeAutomation.Telephony.Setup {
   internal sealed class InstallerForm : Form {
    readonly Button install=new Button(),finish=new Button();readonly Label status=new Label();readonly ProgressBar progress=new ProgressBar();bool installing;
    public InstallerForm(){
-    Icon=System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);Text="نصب تلفن سازمانی";Font=OfficeAutomation.Telephony.DesktopFont.Create(11,FontStyle.Regular);RightToLeft=RightToLeft.Yes;RightToLeftLayout=true;StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(650,460);MinimumSize=new Size(570,440);BackColor=Color.White;
+    Icon=System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);Text="نصب تلفن سازمانی — نسخه ۴";Font=OfficeAutomation.Telephony.DesktopFont.Create(11,FontStyle.Regular);RightToLeft=RightToLeft.Yes;RightToLeftLayout=true;StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(650,460);MinimumSize=new Size(570,440);BackColor=Color.White;
     var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(28),ColumnCount=1,RowCount=6};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,65));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,62));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,35));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,54));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,60));
     var title=new Label{Text="راه‌اندازی تلفن سازمانی",Font=OfficeAutomation.Telephony.DesktopFont.Create(20,FontStyle.Bold),ForeColor=Color.FromArgb(49,46,129),Dock=DockStyle.Fill,AutoEllipsis=true};
     var body=new Label{Text="برنامه روی حساب کاربری فعلی ویندوز نصب می‌شود. تنظیمات مرکز تلفن، رمز داخلی‌ها و سوابق قبلی حفظ می‌شوند.\n\nپیش از نصب، تماس‌ها را پایان دهید و پنجره برنامه تلفن را ببندید.",Dock=DockStyle.Fill};

@@ -22,11 +22,34 @@ public sealed class OutgoingFakePort:IVoicePort,IVoiceFlowControlPort {
  public void SetFlowControl(string setting){Inner.SetFlowControl(setting);}
  public void ReleaseDtr(){Inner.ReleaseDtr();}public void Dispose(){Inner.Dispose();}
 }
+public sealed class OutgoingFaxProcessor:IVoiceDuplexProcessor,IFaxAudioProcessor {
+ readonly LifecycleDuplexProcessor inner;public bool Passthrough;
+ public OutgoingFaxProcessor(DiagnosticFakePort port){inner=new LifecycleDuplexProcessor(port);}
+ public void EnableFaxPassthrough(){Passthrough=true;}
+ public void StartDuplex(){if(!Passthrough)throw new Exception("Fax DSP was not bypassed before duplex");inner.StartDuplex();}
+ public void ObserveTransmit(byte[] samples){inner.ObserveTransmit(samples);}
+ public byte[] ProcessReceive(byte[] samples){return inner.ProcessReceive(samples);}
+ public void Dispose(){inner.Dispose();}
+}
 public static class OutgoingCallChecks {
  static void Check(bool value,string message){if(!value)throw new Exception(message);}
  static void Finish(VoiceSession session){var watch=System.Diagnostics.Stopwatch.StartNew();while(!session.Completed&&watch.ElapsedMilliseconds<12000)Thread.Sleep(5);if(!session.Completed){session.Cancel();throw new Exception("Outgoing fixture timeout");}}
  static TelephonyLineArbiter Granted(Guid id){var line=new TelephonyLineArbiter();Check(line.Reserve(id,TelephonyLinePurpose.OutgoingVoice)==TelephonyReservationResult.Granted,"Idle line not granted");return line;}
  public static string Run(){
+  foreach(bool stale in new[]{false,true}){
+   var line=new TelephonyLineArbiter();var id=Guid.NewGuid();
+   Check(line.Reserve(id,TelephonyLinePurpose.FaxSend)==TelephonyReservationResult.Granted,"Fax lease unavailable");
+   var port=new OutgoingFakePort();var processor=new OutgoingFaxProcessor(port.Inner);
+   var endpoint=new BridgeLifecycleEndpoint{EndAfterBlocks=15};
+   bool wrongPurpose=false;try{VoiceSession.ForOutgoingCall(port,"unused",endpoint,processor,"01234567890",line,id);}catch(InvalidOperationException){wrongPurpose=true;}
+   Check(wrongPurpose,"Voice consumed a fax lease");
+   var fax=VoiceSession.ForOutgoingFax(port,"unused",endpoint,processor,"01234567890",line,id);
+   Check(processor.Passthrough,"Fax factory did not select transparent media");
+   if(stale)line.Complete(id,true);
+   fax.Start();Finish(fax);
+   Check(stale?!port.Inner.Commands.Any():fax.Result.DuplexStarted,"Fax lease was not checked before touching the modem");
+   Check(line.State==TelephonyLineState.Idle,"Fax session did not release its lease");
+  }
   for(int trial=0;trial<200;trial++){
    var line=new TelephonyLineArbiter();Guid receiver=Guid.NewGuid(),request=Guid.NewGuid();
    Check(line.BeginListening(receiver),"Listen transition failed");

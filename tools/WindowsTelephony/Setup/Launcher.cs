@@ -3,6 +3,11 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System.Diagnostics;
+[assembly: System.Reflection.AssemblyTitle("Office Automation Telephony")]
+[assembly: System.Reflection.AssemblyProduct("Office Automation Telephony")]
+[assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("4.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.1")]
 namespace OfficeAutomation.Telephony.Desktop {
  internal static class Launcher {
   static string ResolveRuntime() {
@@ -17,7 +22,7 @@ namespace OfficeAutomation.Telephony.Desktop {
   [STAThread] static int Main(string[] args) {
    try {
     string root=ResolveRuntime();
-    foreach(string file in new[]{"Start-ModemBridge.ps1","TelephonyDesktop.psm1","TelephonyConnection.psm1","TelephonyConfiguration.psm1","Invoke-TelephonyOperation.ps1","PbxLab.psm1","Normalize-Prompt.cs","Engine/FreeSwitchConsole.exe","Dsp/libspeexdsp-1.dll"})
+    foreach(string file in new[]{"Start-ModemBridge.ps1","TelephonyDesktop.psm1","TelephonyConnection.psm1","TelephonyConfiguration.psm1","Invoke-TelephonyOperation.ps1","PbxLab.psm1","Normalize-Prompt.cs","freeswitch.template.xml","timezones.conf.xml","VoiceDiagnostics.cs","LocalSipAudioEndpoint.cs","OutboundPbxControl.cs","GreetingPrompt.cs","ModemGreetingBridge.cs","ModemLineEcho.cs","TelephonyLineRuntime.psm1","TelephonyLocalSettings.psm1","TelephonyHistory.psm1","TelephonyFax.psm1","TelephonyFaxDispatch.psm1","FaxDocument.cs","FaxPreparation.psm1","DesktopFont.cs","Fonts/Vazirmatn-Regular.ttf","USER-GUIDE.fa.html","Engine/FreeSwitchConsole.exe","Dsp/libspeexdsp-1.dll"})
      if(!File.Exists(Path.Combine(root,file)))throw new FileNotFoundException("Application file is missing: "+file);
     if(args.Length==1&&args[0]=="--verify-runtime")return 0;
     if(args.Length!=0)return 2;

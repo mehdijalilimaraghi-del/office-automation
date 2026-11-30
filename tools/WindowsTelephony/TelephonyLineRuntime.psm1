@@ -15,6 +15,7 @@ function Update-TelephonyLineProfile($Run,$Profile) {
  }
 }
 function Reject-TelephonyLineRequest($Line,$Request) {
+ if($Request -and $Request.Fax){return}
  if($Line.monitor -and $Request -and $Line.rejected.Add([guid]$Request.Channel)){[void]$Line.monitor.RejectBusy($Request)}
 }
 function Stop-TelephonyLineRuntime($Run) {
@@ -24,12 +25,13 @@ function Stop-TelephonyLineRuntime($Run) {
   [void]$line.arbiter.CancelReservation([guid]$line.pending.Channel);$line.pending=$null;$line.startingOutgoing=$false
  }
 }
-function Close-TelephonyLineRuntime($Run) {if($Run.line -and $Run.line.monitor){$Run.line.monitor.Dispose();$Run.line.monitor=$null}}
+function Close-TelephonyLineRuntime($Run) {if($Run.faxObserver){$Run.faxObserver.Dispose();$Run.faxObserver=$null};if($Run.line -and $Run.line.monitor){$Run.line.monitor.Dispose();$Run.line.monitor=$null}}
 function Enter-TelephonyLineSession($Run) {
  $line=$Run.line
  if($line.blocked){throw 'line_requires_inspection'}
  if($line.startingOutgoing){
-  if(-not $line.pending -or -not $line.arbiter.Owns([guid]$line.pending.Channel,[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::OutgoingVoice)){throw 'outgoing_line_not_owned'}
+  $purpose=if($line.pending -and $line.pending.Fax){[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::FaxSend}else{[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::OutgoingVoice}
+  if(-not $line.pending -or -not $line.arbiter.Owns([guid]$line.pending.Channel,$purpose)){throw 'outgoing_line_not_owned'}
   $line.active=$line.pending;$line.pending=$null;$line.direction='outgoing';$line.startingOutgoing=$false
  }else{
   $line.receiver=[guid]::NewGuid()
@@ -46,11 +48,29 @@ function New-TelephonyOutgoingEndpoint($Run,$Profile) {
  $allowed=[string[]]@($Profile.accounts|Where-Object {$_.allow_outbound -eq $true}|ForEach-Object {[string]$_.extension})
  $control=[OfficeAutomation.Telephony.Bridge.OutboundPbxControl]::new($Profile.esl_port,$Profile.esl_secret,$allowed)
  $sip=$null
- try{$sip=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::ForOutgoingGateway($Profile.bind_address,$Profile.sip_port,$Profile.modem_gateway.password);return [OfficeAutomation.Telephony.Bridge.OutboundPbxAudioEndpoint]::new($sip,$control,$Run.line.active)}
+ try{
+  $sip=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::ForOutgoingGateway($Profile.bind_address,$Profile.sip_port,$Profile.modem_gateway.password)
+  if($Run.line.active.Fax){
+   $dispatch=Enter-TelephonyFaxDispatch -DataRoot $Run.line.faxData -LabRoot $Run.line.faxLab
+   $source=Join-Path (Join-Path $Run.line.faxLab 'storage/fax-jobs') $dispatch.prepared_file
+   return [OfficeAutomation.Telephony.Bridge.OutgoingFaxAudioEndpoint]::new($sip,$control,$Run.line.faxLab,$source,$dispatch.prepared_sha256,$dispatch.job.destination_number,[guid]$dispatch.job.public_id,[guid]$dispatch.attempt_id,($dispatch.origin -eq 'local'))
+  }
+  return [OfficeAutomation.Telephony.Bridge.OutboundPbxAudioEndpoint]::new($sip,$control,$Run.line.active)
+ }
  catch{if($sip){$sip.Dispose()};$control.Dispose();throw}
 }
 function Update-TelephonyLineRuntime($Run,$Start) {
- $line=$Run.line;if(-not $line -or -not $line.monitor -or $line.blocked -or $Run.wantClose -or $Run.desktopBusy){return}
+ $line=$Run.line;if(-not $line -or $line.blocked -or $Run.wantClose -or $Run.desktopBusy){return}
+ if($Run.session -and $line.direction -eq 'incoming'){
+  $ring=if($Run.session.Completed){$Run.session.Result.RingDetected}else{$Run.session.Progress -notin @('preparing','waiting_ring','ready','hanging_up','finished')}
+  if($ring){[void]$line.arbiter.IncomingRing($line.receiver);if($line.pending){Reject-TelephonyLineRequest $line $line.pending;$line.pending=$null;$line.startingOutgoing=$false}}
+ }
+ if($line.active -and $line.active.Fax){return}
+ if($line.pending -and $line.pending.Fax){
+  if($Run.session -and -not $Run.session.Completed -and $Run.session.Progress -eq 'waiting_ring'){$Run.session.RequestIdlePause('outgoing')}
+  return
+ }
+ if(-not $line.monitor){return}
  $snapshot=$line.monitor.Snapshot;if(-not $snapshot){return}
  $fresh=([datetime]::UtcNow.Ticks-$snapshot.UtcTicks) -lt [timespan]::FromSeconds(5).Ticks
  if($line.direction -eq 'outgoing' -and $Run.session -and -not $Run.session.Completed){
@@ -92,6 +112,23 @@ function Update-TelephonyLineRuntime($Run,$Start) {
   break
  }
 }
+function Queue-TelephonyFaxDispatch($Run,$Start,[string]$DataRoot,[string]$LabRoot,[string]$Source='automation'){
+ $line=$Run.line
+ if(-not $line -or $line.blocked -or -not $line.incomingDesired -or $line.pending -or $line.active -or $Run.stopping -or $Run.wantClose -or $Run.desktopBusy -or -not $Run.hasModemPort){return}
+ if(-not $Run.profile.fax -or -not $Run.profile.fax.enabled){return}
+ if($Run.session -and ($Run.session.Completed -or $Run.session.Progress -ne 'waiting_ring')){return}
+ Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
+ $state=Read-TelephonyFaxDispatch -LabRoot $LabRoot
+ if(-not $state -or $state.status -ne 'authorized'){return}
+ if(($Source -eq 'local') -ne ($state.origin -eq 'local')){return}
+ if($state.origin -ne 'local' -and $state.binding -ne (Get-TelephonyConnectionBinding -DataRoot $DataRoot)){return}
+ $request=[pscustomobject]@{Channel=[guid]$state.attempt_id;Number=$state.job.destination_number;Fax=$true}
+ $reservation=$line.arbiter.Reserve($request.Channel,[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::FaxSend)
+ if($reservation -eq [OfficeAutomation.Telephony.Diagnostics.TelephonyReservationResult]::Busy){return}
+ $line.pending=$request;$line.faxData=$DataRoot;$line.faxLab=$LabRoot
+ if($reservation -eq [OfficeAutomation.Telephony.Diagnostics.TelephonyReservationResult]::Granted){$line.startingOutgoing=$true;$Run.nextStart=$null;$Start.Enabled=$true;$Start.PerformClick()}
+ else{$line.paused=$true;if($Run.session -and -not $Run.session.Completed){$Run.session.RequestIdlePause('outgoing')}}
+}
 # Called only after session cleanup and the private report write have completed.
 function Complete-TelephonyLineSession($Run,$Result,[bool]$ReportSaved,$Start) {
  $line=$Run.line;if(-not $line){return $false}
@@ -103,7 +140,8 @@ function Complete-TelephonyLineSession($Run,$Result,[bool]$ReportSaved,$Start) {
  if($line.direction -eq 'outgoing' -or $line.paused){
   $line.paused=$false;$Run.session=$null;$Run.nextStart=$null
   if($Run.stopping -or $Run.wantClose){Stop-TelephonyLineRuntime $Run;return $true}
-  if($line.pending -and -not $line.blocked -and $line.arbiter.Owns([guid]$line.pending.Channel,[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::OutgoingVoice)){
+  $purpose=if($line.pending -and $line.pending.Fax){[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::FaxSend}else{[OfficeAutomation.Telephony.Diagnostics.TelephonyLinePurpose]::OutgoingVoice}
+  if($line.pending -and -not $line.blocked -and $line.arbiter.Owns([guid]$line.pending.Channel,$purpose)){
    $line.startingOutgoing=$true;$Start.Enabled=$true;$Start.PerformClick()
   }elseif($line.incomingDesired -and -not $line.blocked){
    $line.direction='incoming';$Run.nextStart=[datetime]::UtcNow.AddSeconds(1)
@@ -113,4 +151,4 @@ function Complete-TelephonyLineSession($Run,$Result,[bool]$ReportSaved,$Start) {
  return $false
 }
 function New-TelephonyVoicePort([string]$Name,[int]$BaudRate=115200) {return [OfficeAutomation.Telephony.Diagnostics.SerialVoicePort]::new($Name,$BaudRate)}
-Export-ModuleMember -Function New-TelephonyVoicePort, Initialize-TelephonyLineRuntime,Update-TelephonyLineProfile,Stop-TelephonyLineRuntime,Close-TelephonyLineRuntime,Enter-TelephonyLineSession,Abort-TelephonyLineStart,New-TelephonyOutgoingEndpoint,Update-TelephonyLineRuntime,Complete-TelephonyLineSession
+Export-ModuleMember -Function Queue-TelephonyFaxDispatch,New-TelephonyVoicePort, Initialize-TelephonyLineRuntime,Update-TelephonyLineProfile,Stop-TelephonyLineRuntime,Close-TelephonyLineRuntime,Enter-TelephonyLineSession,Abort-TelephonyLineStart,New-TelephonyOutgoingEndpoint,Update-TelephonyLineRuntime,Complete-TelephonyLineSession

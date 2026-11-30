@@ -56,9 +56,24 @@ public static class NativeSipSmoke {
  static int Drain(Phone phone){int count=0;for(int i=0;i<128 && phone.Media.Available>0;i++){IPEndPoint source=null;var packet=phone.Media.Receive(ref source);if(source.Address.Equals(IPAddress.Loopback) && packet.Length>=172 && (packet[0]>>6)==2 && (packet[1]&127)==0)count++;}return count;}
  static string ContactUri(Message message){var match=Regex.Match(message.Header("Contact"),"<([^>]+)>");return match.Success?match.Groups[1].Value:message.Header("Contact").Split(';')[0];}
  public static NativeSipSmokeResult Run(int sipPort,string userA,string passwordA,string userB,string passwordB){
+  return Run(sipPort,userA,passwordA,userB,passwordB,userB);
+ }
+ public static System.Threading.Tasks.Task<string> ReceiveIdentity(int sipPort,string user,string password,string expectedNumber,string expectedName,ManualResetEventSlim ready,ManualResetEventSlim seen){
+  return System.Threading.Tasks.Task.Factory.StartNew(()=>{
+   using(var phone=new Phone(user,password,sipPort)){
+    phone.Register();ready.Set();var incoming=phone.Wait(m=>m.First.StartsWith("INVITE "));
+    string from=incoming.Header("From");
+    if(!from.Contains("sip:"+expectedNumber+"@"))throw new Exception("Incorrect identity delivered to recipient: "+from);
+    if(expectedName!=null){if(expectedName.StartsWith("!",StringComparison.Ordinal)){if(from.Contains(expectedName.Substring(1)))throw new Exception("An expired caller display name was delivered");}else if(!from.Contains(expectedName))throw new Exception("Caller display name was not delivered");}
+    string tag=Guid.NewGuid().ToString("N");phone.Reply(incoming,200,"OK",tag,phone.Sdp());phone.Wait(m=>m.First.StartsWith("ACK "));seen.Set();
+    var bye=phone.Wait(m=>m.First.StartsWith("BYE "));phone.Reply(bye,200,"OK",tag,"");return "PASS: recipient observed the expected authenticated caller identity";
+   }
+  });
+ }
+ public static NativeSipSmokeResult Run(int sipPort,string userA,string passwordA,string userB,string passwordB,string destination){
   var result=new NativeSipSmokeResult();using(var a=new Phone(userA,passwordA,sipPort))using(var b=new Phone(userB,passwordB,sipPort)){
    a.Register();b.Register();result.RegisteredEndpoints=2;
-   string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<"+b.Address+">",uri="sip:"+userB+"@127.0.0.1:"+sipPort,branch=Branch();int sequence=1;
+   string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<sip:"+destination+"@127.0.0.1>",uri="sip:"+destination+"@127.0.0.1:"+sipPort,branch=Branch();int sequence=1;
    a.Send(a.Request("INVITE",uri,id,sequence,from,to,"",a.Sdp(),branch));var challenge=a.Wait(m=>m.Code>=200 && m.Header("Call-ID")==id);if(challenge.Code!=401 && challenge.Code!=407)throw new Exception("INVITE must require authentication");result.InviteAuthenticationRequired=true;
    a.Send(a.Request("ACK",uri,id,sequence,from,challenge.Header("To"),"","",branch));sequence++;
    a.Send(a.Request("INVITE",uri,id,sequence,from,to,Authorization(challenge,userA,passwordA,"INVITE",uri),a.Sdp(),Branch()));
@@ -148,6 +163,36 @@ public static class NativeSipSmoke {
    a.Send(a.Request("BYE",contact,id,3,from,answer.Header("To"),"","",Branch()));
    result.HangupAcknowledged=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id).Code==200;
    return result;
+  }
+ }
+ public static string RunMailbox(int sipPort,string user,string password,string destination,bool chooseMessage){
+  return RunMailbox(sipPort,user,password,destination,chooseMessage,true);
+ }
+ public static string RunMailbox(int sipPort,string user,string password,string destination,bool chooseMessage,bool cancelWithoutChoice){
+  using(var a=new Phone(user,password,sipPort)){
+   a.Register();string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<sip:"+destination+"@127.0.0.1>",uri="sip:"+destination+"@127.0.0.1:"+sipPort,branch=Branch();
+   a.Send(a.Request("INVITE",uri,id,1,from,to,"",a.Sdp(),branch));var challenge=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);
+   if(challenge.Code!=401&&challenge.Code!=407)throw new Exception("Mailbox INVITE must authenticate");
+   a.Send(a.Request("ACK",uri,id,1,from,challenge.Header("To"),"","",branch));
+   a.Send(a.Request("INVITE",uri,id,2,from,to,Authorization(challenge,user,password,"INVITE",uri),a.Sdp(),Branch()));
+   var answer=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id,12000);if(answer.Code!=200)throw new Exception("Unavailable menu did not answer: "+answer.Code);
+   string contact=ContactUri(answer);a.Send(a.Request("ACK",contact,id,2,from,answer.Header("To"),"","",Branch()));
+   var target=MediaTarget(answer.Body);var watch=Stopwatch.StartNew();int frame=0,audible=0;bool selected=false,stopped=false;
+   while(watch.ElapsedMilliseconds<11000){
+    if(chooseMessage&&!selected&&watch.ElapsedMilliseconds>=1000){SendMailboxDigit(a,target,ref frame,1);selected=true;}
+    if(chooseMessage&&!stopped&&watch.ElapsedMilliseconds>=5500){SendMailboxDigit(a,target,ref frame,11);stopped=true;}
+    while(frame*20<=watch.ElapsedMilliseconds){SendRtp(a,target,frame++,440);}audible+=DrainAudible(a);
+    if(a.Signal.Available>0){IPEndPoint source=null;var incoming=Message.Parse(a.Signal.Receive(ref source));if(incoming.First.StartsWith("BYE ")&&incoming.Header("Call-ID")==id){a.Reply(incoming,200,"OK",id,"");if(audible<3)throw new Exception("Mailbox prompts/beep were not audible");return "PASS: explicit native voicemail selection, audible prompts, RTP speech and stop key";}if(incoming.First.StartsWith("OPTIONS "))a.Reply(incoming,200,"OK",id,"");}
+    if(!chooseMessage&&cancelWithoutChoice&&watch.ElapsedMilliseconds>2200){a.Send(a.Request("BYE",contact,id,3,from,answer.Header("To"),"","",Branch()));a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);return "PASS: caller cancelled before choosing voicemail";}
+    Thread.Sleep(2);
+   }
+   throw new Exception("Mailbox did not finish after stop key");
+  }
+ }
+ static void SendMailboxDigit(Phone phone,IPEndPoint target,ref int frame,byte digit){
+  uint timestamp=(uint)(frame*160);
+  for(int n=0;n<8;n++){
+   var packet=new byte[16];packet[0]=0x80;packet[1]=(byte)(n==0?229:101);packet[2]=(byte)(frame>>8);packet[3]=(byte)frame++;for(int i=0;i<4;i++)packet[4+i]=(byte)(timestamp>>(24-i*8));packet[8]=1;packet[11]=42;packet[12]=digit;packet[13]=(byte)(n>=5?138:10);int duration=Math.Min(800,(n+1)*160);packet[14]=(byte)(duration>>8);packet[15]=(byte)duration;phone.Media.Send(packet,packet.Length,target);Thread.Sleep(20);
   }
  }
  public static bool ReceiveGateway(int sipPort,string user,string password){return ReceiveGateway(sipPort,user,password,7000);}

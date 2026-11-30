@@ -40,16 +40,28 @@ function Read-TelephonySyncState([string]$Root) {
  if(Test-Path -LiteralPath $path){return ([IO.File]::ReadAllText($path)|ConvertFrom-Json)}
  return [pscustomobject]@{applied_revision=$null;configuration_revision=$null;pending_revision=$null;pending_path=$null;error_code=$null;last_contact_at=$null}
 }
-function Invoke-TelephonyHttp($Connection,[string]$Action,[string]$Method,$Body,[string]$OutputPath) {
+function Invoke-TelephonyHttp($Connection,[string]$Action,[string]$Method,$Body,[string]$OutputPath,[string]$FaxClaim) {
  $uri=[uri]::new($Connection.server,('telephony/agent/'+$Action))
  $headers=@{'Accept'='application/json';'Cache-Control'='no-cache'}
  if($Connection.token){$headers.Authorization='Bearer '+$Connection.token}
+ if($FaxClaim){if($FaxClaim -notmatch '\A[a-f0-9-]{36}\z'){throw 'invalid_fax_claim'};$headers['X-Office-Fax-Claim']=$FaxClaim}
  $parameters=@{Uri=$uri;Method=$Method;Headers=$headers;UseBasicParsing=$true;TimeoutSec=12;MaximumRedirection=0;ErrorAction='Stop'}
  if($null -ne $Body){$parameters.ContentType='application/json; charset=utf-8';$parameters.Body=[Text.Encoding]::UTF8.GetBytes(($Body|ConvertTo-Json -Depth 8 -Compress))}
  if($OutputPath){$parameters.OutFile=$OutputPath;$parameters.PassThru=$true}
  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
  return Invoke-WebRequest @parameters
 }
+function Invoke-TelephonyFaxJob {
+ [CmdletBinding()]param([string]$DataRoot,[Parameter(Mandatory=$true)][ValidateSet('claim','source','start','complete')][string]$Action,[long]$JobId,[Parameter(Mandatory=$true)][guid]$ClaimKey,$Body,[string]$OutputPath)
+ if($ClaimKey -eq [guid]::Empty -or ($Action -ne 'claim' -and $JobId -lt 1)){throw 'invalid_fax_job'}
+ $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
+ if($Action -eq 'claim'){$path='fax-jobs/claim';$Body=@{claim_key=$ClaimKey.ToString('D')}}else{$path='fax-jobs/'+$JobId+'/'+$Action}
+ $method=if($Action -eq 'source'){'GET'}else{'POST'}
+ $response=Invoke-TelephonyHttp $connection $path $method $Body $OutputPath $ClaimKey.ToString('D')
+ if($Action -eq 'source'){return}
+ return ($response.Content|ConvertFrom-Json)
+}
+Export-ModuleMember -Function Invoke-TelephonyFaxJob
 function Get-TelephonyConnection {
  [CmdletBinding()]param([string]$DataRoot)
  $root=Resolve-TelephonyConnectionRoot $DataRoot;$state=Read-TelephonySyncState $root;$file=Join-Path $root 'connection.json'
@@ -94,6 +106,12 @@ function Save-TelephonyPendingPackage($Connection,[string]$Root) {
   if($zip.Entries.Count -ne $(if($null -ne $audio){2}else{1})){throw 'configuration_package_invalid'}
   $tail=[Text.Encoding]::ASCII.GetBytes(([string][char]10)+$audioHash);$digestBytes=[byte[]]::new($json.Length+$tail.Length);[Array]::Copy($json,$digestBytes,$json.Length);[Array]::Copy($tail,0,$digestBytes,$json.Length,$tail.Length)
   if((Get-TelephonyHash $digestBytes) -ne $revision){throw 'configuration_hash_mismatch'}
+  foreach($asset in @($manifest.call_flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
+   if($asset.Name -notin @('waiting','no_answer','busy','closed','recording','farewell') -or $asset.Value.file -ne ($asset.Name+'.wav') -or $asset.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_package_invalid'}
+   $audioPath=Join-Path $directory $asset.Value.file
+   $null=Invoke-TelephonyHttp $Connection ('prompts/'+$asset.Name) 'GET' $null $audioPath
+   if((Get-Item -LiteralPath $audioPath).Length -gt 20MB -or (Get-FileHash -LiteralPath $audioPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $asset.Value.sha256){throw 'configuration_hash_mismatch'}
+  }
   [IO.File]::WriteAllBytes((Join-Path $directory 'office-telephony.json'),$json)
   if($null -ne $audio){[IO.File]::WriteAllBytes((Join-Path $directory 'greeting.wav'),$audio)}
  }finally{$zip.Dispose()}
@@ -104,7 +122,7 @@ function Sync-TelephonyAutomation {
  $root=Resolve-TelephonyConnectionRoot $DataRoot;$state=Read-TelephonySyncState $root
  try{
   $connection=Read-TelephonyPrivateConnection $root
-  $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code} $null
+  $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code;agent_protocol=2} $null
   $heartbeat=$response.Content|ConvertFrom-Json;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_revision_invalid'}
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -ne $state.applied_revision -and ($state.pending_revision -ne $heartbeat.configuration_revision -or -not $state.pending_path -or -not (Test-Path -LiteralPath (Join-Path $state.pending_path 'office-telephony.json')))){
@@ -155,4 +173,97 @@ function Reset-TelephonyAppliedRevision {
  $state.applied_revision=$null
  Write-TelephonyPrivateJson (Join-Path $root 'sync-state.json') $state
 }
-Export-ModuleMember -Function Reset-TelephonyAppliedRevision, Get-TelephonyConnection,Connect-TelephonyAutomation,Sync-TelephonyAutomation,Complete-TelephonyConfiguration,Get-TelephonyPendingConfiguration,Set-TelephonyConfigurationError
+function Send-TelephonyCallHistory {
+ [CmdletBinding()]param([string]$DataRoot,[string]$LabRoot)
+ Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
+ $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
+ Sync-TelephonyCallHistory -LabRoot $LabRoot -ExpectedBinding (Get-TelephonyConnectionBinding -DataRoot $DataRoot) -Deliver {param($event,$AudioPath)
+  $payload=[ordered]@{}
+  foreach($key in @('external_id','configuration_revision','direction','result','source_extension','target_extension','caller_number','dialed_number','started_at','ended_at','connected_seconds','caller_selected_voicemail')){if($event.PSObject.Properties.Name -contains $key -and $null -ne $event.$key){$payload[$key]=$event.$key}}
+  if($AudioPath){return Send-TelephonyPrivateAudio $connection $payload $AudioPath}
+  $response=Invoke-TelephonyHttp $connection 'completions' 'POST' $payload $null
+  return $response.Content|ConvertFrom-Json
+ }
+}
+function Get-TelephonyConnectionBinding {
+ [CmdletBinding()]param([string]$DataRoot)
+ $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
+ return Get-TelephonyHash ([Text.Encoding]::UTF8.GetBytes($connection.server.AbsoluteUri+"`n"+[string]$connection.device_id))
+}
+function Sync-TelephonyCallerDirectory {
+ [CmdletBinding()]param([string]$DataRoot)
+ $root=Resolve-TelephonyConnectionRoot $DataRoot;$file=Join-Path $root 'caller-directory.json';$binding=Get-TelephonyConnectionBinding -DataRoot $DataRoot
+ if(Test-Path -LiteralPath $file){
+  if(([IO.File]::GetAttributes($file) -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or (Get-Item -LiteralPath $file).Length -gt 1MB){throw 'invalid_caller_directory'}
+  $cached=[IO.File]::ReadAllText($file)|ConvertFrom-Json
+  if($cached.binding -eq $binding -and [DateTimeOffset]::Parse($cached.expires_at) -gt [DateTimeOffset]::UtcNow.AddSeconds(30)){return}
+ }
+ $connection=Read-TelephonyPrivateConnection $root;$response=Invoke-TelephonyHttp $connection 'caller-directory' 'GET' $null $null
+ if([Text.Encoding]::UTF8.GetByteCount([string]$response.Content) -gt 1MB){throw 'invalid_caller_directory'}
+ $value=$response.Content|ConvertFrom-Json
+ if(@($value.entries).Count -gt 5000 -or $value.country_code -notmatch '\A[1-9][0-9]{0,2}\z'){throw 'invalid_caller_directory'}
+ $expiry=[DateTimeOffset]::Parse($value.expires_at);if($expiry -le [DateTimeOffset]::UtcNow -or $expiry -gt [DateTimeOffset]::UtcNow.AddMinutes(6)){throw 'invalid_caller_directory'}
+ $seen=[Collections.Generic.HashSet[string]]::new()
+ foreach($entry in $value.entries){if($entry.number -notmatch '\A\+?[0-9]{7,15}\z' -or -not $seen.Add([string]$entry.number) -or [string]::IsNullOrWhiteSpace($entry.name) -or $entry.name.Length -gt 255){throw 'invalid_caller_directory'}}
+ Write-TelephonyPrivateJson $file @{binding=$binding;expires_at=$value.expires_at;country_code=$value.country_code;entries=$value.entries}
+}
+function Get-TelephonyCallerDirectory {
+ [CmdletBinding()]param([string]$DataRoot)
+ try{
+  $root=Resolve-TelephonyConnectionRoot $DataRoot;$file=Join-Path $root 'caller-directory.json'
+  if((Read-TelephonySyncState $root).error_code -eq 'connection_revoked'){return $null}
+  if(-not(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -gt 1MB -or ([IO.File]::GetAttributes($file) -band [IO.FileAttributes]::ReparsePoint) -ne 0){return $null}
+  $value=[IO.File]::ReadAllText($file)|ConvertFrom-Json
+  if($value.binding -ne (Get-TelephonyConnectionBinding -DataRoot $DataRoot) -or [DateTimeOffset]::Parse($value.expires_at) -le [DateTimeOffset]::UtcNow -or $value.country_code -notmatch '\A[1-9][0-9]{0,2}\z' -or @($value.entries).Count -gt 5000){return $null}
+  $entries=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+  foreach($entry in $value.entries){if($entry.number -notmatch '\A\+?[0-9]{7,15}\z' -or $entry.name.Length -gt 255){return $null};$entries.Add([string]$entry.number,[string]$entry.name)}
+  return [pscustomobject]@{entries=$entries;country_code=[string]$value.country_code;expires_at=[string]$value.expires_at}
+ }catch{return $null} # Caller-number delivery must remain available if the optional name cache is unavailable.
+}
+Export-ModuleMember -Function Sync-TelephonyCallerDirectory,Get-TelephonyCallerDirectory
+function Initialize-TelephonyPrivateDirectory {
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$Path)
+ return Resolve-TelephonyConnectionRoot $Path
+}
+function Send-TelephonyPrivateAudio($Connection,$Payload,[string]$Path){
+ return Send-TelephonyPrivateMultipart $Connection $Payload @{audio=$Path} 'completions'
+}
+function Send-TelephonyPrivateMultipart($Connection,$Payload,[hashtable]$Files,[ValidateSet('completions','faxes')][string]$Action){
+ Add-Type -AssemblyName System.Net.Http
+ $handler=[Net.Http.HttpClientHandler]::new();$handler.AllowAutoRedirect=$false
+ $client=[Net.Http.HttpClient]::new($handler);$client.Timeout=[TimeSpan]::FromSeconds(12);$client.MaxResponseContentBufferSize=16384
+ $multipart=[Net.Http.MultipartFormDataContent]::new();$reply=$null
+ try{
+  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+  $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Connection.token)
+  $client.DefaultRequestHeaders.Accept.ParseAdd('application/json')
+  foreach($key in $Payload.Keys){$value=if($Payload[$key] -is [bool]){$Payload[$key].ToString().ToLowerInvariant()}else{[Convert]::ToString($Payload[$key],[Globalization.CultureInfo]::InvariantCulture)};$multipart.Add([Net.Http.StringContent]::new($value),$key)}
+  foreach($kind in $Files.Keys){
+   if($kind -notin @('audio','original','document')){throw 'private_upload_field_invalid'}
+   $maximum=if($kind -eq 'audio'){4MB}else{20MB};if((Get-Item -LiteralPath $Files[$kind]).Length -gt $maximum){throw 'private_upload_too_large'}
+   $bytes=[IO.File]::ReadAllBytes($Files[$kind]);$content=[Net.Http.ByteArrayContent]::new($bytes)
+   $mime=if($kind -eq 'audio'){'audio/wav'}elseif($kind -eq 'original'){'image/tiff'}else{'application/pdf'};$name=if($kind -eq 'audio'){'message.wav'}elseif($kind -eq 'original'){'original.tif'}else{'fax.pdf'}
+   $content.Headers.ContentType=[Net.Http.Headers.MediaTypeHeaderValue]::new($mime);$multipart.Add($content,$kind,$name)
+  }
+  $reply=$client.PostAsync([uri]::new($Connection.server,('telephony/agent/'+$Action)),$multipart).GetAwaiter().GetResult()
+  if(-not $reply.IsSuccessStatusCode){throw 'history_delivery_failed'}
+  $json=$reply.Content.ReadAsStringAsync().GetAwaiter().GetResult();if($json.Length -gt 16384){throw 'history_acknowledgement_invalid'}
+  return $json|ConvertFrom-Json
+ }finally{if($reply){$reply.Dispose()};$multipart.Dispose();$client.Dispose();$handler.Dispose()}
+}
+function Send-TelephonyFaxHistory {
+ [CmdletBinding()]param([string]$DataRoot,[string]$LabRoot)
+ Import-Module (Join-Path $PSScriptRoot 'TelephonyFax.psm1') -DisableNameChecking
+ $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
+ return Sync-TelephonyFaxHistory -LabRoot $LabRoot -ExpectedBinding (Get-TelephonyConnectionBinding -DataRoot $DataRoot) -Deliver {param($event,$Files)
+  $payload=[ordered]@{};foreach($key in @('external_id','direction','success','result_code','pages','source_number','destination_number','occurred_at')){if($null -ne $event.$key){$payload[$key]=$event.$key}}
+   if($Files.Count){$ack=Send-TelephonyPrivateMultipart $connection $payload $Files 'faxes'}
+   else{$response=Invoke-TelephonyHttp $connection 'faxes' 'POST' $payload $null;$ack=$response.Content|ConvertFrom-Json}
+   if($ack.delivered -eq $true -and $ack.external_id -eq $event.external_id -and [long]$ack.fax_id -gt 0 -and $event.job_id){
+    Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
+    Complete-TelephonyFaxDispatch -DataRoot $DataRoot -LabRoot $LabRoot -Event $event -Acknowledgement $ack
+   }
+   return $ack
+ }
+}
+Export-ModuleMember -Function Send-TelephonyFaxHistory,Initialize-TelephonyPrivateDirectory,Write-TelephonyPrivateJson,Get-TelephonyConnectionBinding,Send-TelephonyCallHistory,Reset-TelephonyAppliedRevision, Get-TelephonyConnection,Connect-TelephonyAutomation,Sync-TelephonyAutomation,Complete-TelephonyConfiguration,Get-TelephonyPendingConfiguration,Set-TelephonyConfigurationError

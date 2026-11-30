@@ -1,11 +1,31 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath)
+param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','FaxAuthorize','LocalFaxPrepare')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConfiguration.psm1') -DisableNameChecking
 $paired=$false;$metadata=$null;$status=$null
 try{
+ if($Action -eq 'LocalFaxPrepare'){
+  Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
+  $dispatch=New-TelephonyLocalFaxDispatch -LabRoot $LabRoot -Source $FaxSource -Number $FaxNumber -Subject $FaxSubject
+  [pscustomobject]@{success=$true;action=$Action;dispatch=$dispatch;connection=$null;pbx=$null;error_code=$null};return
+ }
+ if($Action -eq 'FaxAuthorize'){
+  Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
+  $dispatch=Authorize-TelephonyFaxDispatch -DataRoot $DataRoot -LabRoot $LabRoot
+  [pscustomobject]@{success=$true;action=$Action;dispatch=$dispatch;connection=$null;pbx=$null;error_code=$null};return
+ }
+ $profileRoot=if($LabRoot){$LabRoot}else{Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/PbxLab'}
+ if($Action -in @('History','Sync') -and (Test-Path -LiteralPath (Join-Path $profileRoot 'lab-state.json'))){
+  Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
+  $history=Import-TelephonyCallHistory -LabRoot $LabRoot
+  Import-Module (Join-Path $PSScriptRoot 'TelephonyFax.psm1') -DisableNameChecking
+  $faxHistory=Import-TelephonyFaxHistory -LabRoot $LabRoot
+  if($Action -eq 'History'){[pscustomobject]@{success=$true;action=$Action;history=$history;connection=$null;pbx=$null;error_code=$null};return}
+  $delivery=Send-TelephonyCallHistory -DataRoot $DataRoot -LabRoot $LabRoot
+  $faxDelivery=Send-TelephonyFaxHistory -DataRoot $DataRoot -LabRoot $LabRoot
+ }
  if($Action -eq 'LocalApply'){
   $applied=Apply-TelephonyConfiguration -LabRoot $LabRoot -EngineDirectory $EngineDirectory -DataRoot $DataRoot -LocalConfigurationPath $LocalConfigurationPath
   [pscustomobject]@{success=$true;paired=$false;action=$Action;connection=$applied.connection;pbx=(Get-TelephonyPbxStatus -LabRoot $LabRoot);error_code=$null}
@@ -26,6 +46,11 @@ try{
   $applied=Apply-TelephonyConfiguration -LabRoot $LabRoot -EngineDirectory $EngineDirectory -DataRoot $DataRoot;$metadata=$applied.connection
  }elseif($Action -eq 'Sync'){$metadata=Sync-TelephonyAutomation -RuntimeState $RuntimeState -DataRoot $DataRoot}
  else{$metadata=Get-TelephonyConnection -DataRoot $DataRoot}
+ if($Action -eq 'Sync' -and -not $metadata.state.error_code -and (Test-Path -LiteralPath (Join-Path $profileRoot 'lab-state.json'))){
+  try{Sync-TelephonyCallerDirectory -DataRoot $DataRoot}catch{ } # An unavailable optional directory never blocks calls or configuration.
+  $profile=[IO.File]::ReadAllText((Join-Path $profileRoot 'lab-state.json'))|ConvertFrom-Json
+  if($profile.fax -and $profile.fax.enabled){Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking;$null=Receive-TelephonyFaxDispatch -DataRoot $DataRoot -LabRoot $profileRoot}
+ }
  $status=Get-TelephonyPbxStatus -LabRoot $LabRoot
  [pscustomobject]@{success=(-not $metadata.state.error_code);paired=$paired;action=$Action;connection=$metadata;pbx=$status;error_code=$metadata.state.error_code}
 }catch{
