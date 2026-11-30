@@ -1,3 +1,10 @@
+## V4 release preparation — 2026-11-30
+
+Secretariat sends fax through the web dispatch form; the paired modem computer performs transmission when reception is active and the line is free. The modem desktop can also work independently. Incoming fax is private to authorized Secretariat users/admins and can prefill an incoming letter without automatically registering it. Unknown results require review; retries are explicit, retain the same source/destination audit chain and are limited to three attempts. Personal mailbox access is owner/admin; unit mailbox access is unit manager/designated responsible/admin. Ring groups and waiting queues belong to department extensions.
+## Active V4 completion checkpoint — 2026-11-29
+
+No-answer behavior may end the call, attempt the operator once or offer caller-selected voicemail/operator. Recording starts only after selection and instructions/beep, ends with # and is limited to120 seconds; messages shorter than2 seconds are not delivered as usable voicemail. Existing incoming route is retained until explicitly selected in web settings. Fax originals remain TIFF and receive an image-only lossless PDF for browser/correspondence use. Current active Secretariat members/managers with correspondence.view and system administrators may read organizational faxes; sending additionally requires correspondence.create or administration. Missing Secretariat retains delivery on the device; no unrelated admin fallback.
+
 ## Private telephony history and approved ownership — 2026-11-29
 
 The owner approved personal extension ownership and administrator access; department mailbox access belongs to its current active manager and an explicitly designated active department member. A department manager assigns or clears the responsible member for that department. Removing membership immediately revokes delegated access. Reassigning a telephone number must not transfer historical private messages. Only explicit caller choice permits voicemail recording; general call recording is excluded.

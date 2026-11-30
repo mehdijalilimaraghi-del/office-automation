@@ -1,3 +1,10 @@
+## V4 release preparation — 2026-11-30
+
+V4 implementation now includes independent/connected Windows operation, outbound permissions, bounded queues and ring groups, business hours, caller identity, opt-in voicemail, private history and Secretariat fax send/receive. Device protocol2 gates advanced configuration. Preserve modem codec/gain/echo decisions and immutable connection/revision ownership; no automatic redial after an uncertain fax outcome. On 2026-11-30 the owner explicitly authorized master promotion and server transfer for acceptance. Physical-line acceptance remains distinct from simulated tests. Current release evidence is in docs/V4_ACTIVE_COMPLETION.md; older dated notes below describe prior checkpoints.
+## Active V4 completion checkpoint — 2026-11-29
+
+V4 completion is active. Preserve independent Windows operation and optional automation. Opt-in native voicemail now records only after a caller key, stops on # and persists a private acknowledged outbox; keep accepted voice DSP settings unchanged. Fax must bypass voice echo only after authenticating the exact modem channel and Call-ID. Protocol2 is required for advanced call-flow/audio/fax configuration; legacy clients must receive an upgrade error, not falsely apply unsupported settings. No full V4 release/deploy has occurred.
+
 ## Private telephony history and approved ownership — 2026-11-29
 
 Approved telephony history policy: personal owner and system administrator; department-owned extensions additionally allow the active manager and an explicitly assigned active member of that department. Ordinary membership and being the caller do not allow listening to another mailbox. Ownership comes from the immutable configuration revision at call time, never the current number assignee. Server intake/UI implemented; Windows durable capture/upload and full V4 remain unfinished.

@@ -1,3 +1,10 @@
+## V4 release preparation — 2026-11-30
+
+V4 agreed implementation is ready for release validation and owner acceptance: outbound calls, ring groups/waiting queues, IVR silence/keys and six audio roles, business hours, private voicemail/history, caller identity/Core directory, native fax receive/send and Secretariat workflow. Do not substitute automatic redial for explicit audited retries. Final real-line acceptance must cover inbound/outbound, repeated calls, queue/operator/message paths and multipage fax both directions. Android background/sleep diagnosis remains explicitly deferred. Owner authorized master/server test release on2026-11-30; do not start another roadmap version during this delivery.
+## Active V4 completion checkpoint — 2026-11-29
+
+Continue V4 to its full agreed release gate without repeated continuation requests. Native voicemail/local history plus server delivery/directory are implemented with tests. Fax digital engine proof and private Secretariat server inbox are in place; finish Windows received-fax outbox, controlled outgoing fax, authorized Secretariat-to-incoming-letter flow, remaining scenario modes and caller identity. Then run final SQL Server/native/installer/visual checks and produce one reviewable release candidate. No master/server operation before owner approval.
+
 ## Private telephony history and approved ownership — 2026-11-29
 
 History/mailbox server authorization and intake are implemented under the approved owner/department-manager/responsible/administrator policy. Next integrate durable Windows call completion capture, independent local mailbox and acknowledged retry upload; then complete configurable scenarios, directory/caller identity and fax send/receive to Secretariat. Full V4 completion and real-device acceptance remain required.

@@ -1,5 +1,13 @@
 # V4 telephony code map
 
+## Release integration — 2026-11-30 (supersedes earlier pending notes)
+
+- Groups/queues: Extension, PbxController/PbxConfigurationService, Extensions.vue; native Add-PbxRingGroups/Add-PbxQueues and Test-RingGroups. Additive Nov30 migrations add member JSON, bounded queue waiting and fax retry audit links.
+- Hours/audio: CallFlowService/Controller, Scenarios.vue, TelephonyLocalSettings; Add-PbxBusinessHours embeds pinned timezones.conf.xml. Test-BusinessHours verifies open/closed routing, CallFlowTest covers validation and protocol gating.
+- Caller identity: Core PhoneIdentityService, callerDirectory device endpoint, bound expiring TelephonyConnection cache, ICallerIdentityEndpoint and reversible formatted modem caller-ID mode. Test-CallerIdentity/Native and CallHistoryTest cover privacy, spoofing, expiry and replay.
+- Fax desktop: TelephonyFax/TelephonyFaxDispatch, TelephonyLineRuntime, FaxPreparation/FaxDocument and OutgoingFaxAudioEndpoint. Test-FaxGateway/Detection/Outbox/Dispatch/Preparation/LineRuntime/Compose cover integrated paths. Physical-line fax remains owner acceptance.
+- Release evidence: docs/V4_ACTIVE_COMPLETION.md. Preserve owner package manifests and scanner/OCR outputs. Owner authorized master/server transfer on2026-11-30.
+
 ## Active continuation — 2026-11-29
 
 - Outbound: VoiceDiagnostics.TelephonyLineArbiter / VoiceSession.ForOutgoingCall, OutboundPbxControl.cs, TelephonyLineRuntime.psm1. Bind requests to authenticated extension/channel, preserve single-line ownership and accepted media. Track handled channel IDs so delayed snapshots cannot trigger a second attempt; Test-OutgoingReplay.ps1 is the deterministic regression.
@@ -138,3 +146,16 @@ Start-OfficeTelephony.cmd selects ReceiveCalls in Start-ModemBridge.ps1. VoiceSe
 - Server: TelephonyAccessService, CallCompletionService, ConfigurationRevision/CallRecord/UnitResponsibility, CallRecordController and UnitTelephonyController. Device completion route is token-authenticated; private audio uses mailbox-only authorization.
 - UI: Telephony/Calls.vue and UnitSettings.vue; shared telephony_access capability exposes history without management permissions. CallHistoryTest covers historical ownership, idempotence, assignment and private audio.
 - Windows CDR capture, local mailbox and retry upload remain pending. Do not infer completed delivery from server intake tests.
+
+## Durable Windows history and phone directory
+
+- PbxLab.Add-PbxHistoryConfiguration/Initialize-PbxHistoryConfiguration and Start-PbxLab upgrade stopped existing profiles additively. TelephonyHistory.psm1 owns private durable facts, upload acknowledgements/errors and the native history dialog. Invoke-TelephonyOperation and TelephonyDesktop integrate independent/connected polling without suspending the line coordinator during network work.
+- Core ExternalParties.Services.PhoneIdentityService projects active phones and unique identity; Telephony DirectoryController/Directory.vue reuse external_parties.view. CallCompletionService snapshots a unique caller name without changing replay payload identity.
+- Test-TelephonyHistory, Test-TelephonyHistoryUi, Test-TelephonyConnection and CallHistoryTest cover these paths. Recording, fax and live caller identity propagation are separate gates.
+
+## Fax dispatch delta — 2026-11-29
+
+- FaxDispatchController / FaxDispatchService / FaxJob and additive180000 migration own private source queue, scoped claim/start/result acknowledgement and uncertain-result review. FaxDispatch.vue is the separate send/status page. FaxTest currently8/119 passing, full Telephony before letter delta48/589.
+- Windows TelephonyFaxDispatch.psm1 persists claim/attempt before network/serial boundaries, retains sources and completes via fax outbox acknowledgement. New OutgoingFaxAudioEndpoint + office_fax_send XML context operate the authenticated native gateway; ForOutgoingFax consumes only FaxSend leases and bypasses voice DSP. Native Test-FaxGateway passed one-page send/receive over G.711 RTP, no modem or paid call. Test-FaxPreparation and Test-FaxDispatch passed multi-page Windows PDF conversion and crash/replay boundaries.
+- FaxController::prepareLetter calls the public Correspondence IncomingLetterPreparationService; ScannerStagingService::stagePdf preserves source and yields a user-bound30-minute form attachment. No automatic letter registration. Create.vue consumes preparedPdf; final browser/UI regression pending.
+- Local fax settings and virtual IVR key destinations pass actual editor controls/save test; fax screenshot reviewed. Full local outgoing compose/status and coordinator integration tests remain active work. Do not declare full V4 completion.
