@@ -1,3 +1,7 @@
+## Prepared fax-instruction package — 2026-12-01
+
+Feature commite8905f68ab79b1908a56f11eda4c83399b477ac6 is pushed to development. Final4.0.0-rc.2 installer and Persian two-line fax-test guide delivered to \\edarii\مدارک شرکت\OfficeAutomation-Telephony-V4-FaxPrompt-20261201; copied setup SHA2567a5591091100f4101efd7f843b35b7bfaeda9a433c2fc13c3eacb7521c23c968 verified. README-FIRST explains server-first/client-second compatibility. No master promotion, server deploy or installation on modem PC performed. Final native/extracted tests, installer upgrade, SQL Server586/4004 and TypeScript/Vite pass. Owner publication approval is the next release boundary; protocol3 implementation approval has already been received.
+
 Production baseline activation was subsequently confirmed by the owner's2026-11-30 transcript: artifactd1b96709d400, verified database backup with RESTORE VERIFYONLY, all11 migrations DONE, IIS switched and loginHTTP200. Owner later enabled TELEPHONY_ENABLED, enabled PHP ZIP and confirmed IVR playback after changing destination1001 to9197. The new fax-prompt changes here remain development-only pending publication approval.
 
 ## Optional fax-start instruction / protocol3 — 2026-12-01
