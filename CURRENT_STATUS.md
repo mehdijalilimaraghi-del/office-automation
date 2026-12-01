@@ -1,5 +1,7 @@
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
+RC3 source commit1fb141bf2cf691eb8b00a768a90ea2d6535e3440 is pushed to development. Handoff folder: \\edarii\مدارک شرکت\OfficeAutomation-Telephony-V4-RC3-20261201. README-FIRST requires server-first publication before connected-client installation. Installation and physical acceptance remain pending.
+
 Owner confirms waiting audio exists/applied (revision6be71ee3...) and reports about6s external-origin hangup delay during both ringing and speech. All reported AT preparation/restore commands are fast; DLE-ETX971ms is the greeting transition, not final cleanup. No physical timing fix is claimed yet.
 
 Reproduced missing custom waiting audio with a registered internal endpoint sending SIP183 plus silent RTP; ordinary180 worked. Add-PbxConfiguredWaitingMedia sets ringback/transfer_ringback and ignore_early_media only when a custom waiting file is selected, for personal and ring-group routes. Distinct880Hz WAV RTP tests pass for180,183 and group183. Default no-file policy remains unchanged; existing IVR silence/transfer regression passes. Reference: https://developer.signalwire.com/freeswitch/reference/channel-variables/ .
