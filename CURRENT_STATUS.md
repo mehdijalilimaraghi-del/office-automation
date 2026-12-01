@@ -1,3 +1,11 @@
+## RC3 approved master/server transfer — 2026-12-01
+
+Owner explicitly authorized transfer. Exact source2e94737d54f9ae66a816d63f3cdd1e17b8ed4c2f was fast-forwarded to origin/master without switching the development checkout. Existing deploy.ps1 completed Composer install, TypeScript/Vite build and artifact push. Server remote independently reports f67a9ad41f2ec924b6d97c1bc2f58dde77c8f5dc on release-a65fa1c-build2; artifact worktree is clean. No migrations, Composer versions or npm package versions changed; artifact package-lock differs only in the temporary build directory name. Existing owner package/scanner/OCR changes were preserved.
+
+No production migration, IIS switch, server health check or modem installation was performed here. Administrative share access is denied. Activate through the existing server deployment script, preserving environment/APP_KEY/storage/trusted SQL TLS and TELEPHONY_ENABLED=true; do not assume the active release .env is linked to Shared. Previous confirmed active artifact is d1b96709d400; retain it for application rollback. Then install the prepared RC3 client under the existing Windows account and perform real waiting-audio/hangup/fax acceptance.
+
+Existing final SQL Server suite591/4026 and native/extracted RC3 tests remain successful; fresh publication TypeScript/Vite build passed. npm reported10 advisories (5 moderate,3 high,2 critical) and blocked vue-demi/esbuild install scripts; build still succeeded and no package version changed. Advisories require a separate scoped assessment; no automatic dependency upgrade was attempted.
+
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
 RC3 source commit1fb141bf2cf691eb8b00a768a90ea2d6535e3440 is pushed to development. Handoff folder: \\edarii\مدارک شرکت\OfficeAutomation-Telephony-V4-RC3-20261201. README-FIRST requires server-first publication before connected-client installation. Installation and physical acceptance remain pending.
