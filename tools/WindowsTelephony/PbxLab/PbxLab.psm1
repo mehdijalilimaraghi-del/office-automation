@@ -151,7 +151,7 @@ function Assert-PbxCallFlow($Flow,[string[]]$Numbers){
     if($Flow.voicemail_key -notmatch '\A[0-9]\z' -or $Flow.operator_key -notmatch '\A[0-9]\z' -or $Flow.voicemail_key -eq $Flow.operator_key){throw 'Conflicting call-flow keys'}
     if($Flow.audio -is [Array] -and @($Flow.audio).Count){throw 'Invalid call-flow audio map'}
     foreach($property in @($Flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
-        if($property.Name -notin @('waiting','no_answer','busy','closed','recording','farewell') -or $property.Value.file -ne ($property.Name+'.wav') -or $property.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call-flow audio asset'}
+        if($property.Name -notin @('waiting','no_answer','busy','closed','recording','farewell','fax_ready') -or $property.Value.file -ne ($property.Name+'.wav') -or $property.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call-flow audio asset'}
     }
     if($Flow.unavailable_action -eq 'voicemail' -and (-not $Flow.audio.no_answer -or -not $Flow.audio.recording)){throw 'Voicemail requires caller-choice and recording prompts'}
     if($Flow.business_enabled){
@@ -187,6 +187,14 @@ function Add-PbxFaxConfiguration([Xml.XmlDocument]$Xml,$State,[string]$Root){
     if($Root -match '[\r\n"]|\$\{'){throw 'Unsupported fax storage path'}
     $load=$Xml.CreateElement('load');$load.SetAttribute('module','mod_spandsp');[void]$Xml.SelectSingleNode('/document/section/configuration[@name="modules.conf"]/modules').AppendChild($load)
     $file=[Security.SecurityElement]::Escape((Join-Path $Root 'storage/fax-${uuid}.tif').Replace('\','/'))
+    # Human-selected fax gets one optional instruction before entering fax media mode.
+    # Automatic CNG transfers mark readiness in a private context and skip this speech.
+    if($State.call_flow -and $State.call_flow.audio.fax_ready){
+        $prompt=[Security.SecurityElement]::Escape([string]$State.call_flow.audio.fax_ready)
+        $fragment=$Xml.CreateDocumentFragment()
+        $fragment.InnerXml='<extension name="office_fax_ready_prompt"><condition field="destination_number" expression="^'+$fax.number+'$"/><condition field="${office_fax_ready}" expression="^(?!true$).*$"><action application="spandsp_stop_fax_detect"/><action application="answer"/><action application="set" data="playback_terminators=none"/><action application="set" data="office_fax_prompt_played=true"/><action application="playback" data="'+$prompt+'"/><action application="set" data="office_fax_ready=true"/><action application="transfer" data="'+$fax.number+' XML office_lab"/></condition></extension>'
+        [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]').AppendChild($fragment)
+    }
     $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="office_fax_receive"><condition field="destination_number" expression="^'+$fax.number+'$"><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="set" data="office_media_mode=fax"/><action application="set" data="office_fax_direction=incoming"/><action application="spandsp_stop_fax_detect"/><action application="set" data="fax_enable_t38=false"/><action application="set" data="fax_use_ecm=true"/><action application="set" data="fax_disable_v17=true"/><action application="set" data="fax_ident='+[Security.SecurityElement]::Escape([string]$fax.ident)+'"/><action application="answer"/><action application="sched_hangup" data="+'+[int]$fax.max_seconds+' NORMAL_CLEARING"/><action application="stop_dtmf"/><action application="playback" data="silence_stream://1000"/><action application="rxfax" data="'+$file+'"/><action application="hangup"/></condition></extension>'
     [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]').AppendChild($fragment)
     # Only the authenticated private gateway can reach this context through the typed controller.
@@ -194,9 +202,12 @@ function Add-PbxFaxConfiguration([Xml.XmlDocument]$Xml,$State,[string]$Root){
     $fragment.InnerXml='<context name="office_fax_send"><extension name="prepared_fax"><condition field="${sip_auth_username}" expression="^office_modem$"/><condition field="destination_number" expression="^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"><action application="set" data="office_media_mode=fax"/><action application="set" data="office_fax_direction=outgoing"/><action application="set" data="fax_enable_t38=false"/><action application="set" data="fax_use_ecm=true"/><action application="set" data="fax_disable_v17=true"/><action application="set" data="fax_ident='+[Security.SecurityElement]::Escape([string]$fax.ident)+'"/><action application="sched_hangup" data="+'+[int]$fax.max_seconds+' NORMAL_CLEARING"/><action application="stop_dtmf"/><action application="txfax" data="'+$file+'"/><action application="hangup"/></condition></extension></context>'
     [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
     if($fax.auto_detect){
+        $fragment=$Xml.CreateDocumentFragment()
+        $fragment.InnerXml='<context name="office_fax_auto"><extension name="detected_fax"><condition field="destination_number" expression="^'+$fax.number+'$"><action application="set" data="office_fax_ready=true"/><action application="transfer" data="'+$fax.number+' XML office_lab"/></condition></extension></context>'
+        [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
         # The detector is scoped to authenticated modem calls; ordinary internal calls are unchanged.
         foreach($condition in $Xml.SelectNodes('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]/extension[@name="modem_selected_destination"]/condition | /document/section[@name="dialplan"]/context[@name="office_modem_menu" or @name="office_modem_keypad"]/extension/condition')){
-            $action=$Xml.CreateElement('action');$action.SetAttribute('application','spandsp_start_fax_detect');$action.SetAttribute('data',("transfer '"+$fax.number+" XML office_lab' 30 cng"));$answer=$condition.SelectSingleNode('action[@application="answer"]');if($answer){[void]$condition.InsertAfter($action,$answer)}else{[void]$condition.PrependChild($action)}
+            $action=$Xml.CreateElement('action');$action.SetAttribute('application','spandsp_start_fax_detect');$action.SetAttribute('data',("transfer '"+$fax.number+" XML office_fax_auto' 30 cng"));$answer=$condition.SelectSingleNode('action[@application="answer"]');if($answer){[void]$condition.InsertAfter($action,$answer)}else{[void]$condition.PrependChild($action)}
         }
     }
 }

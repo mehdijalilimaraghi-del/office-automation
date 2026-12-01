@@ -1,11 +1,11 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -Force -DisableNameChecking
 Add-Type -AssemblyName System.IO.Compression;Add-Type -AssemblyName System.IO.Compression.FileSystem
 $testRoot=Join-Path $env:TEMP ('office-connection-test-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($testRoot)
 $dataRoot=Join-Path $testRoot 'Connection';$fixture=Join-Path $testRoot 'configuration.zip'
 $roleBytes=[Text.Encoding]::ASCII.GetBytes('asset-hash-fixture');$sha=[Security.Cryptography.SHA256]::Create();try{$roleHash=[BitConverter]::ToString($sha.ComputeHash($roleBytes)).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
-$manifest=@{schema_version=1;type='office_telephony_configuration';extensions=@(@{number='1001';label='Office';owner_type='user';user_id=1;department_id=$null});ivr=@{enabled=$false;timeout_seconds=10;retries=2;operator_number=$null;choices=@();audio_file=$null};call_flow=@{ring_seconds=30;unavailable_action='hangup';operator_number=$null;voicemail_key='1';operator_key='0';menu_timeout=8;message_seconds=120;audio=@{recording=@{file='recording.wav';sha256=$roleHash}}}}|ConvertTo-Json -Depth 12 -Compress
+$manifest=@{schema_version=1;type='office_telephony_configuration';extensions=@(@{number='1001';label='Office';owner_type='user';user_id=1;department_id=$null});ivr=@{enabled=$false;timeout_seconds=10;retries=2;operator_number=$null;choices=@();audio_file=$null};call_flow=@{ring_seconds=30;unavailable_action='hangup';operator_number=$null;voicemail_key='1';operator_key='0';menu_timeout=8;message_seconds=120;audio=@{recording=@{file='recording.wav';sha256=$roleHash};fax_ready=@{file='fax_ready.wav';sha256=$roleHash}}}}|ConvertTo-Json -Depth 12 -Compress
 $json=[Text.UTF8Encoding]::new($false).GetBytes($manifest)
 $zip=[IO.Compression.ZipFile]::Open($fixture,[IO.Compression.ZipArchiveMode]::Create)
 try{$entry=$zip.CreateEntry('office-telephony.json');$stream=$entry.Open();try{$stream.Write($json,0,$json.Length)}finally{$stream.Dispose()}}finally{$zip.Dispose()}
@@ -26,9 +26,9 @@ $module=Get-Module TelephonyConnection
   }
   if($Headers.Authorization -ne ('Bearer '+('a'*64))){throw 'Missing scoped device credential'}
   if($Uri.AbsolutePath.EndsWith('/caller-directory')){return [pscustomobject]@{Content=(@{entries=@(@{number='+982112345678';name='Known organization'});country_code='98';expires_at=[DateTimeOffset]::UtcNow.AddMinutes(5).ToString('o')}|ConvertTo-Json -Depth 5)}}
-  if($Uri.AbsolutePath.EndsWith('/heartbeat')){return [pscustomobject]@{Content=(@{configuration_ready=$true;configuration_revision=$(if($script:Broken){'b'*64}else{$script:Revision})}|ConvertTo-Json)}}
+  if($Uri.AbsolutePath.EndsWith('/heartbeat')){if(([Text.Encoding]::UTF8.GetString($Body)|ConvertFrom-Json).agent_protocol -ne 3){throw 'Client did not advertise protocol3'};return [pscustomobject]@{Content=(@{configuration_ready=$true;configuration_revision=$(if($script:Broken){'b'*64}else{$script:Revision})}|ConvertTo-Json)}}
   if($Uri.AbsolutePath.EndsWith('/configuration')){Copy-Item -LiteralPath $script:Fixture -Destination $OutFile;return [pscustomobject]@{Headers=@{'X-Office-Configuration-Revision'=$(if($script:Broken){'b'*64}else{$script:Revision})}}}
-  if($Uri.AbsolutePath.EndsWith('/prompts/recording')){[IO.File]::WriteAllBytes($OutFile,$(if($script:AssetBroken){[byte[]]@(1,2,3)}else{$script:RoleBytes}));return [pscustomobject]@{Headers=@{}}}
+  if($Uri.AbsolutePath.EndsWith('/prompts/recording') -or $Uri.AbsolutePath.EndsWith('/prompts/fax_ready')){[IO.File]::WriteAllBytes($OutFile,$(if($script:AssetBroken){[byte[]]@(1,2,3)}else{$script:RoleBytes}));return [pscustomobject]@{Headers=@{}}}
   if($Uri.AbsolutePath.EndsWith('/completions')){
    $event=[Text.Encoding]::UTF8.GetString($Body)|ConvertFrom-Json
    if($event.configuration_revision -ne $script:Revision -or $event.source_extension -ne '1001' -or $event.target_extension -ne '1002'){throw 'Wrong historical ownership or call facts sent'}

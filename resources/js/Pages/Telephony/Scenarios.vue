@@ -15,6 +15,7 @@ const roles = [
     { key: 'closed', title: 'خارج از ساعت کاری', help: 'اطلاع‌رسانی ساعت کاری و راه ارتباطی جایگزین.' },
     { key: 'recording', title: 'راهنمای ضبط پیام', help: 'مثال: پس از شنیدن بوق پیام خود را بگذارید. برای پایان، کلید مربع را فشار دهید.' },
     { key: 'farewell', title: 'پایان تماس', help: 'پیام تشکر یا خداحافظی پس از پایان ضبط.' },
+    { key: 'fax_ready', title: 'راهنمای شروع دریافت فکس', help: 'مثال: پس از شنیدن صدای فکس، دکمهٔ شروع دستگاه را فشار دهید. فقط پیش از دریافت دستی پخش می‌شود؛ تشخیص خودکار فکس پیام را رد می‌کند.' },
 ];
 const uploads = Object.fromEntries(roles.map(role => [role.key, useForm({ audio: null as File | null })]));
 const previews = reactive<Record<string, string>>({});

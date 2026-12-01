@@ -1,5 +1,12 @@
 # V4 telephony code map
 
+## Fax-start instruction — 2026-12-01
+
+- Owner approved protocol3. CallFlowService::ROLES adds fax_ready; Scenarios.vue and TelephonyLocalSettings expose it. PbxConfigurationService requires3 only while this role exists, DeviceAgentController accepts1..3 and TelephonyConnection advertises3/downloads and verifies the asset.
+- Add-PbxFaxConfiguration puts one optional manual instruction before entering fax media/rxfax. CNG callback goes through office_fax_auto only when auto-detection is enabled and marks readiness to skip speech. Do not synthesize a generic beep in place of real fax signalling.
+- CallFlowTest covers private upload/download and protocol2 rejection/3 acceptance. Test-FaxReadyPrompt covers actual manual RTP audio/order and automatic bypass, including an extracted RuntimeDirectory. Connection/editor fixtures cover the role and version. Test-FaxGateway verifies unchanged T.30 document transfer.
+- USER-GUIDE.fa.html includes real two-line send/receive acceptance and the limits of testing with a mobile phone. Installer is4.0.0-rc.2; update server before the connected client. No migrations or dependency changes.
+
 ## Release integration — 2026-11-30 (supersedes earlier pending notes)
 
 - Groups/queues: Extension, PbxController/PbxConfigurationService, Extensions.vue; native Add-PbxRingGroups/Add-PbxQueues and Test-RingGroups. Additive Nov30 migrations add member JSON, bounded queue waiting and fax retry audit links.

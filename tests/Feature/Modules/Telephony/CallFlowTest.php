@@ -21,6 +21,23 @@ class CallFlowTest extends TestCase
 
     private User $admin;
 
+    public function test_fax_instruction_requires_protocol_three_and_is_private(): void
+    {
+        $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', 'fax_ready'), ['audio' => $this->wave()])->assertSessionHas('success');
+        $configuration = app(PbxConfigurationService::class);
+        $this->assertSame(3, $configuration->requiredAgentProtocol());
+        $this->assertSame('fax_ready.wav', $configuration->manifest()['call_flow']['audio']['fax_ready']['file']);
+        $token = bin2hex(random_bytes(32));
+        Device::query()->create(['name' => 'Fax PBX', 'status' => 'linked', 'token_hash' => hash('sha256', $token), 'agent_protocol' => 2]);
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $this->get(route('telephony.agent.configuration'), $headers)->assertStatus(409)->assertJsonPath('error', 'configuration_agent_upgrade_required');
+        $this->post(route('telephony.agent.heartbeat'), ['runtime_state' => 'stopped', 'agent_protocol' => 3], $headers)->assertOk();
+        $this->get(route('telephony.agent.configuration'), $headers)->assertOk();
+        $this->get(route('telephony.agent.prompts', 'fax_ready'), $headers)->assertOk()->assertHeader('Content-Type', 'audio/wav');
+        $this->get(route('telephony.agent.prompts', 'fax_ready'))->assertUnauthorized();
+        $this->actingAs(User::factory()->create(['status' => 'active']))->post(route('telephony.scenarios.audio.save', 'fax_ready'), ['audio' => $this->wave()])->assertForbidden();
+    }
+
     public function test_department_ring_groups_preserve_order_and_protect_their_members(): void
     {
         $department = \App\Core\Departments\Models\Department::query()->create(['name' => 'Support', 'is_active' => true]);

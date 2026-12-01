@@ -14,6 +14,10 @@ final class PbxConfigurationService
     {
         $flow = app(CallFlowService::class)->settings();
 
+        if (isset(app(CallFlowService::class)->audio()['fax_ready'])) {
+            return 3;
+        }
+
         return Extension::query()->where('is_active', true)->whereIn('ring_strategy', ['sequential', 'simultaneous', 'queue'])->exists()
             || app(FaxConfigurationService::class)->settings()['enabled'] || (int) $flow['ring_seconds'] !== 30
             || $flow['business_enabled'] || $flow['unavailable_action'] !== 'hangup' || app(CallFlowService::class)->audio() !== [] ? 2 : 1;

@@ -82,7 +82,7 @@ class DeviceAgentController
             'runtime_state' => ['required', 'in:ready,busy,stopped,error'],
             'applied_revision' => ['nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'error_code' => ['nullable', 'string', 'max:80', 'regex:/\A[a-z0-9_]+\z/'],
-            'agent_protocol' => ['sometimes', 'integer', 'between:1,2'],
+            'agent_protocol' => ['sometimes', 'integer', 'between:1,3'],
         ]);
         $device = $request->attributes->get('telephony_device');
         $device->update([

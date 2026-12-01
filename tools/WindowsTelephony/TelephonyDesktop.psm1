@@ -19,6 +19,7 @@ function Get-TelephonyDesktopMessage([string]$Code) {
   invalid_server_url='آدرس کامل سامانه را به صورت HTTP یا HTTPS وارد کنید.'
   invalid_pairing_code='کد اتصال را کامل و بدون فاصله وارد کنید.'
   configuration_not_ready='ابتدا داخلی‌ها و راهنمای صوتی را در اتوماسیون تنظیم کنید؛ سپس دوباره تلاش کنید.'
+  configuration_agent_upgrade_required='برای دریافت پیام راهنمای فکس، برنامهٔ ویندوز را به نسخهٔ جدید به‌روز کنید.'
   configuration_busy='یک مکالمه در جریان است؛ تنظیمات پس از پایان تماس اعمال می‌شوند.'
   configuration_shutdown_pending='مرکز تلفن در حال پایان‌دادن به کار جاری است؛ تغییرات هنوز اعمال نشده‌اند.'
   configuration_hash_mismatch='فایل تنظیمات کامل یا معتبر نیست؛ دریافت مجدد لازم است.'

@@ -49,7 +49,11 @@ function Invoke-TelephonyHttp($Connection,[string]$Action,[string]$Method,$Body,
  if($null -ne $Body){$parameters.ContentType='application/json; charset=utf-8';$parameters.Body=[Text.Encoding]::UTF8.GetBytes(($Body|ConvertTo-Json -Depth 8 -Compress))}
  if($OutputPath){$parameters.OutFile=$OutputPath;$parameters.PassThru=$true}
  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
- return Invoke-WebRequest @parameters
+ try{return Invoke-WebRequest @parameters}
+ catch{
+  if($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 409 -and $_.Exception.Response.Headers['X-Office-Error'] -eq 'configuration_agent_upgrade_required'){throw 'configuration_agent_upgrade_required'}
+  throw
+ }
 }
 function Invoke-TelephonyFaxJob {
  [CmdletBinding()]param([string]$DataRoot,[Parameter(Mandatory=$true)][ValidateSet('claim','source','start','complete')][string]$Action,[long]$JobId,[Parameter(Mandatory=$true)][guid]$ClaimKey,$Body,[string]$OutputPath)
@@ -107,7 +111,7 @@ function Save-TelephonyPendingPackage($Connection,[string]$Root) {
   $tail=[Text.Encoding]::ASCII.GetBytes(([string][char]10)+$audioHash);$digestBytes=[byte[]]::new($json.Length+$tail.Length);[Array]::Copy($json,$digestBytes,$json.Length);[Array]::Copy($tail,0,$digestBytes,$json.Length,$tail.Length)
   if((Get-TelephonyHash $digestBytes) -ne $revision){throw 'configuration_hash_mismatch'}
   foreach($asset in @($manifest.call_flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
-   if($asset.Name -notin @('waiting','no_answer','busy','closed','recording','farewell') -or $asset.Value.file -ne ($asset.Name+'.wav') -or $asset.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_package_invalid'}
+   if($asset.Name -notin @('waiting','no_answer','busy','closed','recording','farewell','fax_ready') -or $asset.Value.file -ne ($asset.Name+'.wav') -or $asset.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_package_invalid'}
    $audioPath=Join-Path $directory $asset.Value.file
    $null=Invoke-TelephonyHttp $Connection ('prompts/'+$asset.Name) 'GET' $null $audioPath
    if((Get-Item -LiteralPath $audioPath).Length -gt 20MB -or (Get-FileHash -LiteralPath $audioPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $asset.Value.sha256){throw 'configuration_hash_mismatch'}
@@ -122,7 +126,7 @@ function Sync-TelephonyAutomation {
  $root=Resolve-TelephonyConnectionRoot $DataRoot;$state=Read-TelephonySyncState $root
  try{
   $connection=Read-TelephonyPrivateConnection $root
-  $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code;agent_protocol=2} $null
+  $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code;agent_protocol=3} $null
   $heartbeat=$response.Content|ConvertFrom-Json;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_revision_invalid'}
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -ne $state.applied_revision -and ($state.pending_revision -ne $heartbeat.configuration_revision -or -not $state.pending_path -or -not (Test-Path -LiteralPath (Join-Path $state.pending_path 'office-telephony.json')))){
