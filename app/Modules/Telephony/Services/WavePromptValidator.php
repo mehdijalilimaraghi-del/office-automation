@@ -17,12 +17,16 @@ final class WavePromptValidator
     /** @return array{seconds: float, rate: int, channels: int} */
     public function inspect(UploadedFile $file): array
     {
-        $stream = fopen($file->getRealPath(), 'rb');
+        $path = $file->getRealPath();
+        if ($path === false || ! is_file($path) || ! is_readable($path)) {
+            throw ValidationException::withMessages(['audio' => 'فایل صوتی موقت قابل خواندن نیست؛ فایل را دوباره انتخاب کنید. اگر مشکل تکرار شد، دسترسی پوشهٔ موقت بارگذاری روی سرور باید بررسی شود.']);
+        }
+        $stream = fopen($path, 'rb');
         if ($stream === false) {
             $this->invalid();
         }
         try {
-            $length = filesize($file->getRealPath());
+            $length = filesize($path);
             $header = fread($stream, 12);
             if (strlen($header) !== 12 || substr($header, 0, 4) !== 'RIFF' || substr($header, 8, 4) !== 'WAVE') {
                 $this->invalid();

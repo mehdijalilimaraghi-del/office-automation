@@ -93,6 +93,18 @@ class PbxConfigurationTest extends TestCase
         $this->get(route('telephony.ivr'))->assertOk();
     }
 
+    public function test_unavailable_audio_temporary_path_returns_validation_error(): void
+    {
+        $audio = \Mockery::mock(UploadedFile::class);
+        $audio->shouldReceive('getRealPath')->once()->andReturn(false);
+        try {
+            app(\App\Modules\Telephony\Services\WavePromptValidator::class)->validate($audio);
+            $this->fail('Missing temporary upload must be rejected.');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            $this->assertArrayHasKey('audio', $error->errors());
+        }
+    }
+
     public function test_routed_extension_cannot_be_renamed_or_disabled(): void
     {
         $owner = $this->manager();
