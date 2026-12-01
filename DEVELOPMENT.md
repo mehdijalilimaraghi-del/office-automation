@@ -1,3 +1,7 @@
+## Pairing-code clipboard compatibility — 2026-12-01
+
+Devices.vue now attempts the Clipboard API and falls back to a temporary selected read-only field for LAN HTTP or denied permissions. Success requires a positive copy result; cleanup restores focus/selection and removes the temporary field. Four isolated control-flow checks pass (modern, absent API, denied API, blocked fallback); browser clipboard acceptance on the deployed LAN remains manual. Graphify query attempted but did not return and was cancelled; direct source inspection verified the affected file. No backend, migration, dependency or permission changes.
+
 ## V4 release preparation — 2026-11-30
 
 Run Laravel tests against the SQL Server test database, npm run build (vue-tsc/Vite), and sequential native PBX checks. Final batch covers echo, receiver, voicemail, allowed/denied outgoing, IVR silence and closed hours. Native group/queue timeout, open hours, caller-ID spoof/expiry, fax gateway/CNG, file preparation/outbox/dispatch/coordinator checks have passed. Setup/Test-Installer.ps1 verifies integrity, isolated installation, upgrades and preserved state; extracted-runtime editor and silence checks also pass. Use Windows PowerShell5.1 and retain BOM for Persian scripts. No automatic tests place real external calls/faxes. Before activation require verified backup and retained previous release; rollback code must not drop newly collected fax/history data.

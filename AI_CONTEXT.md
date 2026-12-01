@@ -1,3 +1,7 @@
+## Pairing-code clipboard compatibility — 2026-12-01
+
+Devices.vue now attempts the Clipboard API and falls back to a temporary selected read-only field for LAN HTTP or denied permissions. Success requires a positive copy result; cleanup restores focus/selection and removes the temporary field. Four isolated control-flow checks pass (modern, absent API, denied API, blocked fallback); browser clipboard acceptance on the deployed LAN remains manual. Graphify query attempted but did not return and was cancelled; direct source inspection verified the affected file. No backend, migration, dependency or permission changes.
+
 ## V4 release preparation — 2026-11-30
 
 V4 implementation now includes independent/connected Windows operation, outbound permissions, bounded queues and ring groups, business hours, caller identity, opt-in voicemail, private history and Secretariat fax send/receive. Device protocol2 gates advanced configuration. Preserve modem codec/gain/echo decisions and immutable connection/revision ownership; no automatic redial after an uncertain fax outcome. On 2026-11-30 the owner explicitly authorized master promotion and server transfer for acceptance. Physical-line acceptance remains distinct from simulated tests. Current release evidence is in docs/V4_ACTIVE_COMPLETION.md; older dated notes below describe prior checkpoints.

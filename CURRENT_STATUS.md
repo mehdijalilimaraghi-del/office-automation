@@ -1,3 +1,7 @@
+## Pairing-code clipboard compatibility — 2026-12-01
+
+Devices.vue now attempts the Clipboard API and falls back to a temporary selected read-only field for LAN HTTP or denied permissions. Success requires a positive copy result; cleanup restores focus/selection and removes the temporary field. Four isolated control-flow checks pass (modern, absent API, denied API, blocked fallback); browser clipboard acceptance on the deployed LAN remains manual. Graphify query attempted but did not return and was cancelled; direct source inspection verified the affected file. No backend, migration, dependency or permission changes.
+
 ## V4 transferred for server acceptance — 2026-11-30
 
 Owner-authorized source3db82821035581ea15b8c766cd9cc0925e472de9 was pushed to development and fast-forwarded to origin/master without changing this checkout from development. Existing deploy.ps1 completed successfully from that exact origin/master and pushed artifactd1b96709d4003b2e195c49222a5ed3db511a2c12 to the server release-a65fa1c-build2 branch; the remote ref was independently checked. No migration/seeder was executed from this workstation. Server activation/backup/HTTP health remain unverified because the administrative share is denied and remote task query failed with network-path error. Do not call this active deployment success. Owner must run/inspect the established server activation script.

@@ -1,3 +1,7 @@
+## Pairing-code clipboard compatibility — 2026-12-01
+
+Devices.vue now attempts the Clipboard API and falls back to a temporary selected read-only field for LAN HTTP or denied permissions. Success requires a positive copy result; cleanup restores focus/selection and removes the temporary field. Four isolated control-flow checks pass (modern, absent API, denied API, blocked fallback); browser clipboard acceptance on the deployed LAN remains manual. Graphify query attempted but did not return and was cancelled; direct source inspection verified the affected file. No backend, migration, dependency or permission changes.
+
 ## V4 release preparation — 2026-11-30
 
 Telephony remains a modular monolith with a separately installed Windows modem/PBX bridge. Core PhoneIdentityService supplies a minimal authorized directory projection. Telephony owns fax validation/storage/jobs, configuration, device binding and immutable call ownership; Correspondence exposes IncomingLetterPreparationService and Documents exposes user-bound temporary PDF staging. Windows uses pinned native engine/DSP, G.711 fax with explicit authenticated-channel DSP passthrough, durable at-most-once dial state, private retained originals and optional server delivery. Existing engine mod_callcenter supplies bounded queues; isolated configuration embeds the pinned timezone data. No new runtime dependency or architectural replacement.

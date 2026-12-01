@@ -1,3 +1,7 @@
+## Pairing-code clipboard compatibility — 2026-12-01
+
+Devices.vue now attempts the Clipboard API and falls back to a temporary selected read-only field for LAN HTTP or denied permissions. Success requires a positive copy result; cleanup restores focus/selection and removes the temporary field. Four isolated control-flow checks pass (modern, absent API, denied API, blocked fallback); browser clipboard acceptance on the deployed LAN remains manual. Graphify query attempted but did not return and was cancelled; direct source inspection verified the affected file. No backend, migration, dependency or permission changes.
+
 ## V4 release preparation — 2026-11-30
 
 V4 agreed implementation is ready for release validation and owner acceptance: outbound calls, ring groups/waiting queues, IVR silence/keys and six audio roles, business hours, private voicemail/history, caller identity/Core directory, native fax receive/send and Secretariat workflow. Do not substitute automatic redial for explicit audited retries. Final real-line acceptance must cover inbound/outbound, repeated calls, queue/operator/message paths and multipage fax both directions. Android background/sleep diagnosis remains explicitly deferred. Owner authorized master/server test release on2026-11-30; do not start another roadmap version during this delivery.

@@ -24,8 +24,32 @@ function submit(): void { form.post(route('telephony.devices.store'), { preserve
 async function copy(): Promise<void> {
     if (!props.pairing || expired.value) return;
     clipboardError.value = '';
-    try { await navigator.clipboard.writeText(props.pairing.code); copied.value = true; }
-    catch { clipboardError.value = 'کپی خودکار ممکن نشد؛ کد را انتخاب و کپی کنید.'; }
+    copied.value = false;
+    const code = props.pairing.code;
+    if (navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(code); copied.value = true; return; }
+        catch { /* Local HTTP sites or denied clipboard permissions need the selection fallback. */ }
+    }
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const selection = window.getSelection();
+    const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index).cloneRange()) : [];
+    const field = document.createElement('textarea');
+    field.value = code;
+    field.readOnly = true;
+    field.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;';
+    document.body.appendChild(field);
+    try {
+        field.focus({ preventScroll: true });
+        field.select();
+        field.setSelectionRange(0, code.length);
+        copied.value = document.execCommand('copy');
+    } catch { copied.value = false; }
+    finally {
+        field.remove();
+        previousFocus?.focus({ preventScroll: true });
+        if (selection) { selection.removeAllRanges(); ranges.forEach(range => selection.addRange(range)); }
+    }
+    if (!copied.value) clipboardError.value = 'مرورگر اجازهٔ کپی نداد؛ کد را انتخاب و با Ctrl+C کپی کنید.';
 }
 function revoke(device: Device): void {
     if (window.confirm('اتصال «' + device.name + '» لغو شود؟ دریافت تنظیمات متوقف می‌شود؛ تماس جاری از راه دور قطع نمی‌شود.')) {

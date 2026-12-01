@@ -1,3 +1,7 @@
+## Pairing-code clipboard compatibility — 2026-12-01
+
+Devices.vue now attempts the Clipboard API and falls back to a temporary selected read-only field for LAN HTTP or denied permissions. Success requires a positive copy result; cleanup restores focus/selection and removes the temporary field. Four isolated control-flow checks pass (modern, absent API, denied API, blocked fallback); browser clipboard acceptance on the deployed LAN remains manual. Graphify query attempted but did not return and was cancelled; direct source inspection verified the affected file. No backend, migration, dependency or permission changes.
+
 ## V4 release preparation — 2026-11-30
 
 Secretariat sends fax through the web dispatch form; the paired modem computer performs transmission when reception is active and the line is free. The modem desktop can also work independently. Incoming fax is private to authorized Secretariat users/admins and can prefill an incoming letter without automatically registering it. Unknown results require review; retries are explicit, retain the same source/destination audit chain and are limited to three attempts. Personal mailbox access is owner/admin; unit mailbox access is unit manager/designated responsible/admin. Ring groups and waiting queues belong to department extensions.
