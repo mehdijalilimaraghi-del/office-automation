@@ -21,6 +21,50 @@ class CallFlowTest extends TestCase
 
     private User $admin;
 
+    public function test_optional_audio_can_be_removed_without_affecting_other_roles(): void
+    {
+        foreach (['waiting', 'busy'] as $role) {
+            $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', $role), ['audio' => $this->wave()])->assertSessionHas('success');
+        }
+        $this->delete(route('telephony.scenarios.audio.remove', 'waiting'))->assertSessionHas('success');
+        $audio = app(\App\Modules\Telephony\Services\CallFlowService::class)->audio();
+        $this->assertArrayNotHasKey('waiting', $audio);
+        $this->assertArrayHasKey('busy', $audio);
+        $this->assertArrayNotHasKey('waiting', app(PbxConfigurationService::class)->manifest()['call_flow']['audio']);
+        $this->get(route('telephony.scenarios.audio', 'waiting'))->assertNotFound();
+        $this->delete(route('telephony.scenarios.audio.remove', 'unknown'))->assertNotFound();
+        $this->actingAs(User::factory()->create(['status' => 'active']))->delete(route('telephony.scenarios.audio.remove', 'busy'))->assertForbidden();
+    }
+
+    public function test_active_voicemail_required_prompt_cannot_be_removed(): void
+    {
+        $service = app(\App\Core\Settings\Services\SystemSettingsService::class);
+        $service->set(['telephony.call_flow' => json_encode(['unavailable_action' => 'voicemail'])]);
+        $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', 'recording'), ['audio' => $this->wave()])->assertSessionHas('success');
+        $this->delete(route('telephony.scenarios.audio.remove', 'recording'))->assertSessionHasErrors('audio');
+        $this->assertArrayHasKey('recording', app(\App\Modules\Telephony\Services\CallFlowService::class)->audio());
+    }
+
+    public function test_failed_upload_has_a_localized_message(): void
+    {
+        $file = new UploadedFile(__FILE__, 'prompt.wav', 'audio/wav', UPLOAD_ERR_INI_SIZE, true);
+        $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', 'waiting'), ['audio' => $file])->assertSessionHasErrors('audio');
+        $this->assertStringContainsString('سقف', session('errors')->get('audio')[0]);
+    }
+
+    public function test_closed_hours_prompt_cannot_be_removed_while_schedule_is_active(): void
+    {
+        app(\App\Core\Settings\Services\SystemSettingsService::class)->set(['telephony.call_flow' => json_encode(['business_enabled' => true])]);
+        $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', 'closed'), ['audio' => $this->wave()])->assertSessionHas('success');
+        $this->delete(route('telephony.scenarios.audio.remove', 'closed'))->assertSessionHasErrors('audio');
+        $this->assertArrayHasKey('closed', app(\App\Modules\Telephony\Services\CallFlowService::class)->audio());
+    }
+
+    public function test_malformed_audio_array_is_validation_error_not_type_error(): void
+    {
+        $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', 'waiting'), ['audio' => [$this->wave()]])->assertSessionHasErrors('audio');
+    }
+
     public function test_fax_instruction_requires_protocol_three_and_is_private(): void
     {
         $this->actingAs($this->admin)->post(route('telephony.scenarios.audio.save', 'fax_ready'), ['audio' => $this->wave()])->assertSessionHas('success');

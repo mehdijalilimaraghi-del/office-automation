@@ -75,7 +75,11 @@ class CallFlowController
 
     public function upload(Request $request, string $role, CallFlowService $service): RedirectResponse
     {
-        $request->validate(['audio' => ['required', 'file', 'max:20480']]);
+        $request->validate(['audio' => ['required', 'file', 'max:20480']], [
+            'audio.uploaded' => app(\App\Modules\Telephony\Services\WavePromptValidator::class)->uploadErrorMessage($request->file('audio')),
+            'audio.max' => 'حجم فایل صوتی نباید بیشتر از ۲۰ مگابایت باشد.',
+            'audio.required' => 'فایل صوتی را انتخاب کنید.',
+        ]);
         $service->storeAudio($role, $request->file('audio'));
 
         return back()->with('success', 'فایل صوتی ذخیره شد.');
@@ -88,5 +92,12 @@ class CallFlowController
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
         return response()->file(Storage::disk('local')->path($path), ['Content-Type' => 'audio/wav', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function removeAudio(string $role, CallFlowService $service): RedirectResponse
+    {
+        $service->removeAudio($role);
+
+        return back()->with('success', 'فایل صوتی از این مرحله حذف شد؛ تغییر پس از پایان تماس‌ها اعمال می‌شود.');
     }
 }

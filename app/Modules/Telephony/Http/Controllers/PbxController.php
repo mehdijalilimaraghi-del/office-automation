@@ -140,6 +140,9 @@ class PbxController
             'choices.*.digit' => ['required', 'string', 'regex:/\A[0-9]\z/', 'distinct'],
             'choices.*.number' => ['required', 'string', Rule::in($configuration->destinations())],
             'audio' => ['nullable', 'file', 'max:20480'],
+        ], [
+            'audio.uploaded' => app(WavePromptValidator::class)->uploadErrorMessage($request->file('audio')),
+            'audio.max' => 'حجم فایل صوتی نباید بیشتر از ۲۰ مگابایت باشد.',
         ]);
         $existing = $configuration->menu();
         $noInputAction = $data['no_input_action'] ?? $existing['no_input_action'];

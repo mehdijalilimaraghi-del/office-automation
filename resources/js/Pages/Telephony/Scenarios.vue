@@ -19,7 +19,30 @@ const roles = [
 ];
 const uploads = Object.fromEntries(roles.map(role => [role.key, useForm({ audio: null as File | null })]));
 const previews = reactive<Record<string, string>>({});
+const inputVersions = reactive<Record<string, number>>({});
+const removals = Object.fromEntries(roles.map(role => [role.key, useForm({ audio: '' })]));
+function clearSelection(role: string): void {
+    uploads[role].reset('audio');
+    uploads[role].clearErrors();
+    if (previews[role]) URL.revokeObjectURL(previews[role]);
+    delete previews[role];
+    inputVersions[role] = (inputVersions[role] ?? 0) + 1;
+}
+function saveAudio(role: string): void {
+    removals[role].clearErrors();
+    uploads[role].post(route('telephony.scenarios.audio.save', role), {
+        forceFormData: true, preserveScroll: true, onSuccess: () => clearSelection(role),
+    });
+}
+function removeAudio(role: string): void {
+    if (!window.confirm('صدای ذخیره‌شده از این مرحله حذف شود؟ تغییر پس از پایان تماس‌ها اعمال می‌شود.')) return;
+    removals[role].delete(route('telephony.scenarios.audio.remove', role), {
+        preserveScroll: true, onSuccess: () => clearSelection(role),
+    });
+}
 function choose(role: string, event: Event): void {
+    uploads[role].clearErrors();
+    removals[role].clearErrors();
     if (previews[role]) URL.revokeObjectURL(previews[role]);
     const file = (event.target as HTMLInputElement).files?.[0] ?? null;
     uploads[role].audio = file;
@@ -45,7 +68,7 @@ onBeforeUnmount(() => Object.values(previews).forEach(url => URL.revokeObjectURL
                 <section v-if="form.unavailable_action === 'voicemail'" class="space-y-5 rounded-xl bg-slate-50 p-5"><h3 class="font-bold">انتخاب با تماس‌گیرنده است</h3><p class="text-sm leading-7 text-slate-600">قبل از انتخاب کلید پیام‌گیر، هیچ صدایی ضبط نمی‌شود. متن صدای پیشنهاد باید با کلیدهای زیر هماهنگ باشد. پایان ضبط با کلید # است.</p><div class="grid gap-5 sm:grid-cols-2"><label class="text-sm font-semibold">کلید پیام‌گیر<input v-model="form.voicemail_key" inputmode="numeric" maxlength="1" class="mt-3 min-h-12 w-full rounded-xl border-slate-300" /></label><label class="text-sm font-semibold">کلید اپراتور<input v-model="form.operator_key" inputmode="numeric" maxlength="1" class="mt-3 min-h-12 w-full rounded-xl border-slate-300" /></label><label class="text-sm font-semibold">زمان انتظار برای انتخاب (ثانیه)<input v-model.number="form.menu_timeout" type="number" min="3" max="30" class="mt-3 min-h-12 w-full rounded-xl border-slate-300" /></label><label class="text-sm font-semibold">حداکثر طول پیام (ثانیه)<input v-model.number="form.message_seconds" type="number" min="10" max="120" class="mt-3 min-h-12 w-full rounded-xl border-slate-300" /></label></div></section>
                 <ul v-if="Object.keys(form.errors).length" role="alert" class="space-y-2 rounded-xl bg-red-50 p-4 text-sm text-red-700"><li v-for="(error, key) in form.errors" :key="key">{{ error }}</li></ul><button :disabled="form.processing" class="min-h-12 rounded-xl bg-indigo-700 px-6 font-semibold text-white disabled:opacity-50">{{ form.processing ? 'در حال ذخیره…' : 'ذخیره سناریو' }}</button>
             </form>
-            <section v-show="tab === 'audio'" class="space-y-5"><p class="rounded-xl border bg-white p-5 text-sm leading-7 text-slate-600">فایل WAV خود را انتخاب و پیش از ذخیره گوش کنید. هر صدا جداگانه ذخیره می‌شود و تغییر تب، انتخاب شما را پاک نمی‌کند.</p><div class="grid items-start gap-5 lg:grid-cols-2"><form v-for="role in roles" :key="role.key" class="space-y-4 rounded-2xl border bg-white p-6" @submit.prevent="uploads[role.key].post(route('telephony.scenarios.audio.save', role.key), { forceFormData: true, preserveScroll: true })"><h3 class="flex items-center gap-3 font-bold"><AudioLines class="size-5 text-indigo-700" />{{ role.title }}</h3><p class="min-h-14 text-sm leading-7 text-slate-500">{{ role.help }}</p><label class="block text-sm font-semibold">فایل WAV<input type="file" accept=".wav,audio/wav,audio/x-wav" class="mt-3 block w-full rounded-xl border p-3 text-sm" @change="choose(role.key, $event)" /></label><audio v-if="previews[role.key] || audioRoles.includes(role.key)" :key="previews[role.key] ?? role.key" controls preload="none" class="w-full" :aria-label="`پیش‌نمایش ${role.title}`" :src="previews[role.key] ?? route('telephony.scenarios.audio', role.key)" /><p v-if="uploads[role.key].errors.audio" role="alert" class="text-sm text-red-700">{{ uploads[role.key].errors.audio }}</p><button :disabled="uploads[role.key].processing || !uploads[role.key].audio" class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-indigo-700 disabled:opacity-50"><Upload class="size-4" />{{ uploads[role.key].processing ? 'در حال ذخیره…' : 'ذخیره فایل صوتی' }}</button></form></div></section>
+            <section v-show="tab === 'audio'" class="space-y-5"><p class="rounded-xl border bg-white p-5 text-sm leading-7 text-slate-600">فایل WAV خود را انتخاب و پیش از ذخیره گوش کنید. هر صدا جداگانه ذخیره می‌شود و تغییر تب، انتخاب شما را پاک نمی‌کند.</p><div class="grid items-start gap-5 lg:grid-cols-2"><form v-for="role in roles" :key="role.key" class="space-y-4 rounded-2xl border bg-white p-6" @submit.prevent="saveAudio(role.key)"><h3 class="flex items-center gap-3 font-bold"><AudioLines class="size-5 text-indigo-700" />{{ role.title }}</h3><p class="min-h-14 text-sm leading-7 text-slate-500">{{ role.help }}</p><label class="block text-sm font-semibold">فایل WAV<input :key="inputVersions[role.key] ?? 0" type="file" accept=".wav,audio/wav,audio/x-wav" class="mt-3 block w-full rounded-xl border p-3 text-sm" @change="choose(role.key, $event)" /></label><audio v-if="previews[role.key] || audioRoles.includes(role.key)" :key="previews[role.key] ?? role.key" controls preload="none" class="w-full" :aria-label="`پیش‌نمایش ${role.title}`" :src="previews[role.key] ?? route('telephony.scenarios.audio', role.key)" /><p v-if="uploads[role.key].errors.audio || removals[role.key].errors.audio" role="alert" class="text-sm text-red-700">{{ uploads[role.key].errors.audio || removals[role.key].errors.audio }}</p><button :disabled="uploads[role.key].processing || removals[role.key].processing || !uploads[role.key].audio" class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold text-indigo-700 disabled:opacity-50"><Upload class="size-4" />{{ uploads[role.key].processing ? 'در حال ذخیره…' : 'ذخیره فایل صوتی' }}</button><button v-if="uploads[role.key].audio" type="button" :disabled="uploads[role.key].processing || removals[role.key].processing" class="min-h-11 rounded-xl border px-4 text-sm" @click="clearSelection(role.key)">لغو انتخاب فایل جدید</button><button v-if="audioRoles.includes(role.key)" type="button" :disabled="uploads[role.key].processing || removals[role.key].processing" class="min-h-11 rounded-xl border border-red-200 px-4 text-sm text-red-700" @click="removeAudio(role.key)">{{ removals[role.key].processing ? 'در حال حذف…' : 'حذف صدای ذخیره‌شده' }}</button></form></div></section>
         </main>
     </AuthenticatedLayout>
 </template>

@@ -9,6 +9,17 @@ use Illuminate\Validation\ValidationException;
 
 final class WavePromptValidator
 {
+    public function uploadErrorMessage(mixed $file): string
+    {
+        return match ($file instanceof UploadedFile ? $file->getError() : null) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'فایل از سقف بارگذاری PHP سرور بیشتر است؛ سقف فعلی '.ini_get('upload_max_filesize').' است. سقف برنامه ۲۰ مگابایت است.',
+            UPLOAD_ERR_PARTIAL => 'بارگذاری فایل کامل نشد؛ اتصال شبکه را بررسی و دوباره تلاش کنید.',
+            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE => 'سرور نتوانست فایل موقت را ذخیره کند؛ پوشهٔ موقت بارگذاری و مجوز نوشتن IIS باید بررسی شود.',
+            UPLOAD_ERR_EXTENSION => 'بارگذاری فایل توسط یکی از افزونه‌های PHP سرور متوقف شد.',
+            default => 'فایل صوتی به سرور نرسید؛ اندازهٔ فایل و تنظیمات بارگذاری سرور را بررسی و دوباره تلاش کنید.',
+        };
+    }
+
     public function validate(UploadedFile $file): void
     {
         $this->inspect($file);

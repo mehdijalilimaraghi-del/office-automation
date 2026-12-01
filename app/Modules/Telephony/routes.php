@@ -25,6 +25,7 @@ Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'ca
     Route::post('/scenarios', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'save'])->name('scenarios.save');
     Route::get('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'audio'])->name('scenarios.audio');
     Route::post('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'upload'])->name('scenarios.audio.save');
+    Route::delete('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'removeAudio'])->name('scenarios.audio.remove');
     Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::post('/devices', [DeviceController::class, 'store'])->name('devices.store');
     Route::post('/devices/{device}/revoke', [DeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');

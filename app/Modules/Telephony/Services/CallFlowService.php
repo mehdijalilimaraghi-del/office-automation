@@ -65,4 +65,19 @@ final class CallFlowService
 
         return $flow;
     }
+
+    public function removeAudio(string $role): void
+    {
+        abort_unless(in_array($role, self::ROLES, true), 404);
+        $flow = $this->settings();
+        if (($flow['unavailable_action'] === 'voicemail' && in_array($role, ['no_answer', 'recording'], true))
+            || ($flow['business_enabled'] && $role === 'closed')) {
+            throw ValidationException::withMessages(['audio' => 'این صدا در سناریوی فعال لازم است؛ ابتدا پیام‌گیر یا زمان‌بندی مربوط را غیرفعال کنید یا فایل را جایگزین کنید.']);
+        }
+        $audio = $this->audio();
+        unset($audio[$role]);
+        app(SystemSettingsService::class)->set(['telephony.call_audio' => json_encode($audio, JSON_THROW_ON_ERROR)]);
+        // Retain private binaries for previously downloaded configuration revisions.
+        // Devices apply the new manifest after their current call finishes.
+    }
 }
