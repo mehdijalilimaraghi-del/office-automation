@@ -108,7 +108,18 @@ public static class NativeSipSmoke {
  static int DrainAudible(Phone phone){
   int audible=0;while(phone.Media.Available>0){IPEndPoint source=null;var packet=phone.Media.Receive(ref source);if(!source.Address.Equals(IPAddress.Loopback)||packet.Length<172||(packet[1]&127)!=0)continue;int active=0;for(int i=12;i<172;i++)if(packet[i]!=255&&packet[i]!=127)active++;if(active>=40)audible++;}return audible;
  }
- public static string RunNoInput(int sipPort,string passwordA,string passwordB,bool repeat){
+ static int DrainExpectedTone(Phone phone,int frequency){
+  int matched=0;
+  while(phone.Media.Available>0){IPEndPoint source=null;var packet=phone.Media.Receive(ref source);if(packet.Length!=172||(packet[1]&127)!=0)continue;double real=0,imaginary=0,energy=0;
+   for(int i=0;i<160;i++){int b=(~packet[12+i])&255;int value=(((b&15)<<3)+132)<<((b&112)>>4);value=(b&128)!=0?132-value:value-132;double phase=2*Math.PI*frequency*i/8000.0;real+=value*Math.Cos(phase);imaginary+=value*Math.Sin(phase);energy+=(double)value*value;}
+   if(energy>160000&&2*(real*real+imaginary*imaginary)/(160*energy)>0.65)matched++;
+  }return matched;
+ }
+ public static string RunNoInput(int sipPort,string passwordA,string passwordB,bool repeat){return RunNoInput(sipPort,passwordA,passwordB,repeat,0);}
+ public static string RunNoInput(int sipPort,string passwordA,string passwordB,bool repeat,int expectedWaitingHz){
+  return RunNoInput(sipPort,passwordA,passwordB,repeat,expectedWaitingHz,false);
+ }
+ public static string RunNoInput(int sipPort,string passwordA,string passwordB,bool repeat,int expectedWaitingHz,bool silentEarlyMedia){
   using(var a=new Phone("1001",passwordA,sipPort))using(var b=new Phone("1002",passwordB,sipPort)){
    a.Register();b.Register();string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<sip:9197@127.0.0.1>",uri="sip:9197@127.0.0.1:"+sipPort,branch=Branch();
    a.Send(a.Request("INVITE",uri,id,1,from,to,"",a.Sdp(),branch));var challenge=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);
@@ -130,16 +141,20 @@ public static class NativeSipSmoke {
     incoming=b.Wait(m=>m.First.StartsWith("INVITE "));
    }
    if(incoming==null)throw new Exception("First silence timeout did not transfer to selected extension");
-   string ringingTag=Guid.NewGuid().ToString("N");b.Reply(incoming,180,"Ringing",ringingTag,"");Drain(a);
-   int audibleSamples=0;var ringing=Stopwatch.StartNew();
+   string ringingTag=Guid.NewGuid().ToString("N");b.Reply(incoming,silentEarlyMedia?183:180,silentEarlyMedia?"Session Progress":"Ringing",ringingTag,silentEarlyMedia?b.Sdp():"");Drain(a);
+   IPEndPoint earlyTarget=silentEarlyMedia?MediaTarget(incoming.Body):null;int earlyFrames=0;
+   int audibleSamples=0,matchedTonePackets=0;var ringing=Stopwatch.StartNew();
    while(ringing.ElapsedMilliseconds<1200){
+    if(silentEarlyMedia)SendRtp(b,earlyTarget,earlyFrames++,0);
     SendRtp(a,target,frames++,440);
-    while(a.Media.Available>0){IPEndPoint source=null;var packet=a.Media.Receive(ref source);if(packet.Length>=172&&(packet[1]&127)==0){for(int i=12;i<172;i++){if(packet[i]!=255&&packet[i]!=127)audibleSamples++;}}}
+    if(expectedWaitingHz>0)matchedTonePackets+=DrainExpectedTone(a,expectedWaitingHz);
+    else while(a.Media.Available>0){IPEndPoint source=null;var packet=a.Media.Receive(ref source);if(packet.Length>=172&&(packet[1]&127)==0){for(int i=12;i<172;i++){if(packet[i]!=255&&packet[i]!=127)audibleSamples++;}}}
     Thread.Sleep(20);
    }
-   if(audibleSamples<400)throw new Exception("Answered caller did not receive audible ringback while extension was ringing");
+   string waitingError=expectedWaitingHz>0?(matchedTonePackets<8?"Selected waiting WAV was not heard while the extension rang":null):(audibleSamples<400?"Answered caller did not receive audible ringback while extension was ringing":null);
    b.Reply(incoming,486,"Busy Here",Guid.NewGuid().ToString("N"),"");a.Send(a.Request("BYE",ContactUri(answer),id,3,from,answer.Header("To"),"","",Branch()));
    var ended=a.Wait(m=>(m.Code>=200||m.First.StartsWith("BYE "))&&m.Header("Call-ID")==id);if(ended.First.StartsWith("BYE "))a.Reply(ended,200,"OK",id,"");
+   if(waitingError!=null)throw new Exception(waitingError);
    if(packets<5)throw new Exception("No greeting media received");return repeat?"PASS: native silence repeats across multiple timeouts, then keypad routes correctly":"PASS: native first silence timeout transfers to selected extension";
   }
  }

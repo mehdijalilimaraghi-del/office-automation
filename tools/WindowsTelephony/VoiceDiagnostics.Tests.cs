@@ -73,7 +73,8 @@ public sealed class DiagnosticFakePort : IVoicePort, IVoiceFlowControlPort
         }
     }
     public void ReleaseDtr() { Released=true; }
-    public void Dispose() { Disposed=true; }
+    public Action BeforeDispose;
+    public void Dispose() { if(BeforeDispose!=null)BeforeDispose();Disposed=true; }
 }
 public static class VoiceDiagnosticChecks
 {

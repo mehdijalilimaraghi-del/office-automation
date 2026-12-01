@@ -465,6 +465,8 @@ namespace OfficeAutomation.Telephony.Diagnostics
         public int ReceivedPeak;
         public double ReceivedRms;
         public int StreamMilliseconds, DuplexStartedAtMilliseconds;
+        public int CleanupMilliseconds, PbxCloseMilliseconds, PortCloseMilliseconds;
+        public string HangupSignalUtc = "";
         public readonly List<VoiceSampleWindow> SampleWindows = new List<VoiceSampleWindow>();
         public void AddSampleWindow(VoiceSampleWindow window) { if(SampleWindows.Count>=120)SampleWindows.RemoveAt(0);SampleWindows.Add(window); }
         private List<VoiceSampleWindow> TimingWindows { get { return DuplexStartedAtMilliseconds == 0 ? SampleWindows : SampleWindows.Where(w => w.Milliseconds >= DuplexStartedAtMilliseconds).Select(w => new VoiceSampleWindow { Milliseconds=w.Milliseconds-DuplexStartedAtMilliseconds, TransmittedSamples=w.TransmittedSamples, ReceivedSamples=w.ReceivedSamples, RawReceivedSamples=w.RawReceivedSamples }).ToList(); } }
@@ -876,7 +878,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                             if (duplex && duplexProcessor != null) received = duplexProcessor.ProcessReceive(received);
                             if (received.Length > 0) endpoint.ReceiveAudio(received);
                         }
-                        if (endpoint != null && (decoder.Events.Contains("busy_tone") || decoder.Events.Contains("local_on_hook"))) { result.EndReason = "modem_hangup"; break; }
+                        if (endpoint != null && (decoder.Events.Contains("busy_tone") || decoder.Events.Contains("local_on_hook"))) { result.HangupSignalUtc=DateTimeOffset.UtcNow.ToString("o"); result.EndReason = "modem_hangup"; break; }
                     }
                     if(comparison!=null&&transmitOnly&&comparison.NeedsDuplex)continue;
                     if (clock.ElapsedMilliseconds >= frame * 20L + controlPause)
@@ -919,6 +921,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
             catch (Exception exception) { result.Status = "failed"; result.ErrorCode = exception.Message; result.FailureStage = stage; result.FailureError = exception.Message; }
             finally
             {
+                var cleanupWatch=Stopwatch.StartNew();
                 if (streamClock != null) { result.StreamMilliseconds = (int)streamClock.ElapsedMilliseconds; streamClock.Stop(); }
                 result.RingInputHex = callerIdEnabled||callerId.SensitiveSeen?"":BitConverter.ToString(ringInput.ToArray());
                 progress = "hanging_up";
@@ -954,7 +957,14 @@ namespace OfficeAutomation.Telephony.Diagnostics
                         result.CleanupConfirmed = false;
                     }
                 }
+                // Release the SIP leg before a potentially slow serial-driver close.
+                var pbxClose=Stopwatch.StartNew();
+                bool pbxCloseFailed=false;
+                if (endpoint != null) try { endpoint.Dispose(); } catch { pbxCloseFailed=true; }
+                result.PbxCloseMilliseconds=(int)pbxClose.ElapsedMilliseconds;
+                var portClose=Stopwatch.StartNew();
                 try { port.Dispose(); } catch { }
+                result.PortCloseMilliseconds=(int)portClose.ElapsedMilliseconds;
                 decoder.Finish();
                 result.ReceivedSamples = decoder.DecodedSampleCount;
                 result.RawReceivedSamples = decoder.RawSampleCount;
@@ -992,9 +1002,10 @@ namespace OfficeAutomation.Telephony.Diagnostics
                     result.Status = "failed"; result.ErrorCode = "hangup_or_restore_not_confirmed";
                     if (result.FailureStage.Length == 0) { result.FailureStage = "cleanup"; result.FailureError = result.CleanupError; }
                 }
-                if (endpoint != null) try { endpoint.Dispose(); } catch { result.Status = "failed"; result.ErrorCode = "pbx_cleanup_failed"; if (result.FailureStage.Length == 0) { result.FailureStage = "cleanup_pbx"; result.FailureError = result.ErrorCode; } }
+                if (pbxCloseFailed) { result.Status = "failed"; result.ErrorCode = "pbx_cleanup_failed"; if (result.FailureStage.Length == 0) { result.FailureStage = "cleanup_pbx"; result.FailureError = result.ErrorCode; } }
                 if (duplexProcessor != null) try { duplexProcessor.Dispose(); } catch { result.Status = "failed"; result.ErrorCode = "line_echo_cleanup_failed"; }
                 if(outgoingArbiter!=null)outgoingArbiter.Complete(outgoingRequest,result.CleanupConfirmed&&result.ErrorCode!="pbx_cleanup_failed"&&result.ErrorCode!="line_echo_cleanup_failed");
+                result.CleanupMilliseconds=(int)cleanupWatch.ElapsedMilliseconds;
                 progress = "finished";
             }
         }

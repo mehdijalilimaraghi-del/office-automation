@@ -245,14 +245,24 @@ function Add-PbxRingGroups([Xml.XmlDocument]$Xml,$State){
         $dial=(@($group.ring_members|ForEach-Object {'user/'+$_+'@'+$State.bind_address}) -join $separator)
         $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
         $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="ring_group_'+$group.extension+'"><condition field="destination_number" expression="^'+$group.extension+'$"><action application="set" data="office_target_extension='+$group.extension+'"/><action application="set" data="hangup_after_bridge=true"/><action application="set" data="call_timeout='+$seconds+'"/><action application="set" data="transfer_ringback='+$ringback+'"/><action application="set" data="continue_on_fail=USER_BUSY,NO_ANSWER,NO_USER_RESPONSE,USER_NOT_REGISTERED,NORMAL_TEMPORARY_FAILURE,SUBSCRIBER_ABSENT,CALL_REJECTED"/><action application="bridge" data="'+$dial+'"/>'+$failure+'</condition></extension>'
+        Add-PbxConfiguredWaitingMedia $Xml ($fragment.SelectSingleNode('extension/condition')) $State.call_flow
         [void]$context.PrependChild($fragment)
+    }
+}
+function Add-PbxConfiguredWaitingMedia([Xml.XmlDocument]$Xml,$Condition,$Flow){
+    if(-not $Flow -or -not $Flow.audio.waiting){return}
+    foreach($name in @('ringback','transfer_ringback','ignore_early_media')){
+        $action=$Condition.SelectSingleNode('action[@application="set" and starts-with(@data,"'+$name+'=")]')
+        if(-not $action){$action=$Xml.CreateElement('action');$action.SetAttribute('application','set');[void]$Condition.PrependChild($action)}
+        $value=if($name -eq 'ignore_early_media'){'true'}else{[string]$Flow.audio.waiting}
+        $action.SetAttribute('data',($name+'='+$value))
     }
 }
 function Add-PbxCallFlow([Xml.XmlDocument]$Xml,$State,[string]$Root){
     $flow=$State.call_flow;if(-not $flow){return}
     $condition=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context/extension[@name="known_extensions"]/condition')
     $condition.SelectSingleNode('action[@data="call_timeout=30"]').SetAttribute('data',('call_timeout='+[int]$flow.ring_seconds))
-    if($flow.audio.waiting){$condition.SelectSingleNode('action[@application="set" and starts-with(@data,"transfer_ringback=")]').SetAttribute('data',('transfer_ringback='+$flow.audio.waiting))}
+    Add-PbxConfiguredWaitingMedia $Xml $condition $flow
     if($flow.unavailable_action -eq 'hangup' -and -not $flow.audio.busy -and -not $flow.audio.no_answer){return}
     $action=$Xml.CreateElement('action');$action.SetAttribute('application','set');$action.SetAttribute('data','continue_on_fail=USER_BUSY,NO_ANSWER,NO_USER_RESPONSE,USER_NOT_REGISTERED,NORMAL_TEMPORARY_FAILURE,SUBSCRIBER_ABSENT,CALL_REJECTED');[void]$condition.PrependChild($action)
     $action=$Xml.CreateElement('action');$action.SetAttribute('application','transfer');$action.SetAttribute('data','${office_target_extension} XML office_unavailable');[void]$condition.AppendChild($action)

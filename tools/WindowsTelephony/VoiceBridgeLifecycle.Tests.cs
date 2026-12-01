@@ -30,6 +30,14 @@ public static class BridgeLifecycleChecks
     public static string Run()
     {
         string folder=Path.Combine(Path.GetTempPath(),"office-bridge-no-recording-"+Guid.NewGuid().ToString("N"));
+        var closePort=new DiagnosticFakePort();var closeEndpoint=new BridgeLifecycleEndpoint();
+        using(var entered=new ManualResetEventSlim(false))using(var allowClose=new ManualResetEventSlim(false)){
+            closePort.BeforeDispose=()=>{entered.Set();allowClose.Wait(3000);};
+            var closing=new VoiceSession(closePort,folder,300,60000,closeEndpoint);closing.Start();
+            bool reached=entered.Wait(5000),pbxReleased=closeEndpoint.Disposed;
+            allowClose.Set();Finish(closing);
+            Check(reached&&pbxReleased,"Slow serial-driver close must not keep the internal call alive");
+        }
         var port=new DiagnosticFakePort();var endpoint=new BridgeLifecycleEndpoint {FailOpen=true};var session=new VoiceSession(port,folder,300,60000,endpoint);session.Start();Finish(session);
         Check(session.Result.FailureStage=="connect_pbx" && !session.Result.Answered && session.Result.CleanupConfirmed && endpoint.Disposed && port.Disposed && !port.Commands.Contains("AT+VLS=1"),"PBX failure must restore settings without answering line");
         port=new DiagnosticFakePort();endpoint=new BridgeLifecycleEndpoint();session=new VoiceSession(port,folder,300,60000,endpoint);session.Start();Finish(session);
