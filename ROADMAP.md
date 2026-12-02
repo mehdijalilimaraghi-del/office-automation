@@ -1,3 +1,7 @@
+## Business-hours validation feedback — 2026-12-02
+
+RC4 waiting audio accepted by owner. Current correction is precise business-hours validation feedback; the closed-hours prompt remains required. Server rollout of this message change awaits release authorization.
+
 ## Waiting audio level correction — 2026-12-02
 
 V4 remaining acceptance: install Windows RC4 and test the original waiting recording over PSTN. Controlled probe is audible, but original-file acceptance remains open. Preserve intended MicroSIP forwarding. This Windows correction requires no new migration or server promotion.

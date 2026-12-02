@@ -48,11 +48,25 @@ class CallFlowController
             'business_end' => ['sometimes', 'date_format:H:i'],
             'closed_action' => ['sometimes', Rule::in(['hangup', 'operator'])],
             'closed_number' => ['nullable', 'string', Rule::exists('telephony_extensions', 'number')->where('is_active', true)],
+        ], [
+            'business_days.min' => 'حداقل یک روز پاسخ‌گویی را انتخاب کنید.',
+            'business_start.date_format' => 'ساعت شروع پاسخ‌گویی را به‌صورت معتبر وارد کنید.',
+            'business_end.date_format' => 'ساعت پایان پاسخ‌گویی را به‌صورت معتبر وارد کنید.',
         ]);
         $updated = array_replace($service->settings(), $data);
         if ($updated['business_enabled']) {
-            if (! $updated['business_days'] || $updated['business_start'] === $updated['business_end'] || ! isset($service->audio()['closed'])) {
-                throw ValidationException::withMessages(['business_enabled' => 'روزها، بازهٔ زمانی و فایل صوتی خارج از ساعت کاری را مشخص کنید.']);
+            $errors = [];
+            if (! $updated['business_days']) {
+                $errors['business_days'] = 'حداقل یک روز پاسخ‌گویی را انتخاب کنید.';
+            }
+            if ($updated['business_start'] === $updated['business_end']) {
+                $errors['business_end'] = 'ساعت پایان پاسخ‌گویی باید با ساعت شروع متفاوت باشد.';
+            }
+            if (! isset($service->audio()['closed'])) {
+                $errors['business_enabled'] = 'فایل صوتی «خارج از ساعت کاری» هنوز ذخیره نشده است. در تب «فایل‌های صوتی»، آن را بارگذاری و ذخیره کنید؛ سپس زمان‌بندی را ذخیره کنید.';
+            }
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
             }
             if ($updated['closed_action'] === 'operator' && ! $updated['closed_number']) {
                 throw ValidationException::withMessages(['closed_number' => 'داخلی پاسخ‌گوی خارج از ساعت کاری را انتخاب کنید.']);

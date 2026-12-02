@@ -1,3 +1,7 @@
+## Business-hours validation feedback — 2026-12-02
+
+CallFlowTest asserts exact Persian messages for missing closed-hours recording, no weekdays and identical start/end, followed by successful save with a saved prompt. Validation passed: focused10/101, full591/4026 on configured SQL Server test database, PHP syntax and TypeScript/Vite build. The initial artisan full run hit128MB; php -d memory_limit=512M vendor/bin/phpunit --colors=never --no-progress passed without changing application configuration.
+
 ## Waiting audio level correction — 2026-12-02
 
 Test-WaitingLevel.ps1 (PowerShell5.1) passes quiet/loud/silent/noise/transient signals, peak cap, unchanged default conversion, retained original, repeat/lost-marker recovery, imported credentials and external-source refusal. Native183-silent/legacy waiting, power-loss recovery, startup diagnostics and fresh TypeScript/Vite build also pass. PHP unchanged; historical591/4026 suite result was not rerun.

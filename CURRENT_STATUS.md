@@ -1,3 +1,7 @@
+## Business-hours validation feedback — 2026-12-02
+
+Owner confirmed RC4 waiting audio is fixed. Business-hours save now identifies an unsaved closed-hours prompt explicitly and directs the user to upload and save it in the audio tab. Missing days, invalid times and equal start/end have separate Persian messages. Focused CallFlow tests pass (10 tests/101 assertions); full PHPUnit suite passes (591/4026), TypeScript/Vite build and PHP syntax checks pass. Initial artisan full run exhausted its128MB limit; direct PHPUnit rerun used a process-only512MB limit and passed. No master/server update.
+
 ## Waiting audio level correction — 2026-12-02
 
 Owner heard the controlled waiting probe fairly clearly. RC4 waiting gain and safe retained-profile migration are implemented. Signal/peak/original-retention/repeat/marker-recovery/import-password tests pass. Native183-silent/legacy waiting, power-loss recovery, startup diagnostics and fresh TypeScript/Vite build pass. RC4 embedded integrity/extraction/upgrade/launcher checks pass with real sibling profile/password hashes preserved; payload-level waiting test passes. Two consecutive simulated-modem/native-PBX receiver calls pass local greeting, early keypad, selected waiting audio at serial output and cleanup. Installer SHA256 20a46c1bb095873551bcc62bcd47e0abdd25866093e99801e24ece3ce1d41c22. No master/server update; original-file PSTN acceptance pending.

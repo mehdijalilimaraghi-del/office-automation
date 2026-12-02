@@ -1,3 +1,7 @@
+## Business-hours validation feedback — 2026-12-02
+
+Enabling working hours requires a saved outside-hours recording. If absent, tell the user exactly which recording to upload/save and where; valid day/time choices must not be blamed by a generic error.
+
 ## Waiting audio level correction — 2026-12-02
 
 Quiet waiting recordings receive bounded automatic lift while retaining the original. Loud/silent assets and live conversation processing are unchanged. Owner confirms real-line audibility separately from packet/sample tests.

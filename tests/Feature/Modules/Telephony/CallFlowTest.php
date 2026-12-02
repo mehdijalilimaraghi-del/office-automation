@@ -113,10 +113,10 @@ class CallFlowTest extends TestCase
     {
         $data = app(\App\Modules\Telephony\Services\CallFlowService::class)->settings();
         $data = [...$data, 'business_enabled' => true, 'closed_action' => 'operator', 'closed_number' => '1001'];
-        $this->actingAs($this->admin)->post(route('telephony.scenarios.save'), $data)->assertSessionHasErrors('business_enabled');
+        $this->actingAs($this->admin)->post(route('telephony.scenarios.save'), $data)->assertSessionHasErrors(['business_enabled' => 'فایل صوتی «خارج از ساعت کاری» هنوز ذخیره نشده است. در تب «فایل‌های صوتی»، آن را بارگذاری و ذخیره کنید؛ سپس زمان‌بندی را ذخیره کنید.']);
         $this->post(route('telephony.scenarios.audio.save', 'closed'), ['audio' => $this->wave()])->assertSessionHas('success');
-        $this->post(route('telephony.scenarios.save'), [...$data, 'business_days' => []])->assertSessionHasErrors('business_days');
-        $this->post(route('telephony.scenarios.save'), [...$data, 'business_end' => $data['business_start']])->assertSessionHasErrors('business_enabled');
+        $this->post(route('telephony.scenarios.save'), [...$data, 'business_days' => []])->assertSessionHasErrors(['business_days' => 'حداقل یک روز پاسخ‌گویی را انتخاب کنید.']);
+        $this->post(route('telephony.scenarios.save'), [...$data, 'business_end' => $data['business_start']])->assertSessionHasErrors(['business_end' => 'ساعت پایان پاسخ‌گویی باید با ساعت شروع متفاوت باشد.']);
         $this->post(route('telephony.scenarios.save'), [...$data, 'closed_number' => '9999'])->assertSessionHasErrors('closed_number');
         $this->post(route('telephony.scenarios.save'), $data)->assertSessionHas('success');
         $manifest = app(PbxConfigurationService::class)->manifest();

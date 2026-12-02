@@ -1,3 +1,7 @@
+## Business-hours validation feedback — 2026-12-02
+
+Business-hours errors must identify the missing closed-hours prompt, missing weekdays or invalid time separately; never use one combined instruction for valid fields. Owner accepted RC4 waiting audio on the real line.
+
 ## Waiting audio level correction — 2026-12-02
 
 RC4 waiting-only gain is capped at4x with peak30000 and active RMS target6400. Preserve original recordings, credentials and intentional client forwarding; never alter modem/live-call gain for this asset correction. Original-file physical acceptance remains pending.
