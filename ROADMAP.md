@@ -1,3 +1,9 @@
+## Device evidence and power-loss recovery — 2026-12-02
+
+Startup cause is confirmed: duplicate configured IPv4. Owner is identifying the conflicting DHCP client and reserving the existing PBX address. Await network correction before restarting the engine and testing real waiting audio; no router settings have been changed by the assistant.
+
+Immediate V4 task: resolve the confirmed LAN-address-selection failure at profile_upgrade using adapter state/SkipAsSource evidence, then restore service safely before another real waiting-audio trial. Zero sync cache was recovered by the owner-run helper with original retained. Missing waiting audio and reported pre-install password changes remain open despite successful local full-path simulations. No additional product scope or publication authorized.
+
 ## Partial diagnostic reports — 2026-12-02
 
 Startup diagnosis still awaits the device report. Collector parsing failure is corrected/tested and shared; rerun the same CMD without requiring a working call. Do not infer the contents or origin of the invalid sync file from the parser message alone.

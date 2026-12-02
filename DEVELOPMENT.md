@@ -1,3 +1,9 @@
+## Device evidence and power-loss recovery — 2026-12-02
+
+Test-PbxLabAddress now covers a duplicate configured address alongside a different usable candidate, asserting explicit rejection and an unchanged profile/credentials. Existing migration, ambiguity and active-engine checks also pass.
+
+Test-PowerLossRecovery passes original retention, null applied ack, profile/connection hash preservation, idempotence and nonzero-corruption refusal. Test-PbxStartupDiagnostics passes mocked active-service preflight with no engine launch and native initialization failure with private stderr/stage retained (ExitCode can be null on Windows). Native full-path waiting tests use Test-ModemBridge -WaitingAudio with BargeIn, LocalGreeting, and LocalGreeting+AutoFax+DspDirectory; all pass880Hz at fake serial output. First test fixture attempts failed from a receiver compile typo and outer-driver exit propagation; corrected reruns pass. PHP/frontend unchanged; prior suite/build are not rerun or relabelled as fresh checks. Real-device recovery currently restores cache but PBX readiness is still false.
+
 ## Partial diagnostic reports — 2026-12-02
 
 Collector regression fixtures executed on Windows PowerShell5.1 cover invalid sync JSON, truncated call JSON, invalid primary state and simultaneous invalid session/backup/sync/call/XML. They assert a valid partial report, preserved valid profile data, unchanged input hashes and no raw secret export. No PHP/frontend or telephony runtime code changed in this diagnostic-only fix.

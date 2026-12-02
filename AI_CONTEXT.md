@@ -1,3 +1,9 @@
+## Device evidence and power-loss recovery — 2026-12-02
+
+The owner has confirmed the configured LAN IP is Duplicate, not merely missing from auto-discovery. Preserve duplicate-address detection and existing credentials; resolve the network collision rather than force-binding or silently changing the PBX endpoint.
+
+Device report proves RC3 is installed, selected waiting WAV exists and all three ringback actions match. Do not attribute this live case to the already fixed retained-XML issue. Sync cache is345 zero bytes; encrypted connection and profile are separate. Shared Users access exposes the scoped app folder; do not export credentials/audio/databases. Automatic review rejected copying local PBX databases; no copy occurred. Owner-run recovery retains the corrupt cache and does not synthesize an applied revision.
+
 ## Partial diagnostic reports — 2026-12-02
 
 The diagnostic collector must tolerate corrupt JSON after power loss. Never export raw parser exceptions/content or automatically repair/delete private state. Invalid files are reported by logical name, generic status and byte length only.

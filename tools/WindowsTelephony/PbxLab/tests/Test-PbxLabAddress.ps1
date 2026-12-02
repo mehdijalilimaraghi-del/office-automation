@@ -22,10 +22,17 @@ try {
   function Get-NetIPAddress {@([pscustomobject]@{IPAddress='192.168.2.101';InterfaceIndex=12},[pscustomobject]@{IPAddress='192.168.3.101';InterfaceIndex=13})}
   function Get-NetIPConfiguration {}
   $rejected=$false;try{Sync-PbxLabAddress $root|Out-Null}catch{$rejected=$true};if(-not $rejected -or (Get-FileHash (Join-Path $root 'lab-state.json')).Hash -ne $before){throw 'Ambiguous network modified profile'}
+  function Get-NetIPAddress {
+   [CmdletBinding()]param([string]$AddressFamily,[string]$AddressState,[string]$IPAddress)
+   if($IPAddress){return [pscustomobject]@{IPAddress=$IPAddress;InterfaceIndex=11;AddressState='Duplicate';SkipAsSource=$false}}
+   return [pscustomobject]@{IPAddress='192.168.1.120';InterfaceIndex=12;AddressState='Preferred';SkipAsSource=$false}
+  }
+  $rejected=$false;try{Sync-PbxLabAddress $root|Out-Null}catch{$rejected=$_.Exception.Message -like '*duplicate on the LAN*'}
+  if(-not $rejected -or (Get-FileHash (Join-Path $root 'lab-state.json')).Hash -ne $before){throw 'Duplicate configured address was silently migrated or profile changed'}
   function Get-Process {[pscustomobject]@{Id=123}}
   $rejected=$false;try{Sync-PbxLabAddress $root|Out-Null}catch{$rejected=$true};if(-not $rejected){throw 'Active engine configuration modified'}
  } $root $passwords $identity
- Write-Host 'PASS: 7 automatic address migration checks'
+ Write-Host 'PASS: automatic address migration, unchanged credentials, ambiguity/duplicate-address refusal, and active-engine protection'
 }finally{
  $resolved=[IO.Path]::GetFullPath($root);$expected=[IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')+'\office-pbx-address-'
  if($resolved.StartsWith($expected,[StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $resolved)){Remove-Item -LiteralPath $resolved -Recurse -Force}

@@ -38,7 +38,9 @@ try {
   Set-PbxModemGateway $LabRoot $stateProfile.modem_gateway.destination;$stateProfile=Read-PbxLabState $LabRoot
  }
  if(-not (Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue)){
+  $LASTEXITCODE=0
   & (Join-Path ([IO.Path]::GetDirectoryName($module)) 'Start-PbxLab.ps1') -LabRoot $LabRoot -EngineDirectory $EngineDirectory -NoBrowser -HideConsole
+  if($LASTEXITCODE -ne 0){throw 'PBX startup failed. See the startup logs in the private PbxLab/log folder.'}
  }
  $stateProfile=Read-PbxLabState $LabRoot
  $pbxStatus=Invoke-PbxLabCommand $stateProfile 'status';if($pbxStatus -notmatch 'UP'){throw 'PBX is not ready'}

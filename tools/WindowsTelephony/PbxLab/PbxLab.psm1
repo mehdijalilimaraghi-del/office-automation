@@ -351,6 +351,10 @@ function Get-PbxLabArguments([string]$Root,[string]$EngineDirectory){
 function Get-PbxLabLocalAddress([string]$Preferred){
     $addresses=@(Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred | Where-Object {$_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' -and -not $_.SkipAsSource})
     if($Preferred -and @($addresses|Where-Object IPAddress -eq $Preferred).Count){return $Preferred}
+    if($Preferred){
+        $configured=@(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Preferred -ErrorAction SilentlyContinue)
+        if(@($configured|Where-Object AddressState -eq 'Duplicate').Count){throw ('Configured PBX IPv4 address '+$Preferred+' is duplicate on the LAN. Resolve the address conflict; settings and extension passwords were preserved.')}
+    }
     $unique=@($addresses.IPAddress|Select-Object -Unique)
     if($unique.Count -eq 1){return $unique[0]}
     $gatewayInterfaces=@(Get-NetIPConfiguration|Where-Object {$_.IPv4DefaultGateway}|ForEach-Object {$_.InterfaceIndex})

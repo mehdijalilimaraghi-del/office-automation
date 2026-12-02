@@ -1,3 +1,9 @@
+## Device evidence and power-loss recovery — 2026-12-02
+
+The PBX endpoint must stay stable for existing SIP clients. A duplicate configured IP is an external network conflict; the app must identify it clearly and preserve its profile while the network assignment is corrected.
+
+Power-loss recovery is limited to a verified all-zero disposable sync cache, with original retained and null applied acknowledgement. It preserves extension credentials and encrypted pairing data, refuses other unexplained corruption and never stops another running engine. The device report confirms waiting configuration is present; physical audibility requires live acceptance, not another blind upload or gain adjustment.
+
 ## Partial diagnostic reports — 2026-12-02
 
 Support reports must remain available when individual local state files are unreadable after an interruption. Partial reports identify affected files without exposing credentials or modifying the installation.

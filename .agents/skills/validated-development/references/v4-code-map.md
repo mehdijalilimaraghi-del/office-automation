@@ -174,3 +174,9 @@ PbxLab.Add-PbxConfiguredWaitingMedia owns custom ringback/transfer_ringback/igno
 ## Retained profile / restart investigation — 2026-12-02
 
 Initialize-PbxHistoryConfiguration upgrades missing custom waiting actions even at unchanged manifest revision. Test-WaitingUpgrade and Test-WaitingAudio -LegacyProfile cover existing XML; Setup/Test-Installer hashes real sibling profile credentials. Collect-WaitingAudio reads startup/listener/media/credential-change counts without secrets. Live ESL timeout, missing waiting audio and post-install password report still require device evidence.
+
+## Power loss and full-path waiting tests — 2026-12-02
+
+Repair-TelephonyPowerLoss / Test-PowerLossRecovery own zero-cache recovery with retained original and no synthetic applied ack. Start-PbxLab / Test-PbxStartupDiagnostics record private native logs and safe preflight metadata; Start-ModemBridge aborts on child startup failure. Test-ModemBridge -WaitingAudio verifies880Hz at fake serial output via local hardware/inband keypad; AutoFax+DspDirectory reproduces enabled processing. Live startup/audio causes still need device confirmation.
+
+Get-PbxLabLocalAddress explicitly rejects a Duplicate configured address before fallback; Test-PbxLabAddress asserts profile preservation even with another unique candidate. The owner device's duplicate address is the confirmed startup cause; router/DHCP correction is external work in progress.

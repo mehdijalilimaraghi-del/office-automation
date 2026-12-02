@@ -1,3 +1,9 @@
+## Device evidence and power-loss recovery — 2026-12-02
+
+Get-PbxLabLocalAddress now checks whether the explicitly configured address is Duplicate before choosing a fallback address. It reports the conflict and leaves the profile unchanged, even if another unique address is available.
+
+Start-PbxLab accepts an optional runtime directory for the targeted recovery helper, retains startup stdout/stderr under the private profile log and records fixed stage/type/optional exit-code metadata on failure. Start-ModemBridge checks child startup failure before ESL probing. Repair-TelephonyPowerLoss acquires the desktop mutex, refuses running engines, restores only all-zero sync cache using flushed temporary writes and retains the original; it does not alter runtime installation, credentials or device binding.
+
 ## Partial diagnostic reports — 2026-12-02
 
 Collect-WaitingAudio uses a guarded JSON-object reader for private state and records generic per-file read_errors. XML load errors are similarly isolated. This diagnostic boundary does not change runtime configuration loading or recover corrupted data.
