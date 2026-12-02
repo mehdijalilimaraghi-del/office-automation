@@ -1,3 +1,7 @@
+## Partial diagnostic reports — 2026-12-02
+
+The diagnostic collector must tolerate corrupt JSON after power loss. Never export raw parser exceptions/content or automatically repair/delete private state. Invalid files are reported by logical name, generic status and byte length only.
+
 ## Installed-profile and restart investigation — 2026-12-02
 
 Owner still reports missing waiting audio after RC3 installation and deleting/reuploading the file, plus extension passwords changed after installation. Do not equate the reproduced retained-profile defect with the confirmed live cause. Power-loss restart now reports ESL connect timeout; inspect the read-only device report before deleting/rebuilding files or resetting credentials. No additional master/server publication authorized.

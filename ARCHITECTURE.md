@@ -1,3 +1,7 @@
+## Partial diagnostic reports — 2026-12-02
+
+Collect-WaitingAudio uses a guarded JSON-object reader for private state and records generic per-file read_errors. XML load errors are similarly isolated. This diagnostic boundary does not change runtime configuration loading or recover corrupted data.
+
 ## Installed-profile and restart investigation — 2026-12-02
 
 Initialize-PbxHistoryConfiguration also checks ringback/transfer_ringback/ignore_early_media for selected custom waiting media on existing personal/group routes. When stale, it patches only those actions under existing stopped-engine guards, saving an XML backup and leaving lab-state and credentials intact. This is a local runtime upgrade, independent of server manifest revision.

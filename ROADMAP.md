@@ -1,3 +1,7 @@
+## Partial diagnostic reports — 2026-12-02
+
+Startup diagnosis still awaits the device report. Collector parsing failure is corrected/tested and shared; rerun the same CMD without requiring a working call. Do not infer the contents or origin of the invalid sync file from the parser message alone.
+
 ## Installed-profile and restart investigation — 2026-12-02
 
 Active V4 acceptance: diagnose ESL connect timeout after power loss, missing waiting audio after selecting an extension, and reported extension-password changes after installation. Retained-profile startup upgrade is implemented/tested locally; live cause needs the shared read-only device report. Do not publish another installer or claim physical audio fixed from native simulations alone.

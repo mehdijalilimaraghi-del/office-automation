@@ -1,3 +1,7 @@
+## Partial diagnostic reports — 2026-12-02
+
+Collector regression fixtures executed on Windows PowerShell5.1 cover invalid sync JSON, truncated call JSON, invalid primary state and simultaneous invalid session/backup/sync/call/XML. They assert a valid partial report, preserved valid profile data, unchanged input hashes and no raw secret export. No PHP/frontend or telephony runtime code changed in this diagnostic-only fix.
+
 ## Installed-profile and restart investigation — 2026-12-02
 
 Test-WaitingUpgrade covers legacy retained XML, personal/group waiting actions, settings/password preservation, unrelated XML and idempotence. Test-WaitingAudio -LegacyProfile verifies native RTP after startup upgrade; preserve XML whitespace because compacting FreeSWITCH template content breaks native parsing. Setup/Test-Installer now hashes a real sibling PBX profile across installation/upgrade, supplementing arbitrary-file preservation. Final native retained group183 and installer checks pass; live missing audio/password cause remains unconfirmed. Collector startup/privacy fixture passes. PHP/frontend unchanged since previous successful suite/build; not rerun for this Windows-only delta.

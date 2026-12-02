@@ -1,3 +1,7 @@
+## Partial diagnostic reports — 2026-12-02
+
+Support reports must remain available when individual local state files are unreadable after an interruption. Partial reports identify affected files without exposing credentials or modifying the installation.
+
 ## Installed-profile and restart investigation — 2026-12-02
 
 Installing or applying telephony settings must preserve passwords for existing extensions. Owner reports both post-RC3 missing waiting audio despite reupload and post-install extension password changes. A passing clean-profile test cannot certify an existing installation. Read-only diagnostics compare backup credentials as counts only and must never export passwords or recorded audio. Power-loss startup availability is the immediate troubleshooting priority.
