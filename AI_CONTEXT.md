@@ -1,3 +1,7 @@
+## Installed-profile and restart investigation — 2026-12-02
+
+Owner still reports missing waiting audio after RC3 installation and deleting/reuploading the file, plus extension passwords changed after installation. Do not equate the reproduced retained-profile defect with the confirmed live cause. Power-loss restart now reports ESL connect timeout; inspect the read-only device report before deleting/rebuilding files or resetting credentials. No additional master/server publication authorized.
+
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
 Owner confirms waiting audio exists/applied (revision6be71ee3...) and reports about6s external-origin hangup delay during both ringing and speech. All reported AT preparation/restore commands are fast; DLE-ETX971ms is the greeting transition, not final cleanup. No physical timing fix is claimed yet.

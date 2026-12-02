@@ -134,13 +134,25 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
     $history=$xml.SelectSingleNode('/document/section/configuration[@name="cdr_csv.conf"]')
     $zones=$xml.SelectSingleNode('/document/section/configuration[@name="timezones.conf"]')
     $identity= -not $state.modem_gateway -or $xml.SelectSingleNode('//context[@name="office_modem_inbound"]/extension[@name="modem_caller_identity"]')
-    if($history -and $zones -and $identity){return}
+    $waitingRoutes=@($xml.SelectNodes('/document/section[@name="dialplan"]/context/extension[@name="known_extensions" or starts-with(@name,"ring_group_")]/condition'))
+    $waitingCurrent=$true
+    if($state.call_flow -and $state.call_flow.audio.waiting){
+        foreach($condition in $waitingRoutes){
+            foreach($name in @('ringback','transfer_ringback','ignore_early_media')){
+                $action=$condition.SelectSingleNode('action[@application="set" and starts-with(@data,"'+$name+'=")]')
+                $expected=$name+'='+$(if($name -eq 'ignore_early_media'){'true'}else{[string]$state.call_flow.audio.waiting})
+                if(-not $action -or $action.GetAttribute('data') -ne $expected){$waitingCurrent=$false}
+            }
+        }
+    }
+    if($history -and $zones -and $identity -and $waitingCurrent){return}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
     if(-not $history){Add-PbxHistoryConfiguration $xml $state}
     if(-not $zones){$data=[Xml.XmlDocument]::new();$data.XmlResolver=$null;$data.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'));[void]$xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($xml.ImportNode($data.DocumentElement,$true))}
     Add-PbxCallerIdentity $xml $state
+    if(-not $waitingCurrent){foreach($condition in $waitingRoutes){Add-PbxConfiguredWaitingMedia $xml $condition $state.call_flow}}
     $backup=$path+'.before-history-'+[guid]::NewGuid().ToString('N');Copy-Item -LiteralPath $path -Destination $backup
     [IO.File]::WriteAllText($path,$xml.OuterXml,[Text.UTF8Encoding]::new($false))
 }

@@ -1,3 +1,7 @@
+## Installed-profile and restart investigation — 2026-12-02
+
+Active V4 acceptance: diagnose ESL connect timeout after power loss, missing waiting audio after selecting an extension, and reported extension-password changes after installation. Retained-profile startup upgrade is implemented/tested locally; live cause needs the shared read-only device report. Do not publish another installer or claim physical audio fixed from native simulations alone.
+
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
 Owner confirms waiting audio exists/applied (revision6be71ee3...) and reports about6s external-origin hangup delay during both ringing and speech. All reported AT preparation/restore commands are fast; DLE-ETX971ms is the greeting transition, not final cleanup. No physical timing fix is claimed yet.

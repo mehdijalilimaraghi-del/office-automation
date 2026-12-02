@@ -1,5 +1,5 @@
-#requires -Version 5.1
-param([Parameter(Mandatory=$true)][string]$EngineDirectory,[switch]$SilentEarlyMedia,[switch]$Group,[string]$RuntimeDirectory)
+﻿#requires -Version 5.1
+param([Parameter(Mandatory=$true)][string]$EngineDirectory,[switch]$SilentEarlyMedia,[switch]$Group,[string]$RuntimeDirectory,[switch]$LegacyProfile)
 $ErrorActionPreference='Stop'
 if(-not $RuntimeDirectory){$RuntimeDirectory=$PSScriptRoot}
 $pbx=if(Test-Path (Join-Path $RuntimeDirectory 'PbxLab.psm1')){$RuntimeDirectory}else{Join-Path $RuntimeDirectory 'PbxLab'}
@@ -20,6 +20,14 @@ if($Group){
  $configuration.extensions+=([pscustomobject]@{number='3000';ring_strategy='simultaneous';ring_members=@('1002')})
  $configuration.ivr.no_input_number='3000'
  Import-PbxOfficeConfiguration -Root $root -Configuration $configuration -SourceDirectory $root
+}
+if($LegacyProfile){
+ $path=Join-Path $root 'conf/freeswitch.xml'
+ $xml=[Xml.XmlDocument]::new();$xml.PreserveWhitespace=$true;$xml.XmlResolver=$null;$xml.Load($path)
+ foreach($condition in $xml.SelectNodes('//extension[@name="known_extensions" or starts-with(@name,"ring_group_")]/condition')){
+  foreach($action in @($condition.SelectNodes('action[starts-with(@data,"ringback=") or starts-with(@data,"ignore_early_media=")]'))){[void]$condition.RemoveChild($action)}
+ }
+ [IO.File]::WriteAllText($path,$xml.OuterXml,[Text.UTF8Encoding]::new($false))
 }
 $state=Read-PbxLabState $root
 try{

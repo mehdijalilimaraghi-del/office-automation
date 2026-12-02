@@ -170,3 +170,7 @@ Start-OfficeTelephony.cmd selects ReceiveCalls in Start-ModemBridge.ps1. VoiceSe
 ## RC3 waiting media and cleanup — 2026-12-01
 
 PbxLab.Add-PbxConfiguredWaitingMedia owns custom ringback/transfer_ringback/ignore_early_media for personal/group routes. Test-WaitingAudio verifies the distinct selected WAV under180/183/group183, including extracted runtime. VoiceDiagnostics.VoiceSession closes SIP before serial disposal; VoiceBridgeLifecycle.Tests reproduces blocked-driver close. Start-ModemBridge reports CleanupMilliseconds/PbxCloseMilliseconds/PortCloseMilliseconds/HangupSignalUtc. Native regressions pass; physical hangup timing remains acceptance work.
+
+## Retained profile / restart investigation — 2026-12-02
+
+Initialize-PbxHistoryConfiguration upgrades missing custom waiting actions even at unchanged manifest revision. Test-WaitingUpgrade and Test-WaitingAudio -LegacyProfile cover existing XML; Setup/Test-Installer hashes real sibling profile credentials. Collect-WaitingAudio reads startup/listener/media/credential-change counts without secrets. Live ESL timeout, missing waiting audio and post-install password report still require device evidence.

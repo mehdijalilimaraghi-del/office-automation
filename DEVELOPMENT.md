@@ -1,3 +1,7 @@
+## Installed-profile and restart investigation — 2026-12-02
+
+Test-WaitingUpgrade covers legacy retained XML, personal/group waiting actions, settings/password preservation, unrelated XML and idempotence. Test-WaitingAudio -LegacyProfile verifies native RTP after startup upgrade; preserve XML whitespace because compacting FreeSWITCH template content breaks native parsing. Setup/Test-Installer now hashes a real sibling PBX profile across installation/upgrade, supplementing arbitrary-file preservation. Final native retained group183 and installer checks pass; live missing audio/password cause remains unconfirmed. Collector startup/privacy fixture passes. PHP/frontend unchanged since previous successful suite/build; not rerun for this Windows-only delta.
+
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
 Owner confirms waiting audio exists/applied (revision6be71ee3...) and reports about6s external-origin hangup delay during both ringing and speech. All reported AT preparation/restore commands are fast; DLE-ETX971ms is the greeting transition, not final cleanup. No physical timing fix is claimed yet.

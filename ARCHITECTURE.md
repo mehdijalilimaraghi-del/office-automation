@@ -1,3 +1,7 @@
+## Installed-profile and restart investigation — 2026-12-02
+
+Initialize-PbxHistoryConfiguration also checks ringback/transfer_ringback/ignore_early_media for selected custom waiting media on existing personal/group routes. When stale, it patches only those actions under existing stopped-engine guards, saving an XML backup and leaving lab-state and credentials intact. This is a local runtime upgrade, independent of server manifest revision.
+
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
 Owner confirms waiting audio exists/applied (revision6be71ee3...) and reports about6s external-origin hangup delay during both ringing and speech. All reported AT preparation/restore commands are fast; DLE-ETX971ms is the greeting transition, not final cleanup. No physical timing fix is claimed yet.

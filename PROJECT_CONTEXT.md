@@ -1,3 +1,7 @@
+## Installed-profile and restart investigation — 2026-12-02
+
+Installing or applying telephony settings must preserve passwords for existing extensions. Owner reports both post-RC3 missing waiting audio despite reupload and post-install extension password changes. A passing clean-profile test cannot certify an existing installation. Read-only diagnostics compare backup credentials as counts only and must never export passwords or recorded audio. Power-loss startup availability is the immediate troubleshooting priority.
+
 ## Selected waiting audio and end-call cleanup — 2026-12-01
 
 Owner confirms waiting audio exists/applied (revision6be71ee3...) and reports about6s external-origin hangup delay during both ringing and speech. All reported AT preparation/restore commands are fast; DLE-ETX971ms is the greeting transition, not final cleanup. No physical timing fix is claimed yet.
