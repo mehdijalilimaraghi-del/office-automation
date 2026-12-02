@@ -55,7 +55,7 @@ final class CallFlowService
     public function manifest(): array
     {
         $flow = $this->settings();
-        $flow['business_timezone'] = config('app.timezone');
+        $flow['business_timezone'] = config('telephony.timezone');
         $flow['audio'] = [];
         foreach ($this->audio() as $role => $asset) {
             if (in_array($role, self::ROLES, true)) {

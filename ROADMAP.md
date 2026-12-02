@@ -1,3 +1,7 @@
+## Caller identity and call-flow correction — 2026-12-02
+
+V4 correction RC5 covers Caller ID range capability parsing, explicit Iran business timezone and farewell after internal hangup/voicemail recording. Native group/queue/time-window and package checks pass; next is owner physical acceptance. PHP/UI changes require an approved server release; Windows-only CID/farewell fixes require RC5 installation.
+
 ## Closed-hours audio status — 2026-12-02
 
 Business-hours UI now distinguishes missing and saved closed-hours audio. Include this frontend correction with the pending validation-message server release.

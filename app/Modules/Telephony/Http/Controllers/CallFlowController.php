@@ -24,6 +24,7 @@ class CallFlowController
     {
         return Inertia::render('Telephony/Scenarios', [
             'flow' => $service->settings(), 'audioRoles' => array_keys($service->audio()),
+            'businessTimezone' => config('telephony.timezone'),
             'extensions' => Extension::query()->where('is_active', true)->orderBy('number')->get(['number', 'label']),
             'fax' => app(FaxConfigurationService::class)->settings(),
         ]);

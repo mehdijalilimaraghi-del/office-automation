@@ -1,3 +1,7 @@
+## Caller identity and call-flow correction — 2026-12-02
+
+CallFlowService manifests config telephony.timezone, configurable by TELEPHONY_TIMEZONE with Asia/Tehran default; global app/database timezone is unchanged. CallerIdDetector accepts enumerated and ranged formatted-mode capability replies, then verifies activation/restores prior mode. Generated office_post_call routing preserves unanswered fallback and ordinary internal hangup, adding farewell only to authenticated modem answered calls. Stopped retained-profile startup upgrades this routing with XML backup and unchanged credentials.
+
 ## Closed-hours audio status — 2026-12-02
 
 Scenarios.vue renders closed recording status directly from reactive Inertia audioRoles, without duplicated local state. Audio upload/delete responses refresh the status; file selection alone cannot mark it saved.

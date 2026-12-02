@@ -1,3 +1,7 @@
+## Caller identity and call-flow correction — 2026-12-02
+
+Working-hour selections are local office times; telephony must not inherit an unnoticed UTC default. Play the configured farewell after the internal recipient ends an answered external call and after completed voicemail recording; an external caller who already hung up cannot hear a prompt. Recording remains opt-in.
+
 ## Closed-hours audio status — 2026-12-02
 
 After saving outside-hours audio, scheduling must confirm that recording exists instead of repeatedly instructing upload. Recording status must not imply the schedule itself was saved.

@@ -1,5 +1,5 @@
-#requires -Version 5.1
-param([Parameter(Mandatory=$true)][string]$EngineDirectory,[switch]$Closed)
+﻿#requires -Version 5.1
+param([Parameter(Mandatory=$true)][string]$EngineDirectory,[switch]$Closed,[switch]$TimeWindow)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1') -Force -DisableNameChecking
 Add-Type -Path @((Join-Path $PSScriptRoot 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'LocalSipAudioEndpoint.cs'),(Join-Path $PSScriptRoot 'GreetingPrompt.cs'),(Join-Path $PSScriptRoot 'ModemGreetingBridge.cs'))
@@ -11,6 +11,12 @@ foreach($entry in @(@('greeting',440),@('closed',880))){
 $today=[int][DateTimeOffset]::UtcNow.ToOffset([timespan]::FromHours(3.5)).DayOfWeek+1
 $days=if($Closed){@(($today%7)+1)}else{@(1,2,3,4,5,6,7)}
 $configuration=[pscustomobject]@{type='office_telephony_configuration';schema_version=1;extensions=@([pscustomobject]@{number='1001'},[pscustomobject]@{number='1002'});ivr=[pscustomobject]@{enabled=$true;timeout_seconds=8;retries=2;operator_number='1002';choices=@();audio_file='greeting.wav';no_input_action='repeat';no_input_number=$null};call_flow=[pscustomobject]@{ring_seconds=5;unavailable_action='hangup';operator_number=$null;voicemail_key='1';operator_key='0';menu_timeout=8;message_seconds=10;business_enabled=$true;business_timezone='Asia/Tehran';business_days=$days;business_start='00:00';business_end='23:59';closed_action='hangup';closed_number=$null;audio=[pscustomobject]@{closed=[pscustomobject]@{file='closed.wav';sha256=(Get-FileHash (Join-Path $root 'closed.wav')).Hash.ToLowerInvariant()}}}}
+if($TimeWindow){
+ $now=[DateTimeOffset]::UtcNow.ToOffset([timespan]::FromHours(3.5))
+ $configuration.call_flow.business_days=@(1,2,3,4,5,6,7)
+ $configuration.call_flow.business_start=$now.AddMinutes($(if($Closed){-15}else{-5})).ToString('HH:mm')
+ $configuration.call_flow.business_end=$now.AddMinutes($(if($Closed){-10}else{5})).ToString('HH:mm')
+}
 Import-PbxOfficeConfiguration -Root $root -Configuration $configuration -SourceDirectory $root
 Set-PbxModemGateway -Root $root -Destination '9197';$state=Read-PbxLabState $root;$bridge=$null
 try{

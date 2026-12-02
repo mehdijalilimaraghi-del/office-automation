@@ -1,3 +1,7 @@
+## Caller identity and call-flow correction — 2026-12-02
+
+Live device confirms 08:30-14:00 schedule but business_timezone UTC; all required prompt files exist and have nonzero levels. Caller trace advertises +VCID:(0-2) but no enable command: fixed range parsing. Latest voicemail configuration was applied at14:19:47 after the last actual call14:19:18, whose log still used operator fallback; do not treat it as a failed voicemail test. RC5 adds farewell before releasing answered external calls, including retained-profile upgrade; voicemail farewell/native selection tests pass. Native external/internal/retained-profile, sequential group and queue farewell checks pass; open/closed Iran time-window checks pass; CallerIdentity unit/native delivery and spoof rejection pass; waiting level/upgrade regressions pass. PHPUnit591/4026 and TypeScript/Vite pass. RC5 installer integrity/extraction/upgrade/launcher checks pass with sibling profile/password hashes preserved. Installer SHA256 c05db20dbbbb6ace63798244f4bfc8fc3f25b541422282abf4c41f7458cb72f5. No server or installed-runtime mutation; physical acceptance pending.
+
 ## Closed-hours audio status — 2026-12-02
 
 The static upload instruction now switches to a saved-recording status when closed exists in audioRoles. Missing recordings show a direct audio-tab button; draft-retention guidance is separate. TypeScript/Vite build passes; real-browser upload/delete/tab checks were not run. No server rollout.

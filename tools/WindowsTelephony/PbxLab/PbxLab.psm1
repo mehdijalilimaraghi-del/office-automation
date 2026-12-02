@@ -92,6 +92,7 @@ function Write-LabConfiguration([string]$Root,$LabState){
     Add-PbxBusinessHours $validation $LabState
     Add-PbxFaxConfiguration $validation $LabState $Root
     Add-PbxCallerIdentity $validation $LabState
+    Add-PbxFarewellRouting $validation $LabState
     $xml=$validation.OuterXml
     [IO.File]::WriteAllText((Join-Path $Root 'conf\freeswitch.xml'),$xml,[Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllText((Join-Path $Root 'lab-state.json'),($LabState|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
@@ -145,13 +146,15 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
             }
         }
     }
-    if($history -and $zones -and $identity -and $waitingCurrent){return}
+    $farewellCurrent= -not $state.call_flow -or -not $state.call_flow.audio.farewell -or $xml.SelectSingleNode('//context[@name="office_post_call"]')
+    if($history -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
     if(-not $history){Add-PbxHistoryConfiguration $xml $state}
     if(-not $zones){$data=[Xml.XmlDocument]::new();$data.XmlResolver=$null;$data.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'));[void]$xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($xml.ImportNode($data.DocumentElement,$true))}
     Add-PbxCallerIdentity $xml $state
+    if(-not $farewellCurrent){Add-PbxFarewellRouting $xml $state}
     if(-not $waitingCurrent){foreach($condition in $waitingRoutes){Add-PbxConfiguredWaitingMedia $xml $condition $state.call_flow}}
     $backup=$path+'.before-history-'+[guid]::NewGuid().ToString('N');Copy-Item -LiteralPath $path -Destination $backup
     [IO.File]::WriteAllText($path,$xml.OuterXml,[Text.UTF8Encoding]::new($false))
@@ -269,6 +272,20 @@ function Add-PbxConfiguredWaitingMedia([Xml.XmlDocument]$Xml,$Condition,$Flow){
         $value=if($name -eq 'ignore_early_media'){'true'}else{[string]$Flow.audio.waiting}
         $action.SetAttribute('data',($name+'='+$value))
     }
+}
+function Add-PbxFarewellRouting([Xml.XmlDocument]$Xml,$State){
+    if(-not $State.call_flow -or -not $State.call_flow.audio.farewell -or $Xml.SelectSingleNode('//context[@name="office_post_call"]')){return}
+    $prompt=[Security.SecurityElement]::Escape([string]$State.call_flow.audio.farewell)
+    foreach($condition in $Xml.SelectNodes('//context[@name="office_lab"]/extension[@name="known_extensions" or starts-with(@name,"ring_group_") or starts-with(@name,"queue_")]/condition')){
+        $bridge=$condition.SelectSingleNode('action[@application="bridge" or @application="callcenter"]');if(-not $bridge){continue}
+        $hangup=$condition.SelectSingleNode('action[@application="set" and @data="hangup_after_bridge=true"]');if($hangup){$hangup.SetAttribute('data','hangup_after_bridge=false')}
+        foreach($tail in @($condition.SelectNodes('action[@application="hangup" or (@application="transfer" and contains(@data,"office_unavailable"))]'))){[void]$condition.RemoveChild($tail)}
+        $after=$Xml.CreateElement('action');$after.SetAttribute('application','transfer');$after.SetAttribute('data','${office_target_extension} XML office_post_call');[void]$condition.AppendChild($after)
+    }
+    $failure=if($Xml.SelectSingleNode('//context[@name="office_unavailable"]')){'<action application="transfer" data="${destination_number} XML office_unavailable"/>'}else{'<action application="hangup"/>'}
+    $fragment=$Xml.CreateDocumentFragment()
+    $fragment.InnerXml='<context name="office_post_call"><extension name="external_farewell"><condition field="${office_authenticated_extension}" expression="^office_modem$"/><condition field="${bridge_hangup_cause}" expression="^NORMAL_CLEARING$"><action application="set" data="playback_terminators=none"/><action application="playback" data="'+$prompt+'"/><action application="hangup"/></condition></extension><extension name="answered_internal"><condition field="${bridge_hangup_cause}" expression="^NORMAL_CLEARING$"><action application="hangup"/></condition></extension><extension name="unanswered"><condition>'+ $failure +'</condition></extension></context>'
+    [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
 }
 function Add-PbxCallFlow([Xml.XmlDocument]$Xml,$State,[string]$Root){
     $flow=$State.call_flow;if(-not $flow){return}

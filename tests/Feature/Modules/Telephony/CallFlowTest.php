@@ -111,6 +111,7 @@ class CallFlowTest extends TestCase
 
     public function test_business_hours_require_days_a_real_prompt_and_an_active_after_hours_destination(): void
     {
+        config(['app.timezone' => 'UTC', 'telephony.timezone' => 'Asia/Tehran']);
         $data = app(\App\Modules\Telephony\Services\CallFlowService::class)->settings();
         $data = [...$data, 'business_enabled' => true, 'closed_action' => 'operator', 'closed_number' => '1001'];
         $this->actingAs($this->admin)->post(route('telephony.scenarios.save'), $data)->assertSessionHasErrors(['business_enabled' => 'فایل صوتی «خارج از ساعت کاری» هنوز ذخیره نشده است. در تب «فایل‌های صوتی»، آن را بارگذاری و ذخیره کنید؛ سپس زمان‌بندی را ذخیره کنید.']);
@@ -121,7 +122,7 @@ class CallFlowTest extends TestCase
         $this->post(route('telephony.scenarios.save'), $data)->assertSessionHas('success');
         $manifest = app(PbxConfigurationService::class)->manifest();
         $this->assertTrue($manifest['call_flow']['business_enabled']);
-        $this->assertSame(config('app.timezone'), $manifest['call_flow']['business_timezone']);
+        $this->assertSame('Asia/Tehran', $manifest['call_flow']['business_timezone']);
         $this->assertSame('closed.wav', $manifest['call_flow']['audio']['closed']['file']);
         $this->assertSame(2, app(PbxConfigurationService::class)->requiredAgentProtocol());
         $extension = Extension::query()->where('number', '1001')->firstOrFail();

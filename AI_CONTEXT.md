@@ -1,3 +1,7 @@
+## Caller identity and call-flow correction — 2026-12-02
+
+Caller-ID capabilities may be expressed as ranges (+VCID:(0-2)); preserve original modem mode and redact caller bytes. Telephony business hours use TELEPHONY_TIMEZONE (Asia/Tehran default), independent of UTC app timestamps. Farewell is audible only while the external party remains connected.
+
 ## Closed-hours audio status — 2026-12-02
 
 The business-hours helper must use server-confirmed audioRoles for closed recording status; selecting a local file does not mean it is saved.
