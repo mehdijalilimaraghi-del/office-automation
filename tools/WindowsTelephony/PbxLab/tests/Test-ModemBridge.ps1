@@ -1,7 +1,9 @@
 ﻿#requires -Version 5.1
-param([string]$EngineDirectory,[switch]$Pcm16,[switch]$LocalGreeting,[switch]$BargeIn,[string]$DspDirectory,[switch]$Receiver,[switch]$WaitingAudio,[switch]$AutoFax)
+param([string]$EngineDirectory,[switch]$Pcm16,[switch]$LocalGreeting,[switch]$BargeIn,[string]$DspDirectory,[switch]$Receiver,[switch]$WaitingAudio,[switch]$AutoFax,[ValidateRange(0,30000)][int]$WaitingMilliseconds=1600,[ValidateRange(1,25)][int]$GreetingSeconds=2,[switch]$OperatorFallback)
 $ErrorActionPreference='Stop'
 if($BargeIn){$LocalGreeting=$true}
+if($OperatorFallback -and -not $WaitingAudio){throw 'OperatorFallback test requires WaitingAudio'}
+if(($WaitingMilliseconds -gt 1600 -or $GreetingSeconds -gt 2) -and -not $Receiver){throw 'Long timing tests require Receiver mode and the verified DSP directory'}
 if($Receiver -and -not $DspDirectory){throw 'Receiver test requires the verified DSP directory'}
 Import-Module (Join-Path $PSScriptRoot '../PbxLab.psm1') -Force -DisableNameChecking
 $root=Join-Path $env:TEMP ('office-pbx-provision-'+[guid]::NewGuid().ToString('N'))
@@ -11,8 +13,9 @@ $succeeded=$false
 try {
  $state=New-PbxLabProfile -Root $root -BindAddress '127.0.0.1' -SipPort 15660
  $original=$state.accounts[0].password
+ $greetingSamples=8000*$GreetingSeconds
  $writer=[IO.BinaryWriter]::new([IO.File]::Create((Join-Path $sourceFolder 'greeting.wav')))
- try{$writer.Write([Text.Encoding]::ASCII.GetBytes('RIFF'));$writer.Write([int]32036);$writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$writer.Write([int]16);$writer.Write([int16]1);$writer.Write([int16]1);$writer.Write([int]8000);$writer.Write([int]16000);$writer.Write([int16]2);$writer.Write([int16]16);$writer.Write([Text.Encoding]::ASCII.GetBytes('data'));$writer.Write([int]32000);for($i=0;$i -lt 16000;$i++){$writer.Write([int16](3000*[Math]::Sin(2*[Math]::PI*440*$i/8000)))}}finally{$writer.Dispose()}
+ try{$writer.Write([Text.Encoding]::ASCII.GetBytes('RIFF'));$writer.Write([int](36+2*$greetingSamples));$writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$writer.Write([int]16);$writer.Write([int16]1);$writer.Write([int16]1);$writer.Write([int]8000);$writer.Write([int]16000);$writer.Write([int16]2);$writer.Write([int16]16);$writer.Write([Text.Encoding]::ASCII.GetBytes('data'));$writer.Write([int](2*$greetingSamples));for($i=0;$i -lt $greetingSamples;$i++){$writer.Write([int16](3000*[Math]::Sin(2*[Math]::PI*440*$i/8000)))}}finally{$writer.Dispose()}
  $config=[pscustomobject]@{schema_version=1;type='office_telephony_configuration';extensions=@([pscustomobject]@{number='1001'},[pscustomobject]@{number='1002'},[pscustomobject]@{number='1003'});ivr=[pscustomobject]@{enabled=$true;timeout_seconds=3;retries=1;operator_number='1002';choices=@([pscustomobject]@{digit='1';number='1002'},[pscustomobject]@{digit='2';number='1002'});audio_file='greeting.wav'}}
  if($WaitingAudio){
   $wave=Join-Path $sourceFolder 'waiting.wav';Copy-Item -LiteralPath (Join-Path $sourceFolder 'greeting.wav') -Destination $wave
@@ -21,6 +24,11 @@ try {
   $config|Add-Member call_flow ([pscustomobject]@{ring_seconds=30;unavailable_action='hangup';voicemail_key='1';operator_key='0';menu_timeout=8;message_seconds=120;audio=[pscustomobject]@{waiting=[pscustomobject]@{file='waiting.wav';sha256=(Get-FileHash $wave).Hash.ToLowerInvariant()}}})
  }
  if($AutoFax){$config|Add-Member fax ([pscustomobject]@{enabled=$true;number='9195';auto_detect=$true;ident='';header='Office Automation';max_seconds=60})}
+ if($OperatorFallback){
+  $config.call_flow.unavailable_action='operator';$config.call_flow|Add-Member operator_number '1003' -Force
+  $config.ivr.timeout_seconds=10;$config.ivr.retries=2
+  $config.ivr|Add-Member no_input_action 'transfer' -Force;$config.ivr|Add-Member no_input_number '1003' -Force
+ }
  $config.ivr.operator_number='1003'
  Import-PbxOfficeConfiguration $root $config $sourceFolder
  Set-PbxModemGateway $root '9197'
@@ -51,7 +59,7 @@ try {
    Add-Type -Path @((Join-Path $PSScriptRoot '../../VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot '../../LocalSipAudioEndpoint.cs'),(Join-Path $PSScriptRoot '../../GreetingPrompt.cs'),(Join-Path $PSScriptRoot '../../ModemGreetingBridge.cs'),(Join-Path $PSScriptRoot '../../ModemBridge.Tests.cs'),(Join-Path $PSScriptRoot '../../ModemLineEcho.cs'),(Join-Path $PSScriptRoot 'NativeSipSmoke.cs'))
    for($call=0;$call -lt $(if($Receiver){2}else{1});$call++){
    $processor=$null;if($DspDirectory){$processor=[OfficeAutomation.Telephony.Bridge.ModemLineEcho]::new((Join-Path $DspDirectory 'libspeexdsp-1.dll'))}
-   if($LocalGreeting){[ModemBridgeIntegration]::Run($state.sip_port,$state.modem_gateway.password,$state.accounts[1].password,$false,$state.esl_port,$state.esl_secret,$state.ivr.prompt_path,[bool]$BargeIn,$processor,[bool]$Receiver,$(if($WaitingAudio){880}else{0}))|ConvertTo-Json -Depth 6}else{[ModemBridgeIntegration]::Run($state.sip_port,$state.modem_gateway.password,$state.accounts[1].password,[bool]$Pcm16,0,$null,$null,$false,$processor,[bool]$Receiver)|ConvertTo-Json -Depth 6}
+   if($LocalGreeting){[ModemBridgeIntegration]::Run($state.sip_port,$state.modem_gateway.password,$state.accounts[1].password,$false,$state.esl_port,$state.esl_secret,$state.ivr.prompt_path,[bool]$BargeIn,$processor,[bool]$Receiver,$(if($WaitingAudio){880}else{0}),$WaitingMilliseconds)|ConvertTo-Json -Depth 6}else{[ModemBridgeIntegration]::Run($state.sip_port,$state.modem_gateway.password,$state.accounts[1].password,[bool]$Pcm16,0,$null,$null,$false,$processor,[bool]$Receiver)|ConvertTo-Json -Depth 6}
    if($processor -and ($processor.Metrics.ProcessedSamples -lt 8000 -or $processor.Metrics.Epochs -ne 1)){throw 'DSP did not process native duplex media'}
    }
   }catch{Write-Host $_.Exception.Message;throw}finally{if($processor){$processor.Dispose()};& (Join-Path $PSScriptRoot '../Stop-PbxLab.ps1') -LabRoot $root;$owned=Get-Content (Join-Path $root 'lab-session.json') -Raw|ConvertFrom-Json;if(Get-Process -Id $owned.process_id -ErrorAction SilentlyContinue){throw 'Owned native process has not stopped; profile retained'}}

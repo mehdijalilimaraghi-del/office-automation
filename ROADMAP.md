@@ -1,3 +1,7 @@
+## Live ringing timeline investigation — 2026-12-02
+
+V4 startup is restored by owner network correction. Active blocker is inaudible analog waiting audio. Early redirect is explained by intentional MicroSIP forwarding=all to1004/delay10 and is not being disabled. Native longer-ring/longer-greeting checks pass. The live timeline was received; await controlled known-level audio-probe acceptance before changing asset processing or codec/gain.
+
 ## Device evidence and power-loss recovery — 2026-12-02
 
 Startup cause is confirmed: duplicate configured IPv4. Owner is identifying the conflicting DHCP client and reserving the existing PBX address. Await network correction before restarting the engine and testing real waiting audio; no router settings have been changed by the assistant.

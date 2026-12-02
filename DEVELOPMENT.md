@@ -1,3 +1,7 @@
+## Live ringing timeline investigation — 2026-12-02
+
+Test-ModemBridge now accepts WaitingMilliseconds (bounded30s) and GreetingSeconds (1..25); long cases require Receiver mode/DSP. Native16s unanswered ringing passes with short and20s local greetings, fax detection, DSP, and the matching operator/no-input policy; modem serial output contains the selected waiting tone and the extension eventually answers. Watch-WaitingCall native clean capture passes7 snapshots spanning park/IVR/bridge; a previous capture ended on native engine shutdown with partial data retained. No PHP/frontend changes or new suite/build execution in this Windows-diagnostic/test-only delta.
+
 ## Device evidence and power-loss recovery — 2026-12-02
 
 Test-PbxLabAddress now covers a duplicate configured address alongside a different usable candidate, asserting explicit rejection and an unchanged profile/credentials. Existing migration, ambiguity and active-engine checks also pass.

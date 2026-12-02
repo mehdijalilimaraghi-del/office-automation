@@ -79,7 +79,8 @@ public static class ModemBridgeIntegration
     public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn) { return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,null); }
     public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor) { return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,processor,false); }
     public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode) {return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,processor,receiverMode,0);}
-    public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode,int waitingHz)
+    public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode,int waitingHz) {return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,processor,receiverMode,waitingHz,1600);}
+    public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode,int waitingHz,int waitingMilliseconds)
     {
         bool localGreeting=!String.IsNullOrEmpty(promptPath);
         string wrongPassword=(gatewayPassword[0]=='a'?"b":"a")+gatewayPassword.Substring(1);
@@ -92,7 +93,7 @@ public static class ModemBridgeIntegration
             if(rejected.Answered || rejected.BridgeStarted || !rejected.CleanupConfirmed || rejected.FailureStage!="connect_pbx" || !rejected.ErrorCode.StartsWith("PBX rejected gateway call:") || rejectedModem.Commands.Contains("AT+VLS=1"))throw new Exception("Invalid gateway credentials answered the line or skipped restoration");
         }
         Console.WriteLine("PASS: real PBX rejected invalid gateway credentials before modem answer; settings restored.");
-        var recipient = Task.Factory.StartNew(() => NativeSipSmoke.ReceiveGateway(port, "1002", phonePassword,localGreeting?15000:7000,waitingHz>0?1600:0));
+        var recipient = Task.Factory.StartNew(() => NativeSipSmoke.ReceiveGateway(port, "1002", phonePassword,localGreeting?45000:7000,waitingHz>0?waitingMilliseconds:0));
         Thread.Sleep(100);
         var modem = new BridgeFakeModem{BargeIn=bargeIn};
         var endpoint = new LocalSipAudioEndpoint("127.0.0.1", port, "office_modem", gatewayPassword, "9197",localGreeting);
@@ -101,7 +102,7 @@ public static class ModemBridgeIntegration
         var session = receiverMode ? VoiceSession.ForIncomingCalls(modem,Path.GetTempPath(),(IVoiceAudioEndpoint)greeting??endpoint,processor) : new VoiceSession(modem, Path.GetTempPath(), 3000, localGreeting?20000:10000, (IVoiceAudioEndpoint)greeting??endpoint, null, pcm16,processor);
         session.Start();
         var watch = Stopwatch.StartNew();
-        while (!session.Completed && watch.ElapsedMilliseconds < 30000) {
+        while (!session.Completed && watch.ElapsedMilliseconds < 70000) {
             if(recipient.IsFaulted){session.Cancel();for(int n=0;n<1000&&!session.Completed;n++)Thread.Sleep(5);throw new Exception("Recipient: "+recipient.Exception.Flatten().InnerExceptions[0].Message);}
             Thread.Sleep(10);
         }

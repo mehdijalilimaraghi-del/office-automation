@@ -1,3 +1,7 @@
+## Shared handoff location
+
+The owner consolidated project deliveries under `\\edarii\مدارک شرکت\OfficeAutomation`. Place future shared installers, helpers and reports inside that directory; reuse the existing relevant subfolder for follow-up checks instead of creating scattered sibling folders at the share root. Historical paths in earlier notes may predate the move.
+
 ## Explicit stop and resume
 
 On the owner message «توقف», checkpoint current work and stop. Resume only on the owner explicit continuation instruction, including after the weekly allowance resets. The assistant cannot observe weekly allowance percentage; do not infer a stop or a resume from elapsed time.

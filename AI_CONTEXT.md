@@ -1,3 +1,7 @@
+## Live ringing timeline investigation — 2026-12-02
+
+Owner confirms startup works after resolving the LAN conflict. Real waiting audio remains inaudible. Early ringing cancellation is intentional MicroSIP forwarding to1004 after10s, confirmed by its settings and REDIRECTION_TO_NEW_DESTINATION; preserve it per owner acknowledgement. Do not equate program-side nonzero audio with physical audibility. Watch-WaitingCall permits only local show-channels and whitelisted uuid_getvar commands; no call control, recording, credentials or caller identity export.
+
 ## Device evidence and power-loss recovery — 2026-12-02
 
 The owner has confirmed the configured LAN IP is Duplicate, not merely missing from auto-discovery. Preserve duplicate-address detection and existing credentials; resolve the network collision rather than force-binding or silently changing the PBX endpoint.

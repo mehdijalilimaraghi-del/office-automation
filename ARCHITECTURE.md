@@ -1,3 +1,7 @@
+## Live ringing timeline investigation — 2026-12-02
+
+Watch-WaitingCall is a local read-only diagnostic: authenticated existing loopback ESL, maximum40 channel rows, office_modem identity binding, fixed getvar allowlist, bounded sanitized values and75s default. It records no phone identity, credential, SDP, raw event or audio and offers no mutation commands. It does not change application protocol or server APIs.
+
 ## Device evidence and power-loss recovery — 2026-12-02
 
 Get-PbxLabLocalAddress now checks whether the explicitly configured address is Duplicate before choosing a fallback address. It reports the conflict and leaves the profile unchanged, even if another unique address is available.

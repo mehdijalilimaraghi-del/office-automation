@@ -1,3 +1,7 @@
+## Live ringing timeline investigation — 2026-12-02
+
+Ringing must follow its configured duration, then the selected unavailable policy. The owner reports silence at the outside phone. The observed earlier redirect is an intentional client-side MicroSIP rule (1004 after10s), separate from the server30s no-answer rule. Program audio activity and physical line audibility are separate acceptance criteria. The current operator destination is disconnected, explaining the final failed fallback but not the early cancellation.
+
 ## Device evidence and power-loss recovery — 2026-12-02
 
 The PBX endpoint must stay stable for existing SIP clients. A duplicate configured IP is an external network conflict; the app must identify it clearly and preserve its profile while the network assignment is corrected.

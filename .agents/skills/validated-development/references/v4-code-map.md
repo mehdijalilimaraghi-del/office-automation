@@ -180,3 +180,7 @@ Initialize-PbxHistoryConfiguration upgrades missing custom waiting actions even 
 Repair-TelephonyPowerLoss / Test-PowerLossRecovery own zero-cache recovery with retained original and no synthetic applied ack. Start-PbxLab / Test-PbxStartupDiagnostics record private native logs and safe preflight metadata; Start-ModemBridge aborts on child startup failure. Test-ModemBridge -WaitingAudio verifies880Hz at fake serial output via local hardware/inband keypad; AutoFax+DspDirectory reproduces enabled processing. Live startup/audio causes still need device confirmation.
 
 Get-PbxLabLocalAddress explicitly rejects a Duplicate configured address before fallback; Test-PbxLabAddress asserts profile preservation even with another unique candidate. The owner device's duplicate address is the confirmed startup cause; router/DHCP correction is external work in progress.
+
+## Live ringing timeline — 2026-12-02
+
+Watch-WaitingCall uses loopback read-only ESL snapshots of the bound office_modem channel; no general API, call control or audio capture. Test-ModemBridge WaitingMilliseconds/GreetingSeconds cover16s ringing and20s greeting in Receiver mode. Current live issue remains10s ORIGINATOR_CANCEL versus30s setting; analog audibility is not established by nonzero playout metrics.
