@@ -22,6 +22,7 @@ public sealed class BridgeFakeModem : IVoicePort, IVoiceFlowControlPort
     public bool Disposed, Released;
     public readonly List<string> Commands = new List<string>();
     public int PlayedSamples { get { return playback.Audio.Count; } }
+    public byte[] DuplexPlayed {get{return playback.Audio.ToArray();}}
     public AudioLevelMeter PlayedLevels { get { var meter = new AudioLevelMeter(); foreach(byte value in playback.Audio) meter.Observe(value); return meter; } }
     private void Enqueue(string value) { foreach (byte b in Encoding.ASCII.GetBytes(value)) buffer.Enqueue(b); }
     public string HostFlow;
@@ -77,7 +78,8 @@ public static class ModemBridgeIntegration
     public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath){return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,false);}
     public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn) { return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,null); }
     public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor) { return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,processor,false); }
-    public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode)
+    public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode) {return Run(port,gatewayPassword,phonePassword,pcm16,eslPort,eslSecret,promptPath,bargeIn,processor,receiverMode,0);}
+    public static object Run(int port,string gatewayPassword,string phonePassword,bool pcm16,int eslPort,string eslSecret,string promptPath,bool bargeIn,IVoiceDuplexProcessor processor,bool receiverMode,int waitingHz)
     {
         bool localGreeting=!String.IsNullOrEmpty(promptPath);
         string wrongPassword=(gatewayPassword[0]=='a'?"b":"a")+gatewayPassword.Substring(1);
@@ -90,7 +92,7 @@ public static class ModemBridgeIntegration
             if(rejected.Answered || rejected.BridgeStarted || !rejected.CleanupConfirmed || rejected.FailureStage!="connect_pbx" || !rejected.ErrorCode.StartsWith("PBX rejected gateway call:") || rejectedModem.Commands.Contains("AT+VLS=1"))throw new Exception("Invalid gateway credentials answered the line or skipped restoration");
         }
         Console.WriteLine("PASS: real PBX rejected invalid gateway credentials before modem answer; settings restored.");
-        var recipient = Task.Factory.StartNew(() => NativeSipSmoke.ReceiveGateway(port, "1002", phonePassword,localGreeting?15000:7000));
+        var recipient = Task.Factory.StartNew(() => NativeSipSmoke.ReceiveGateway(port, "1002", phonePassword,localGreeting?15000:7000,waitingHz>0?1600:0));
         Thread.Sleep(100);
         var modem = new BridgeFakeModem{BargeIn=bargeIn};
         var endpoint = new LocalSipAudioEndpoint("127.0.0.1", port, "office_modem", gatewayPassword, "9197",localGreeting);
@@ -118,6 +120,12 @@ public static class ModemBridgeIntegration
             if(!modem.GreetingPlayed.SequenceEqual(bargeIn?expected.Take(modem.GreetingPlayed.Length):expected)||!greeting.MenuStarted||!result.TransmitOnlyStarted||!result.SwitchedToDuplex)throw new Exception("Native initial greeting or handoff mismatch");
             if(bargeIn&&(!greeting.BargeInRequested||greeting.GreetingSamples>=expected.Length||greeting.RelayedDigitCount!=1||!greeting.HardwareKeypadMode))throw new Exception("Barge-in was lost, duplicated or failed to interrupt");
             Console.WriteLine("PASS: VTX greeting exact serial bytes, authenticated parked dialog, VTR handoff, no initial PBX replay, DTMF routing and two-way call.");
+        }
+        if(waitingHz>0){
+            byte[] samples=modem.DuplexPlayed;int matches=0;
+            for(int start=0;start+160<=samples.Length;start+=160){double real=0,imaginary=0,energy=0;for(int n=0;n<160;n++){int value=VoiceCodec.DecodeMuLaw(samples[start+n]);double phase=2*Math.PI*waitingHz*n/8000.0;real+=value*Math.Cos(phase);imaginary+=value*Math.Sin(phase);energy+=(double)value*value;}if(energy>160000&&2*(real*real+imaginary*imaginary)/(160*energy)>0.65)matches++;}
+            if(matches<8)throw new Exception("Selected waiting audio did not reach modem serial output after hardware keypad transfer");
+            Console.WriteLine("PASS: distinct waiting WAV reached simulated modem serial output after local greeting/keypad, before internal answer.");
         }
         if(endpoint.Metrics.Playout.TimestampResets!=0)throw new Exception("PBX output timestamps are discontinuous");
         var measured = modem.PlayedLevels;

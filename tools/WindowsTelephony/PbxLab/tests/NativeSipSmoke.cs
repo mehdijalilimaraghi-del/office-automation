@@ -211,9 +211,10 @@ public static class NativeSipSmoke {
   }
  }
  public static bool ReceiveGateway(int sipPort,string user,string password){return ReceiveGateway(sipPort,user,password,7000);}
- public static bool ReceiveGateway(int sipPort,string user,string password,int inviteTimeout){
+ public static bool ReceiveGateway(int sipPort,string user,string password,int inviteTimeout){return ReceiveGateway(sipPort,user,password,inviteTimeout,0);}
+ public static bool ReceiveGateway(int sipPort,string user,string password,int inviteTimeout,int ringingMilliseconds){
   using(var b=new Phone(user,password,sipPort)){
-   b.Register();var incoming=b.Wait(m=>m.First.StartsWith("INVITE "),inviteTimeout);string tag=Guid.NewGuid().ToString("N");b.Reply(incoming,180,"Ringing",tag,"");b.Reply(incoming,200,"OK",tag,b.Sdp());
+   b.Register();var incoming=b.Wait(m=>m.First.StartsWith("INVITE "),inviteTimeout);string tag=Guid.NewGuid().ToString("N");b.Reply(incoming,180,"Ringing",tag,"");if(ringingMilliseconds>0)Thread.Sleep(ringingMilliseconds);b.Reply(incoming,200,"OK",tag,b.Sdp());
    var ack=b.Wait(m=>m.First.StartsWith("ACK "));var target=MediaTarget(incoming.Body.Length>0?incoming.Body:ack.Body);int received=0,frame=0;var voiceClock=Stopwatch.StartNew();while(frame<75){if(voiceClock.ElapsedMilliseconds>=frame*20){SendRtp(b,target,frame++,220);received+=Drain(b);}else Thread.Sleep(1);}received+=Drain(b);
    string from=incoming.Header("To");if(!from.Contains(";tag="))from+=";tag="+tag;
    b.Send(b.Request("BYE",ContactUri(incoming),incoming.Header("Call-ID"),1,from,incoming.Header("From"),"","",Branch()));
