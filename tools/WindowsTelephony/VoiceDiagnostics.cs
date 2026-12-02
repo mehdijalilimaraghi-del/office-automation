@@ -276,6 +276,15 @@ namespace OfficeAutomation.Telephony.Diagnostics
             if(!Regex.IsMatch(reply??"",@"(?:^|[\r\n])OK\s*(?:$|[\r\n])")||Regex.IsMatch(reply,@"(?:^|[\r\n])ERROR\b"))return "";
             foreach(string raw in Regex.Split(reply,@"[\r\n]+")){string value=Regex.Replace(raw.Trim(),@"^\+VCID\s*:\s*","",RegexOptions.IgnoreCase);if(Regex.IsMatch(value,@"\A[0-2]\z"))return value;}return "";
         }
+        public static bool SupportsFormatted(string reply){
+            if(!Regex.IsMatch(reply??"",@"(?:^|[\r\n])OK\s*(?:$|[\r\n])")||Regex.IsMatch(reply,@"(?:^|[\r\n])ERROR\b"))return false;
+            foreach(string raw in Regex.Split(reply,@"[\r\n]+")){
+                string value=Regex.Replace(raw.Trim(),@"^\+VCID\s*:\s*","",RegexOptions.IgnoreCase).Trim('(',')');
+                if(!Regex.IsMatch(value,@"\A[0-2, \-]+\z"))continue;
+                foreach(string token in value.Split(',')){string part=token.Trim();if(part=="1"||Regex.IsMatch(part,@"\A(?:0\s*-\s*[12]|1\s*-\s*[12])\z"))return true;}
+            }
+            return false;
+        }
         public static string Redact(string reply){return Regex.Replace(reply??"",@"(?im)^[ \t]*(NMBR|NUMBER|NAME|DATE|TIME)[ \t]*[:=][^\r\n]*","$1=<redacted>");}
     }
     public sealed class RingDetector
@@ -745,7 +754,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                     if(originalCallerId=="1")callerIdEnabled=true;
                     else if(originalCallerId.Length>0){
                         string supported="";try{supported=Exchange("AT+VCID=?",Encoding.ASCII.GetBytes("AT+VCID=?\r"),false,true,600);}catch(InvalidOperationException){}catch(TimeoutException){}
-                        if(Regex.IsMatch(supported,@"(?:^|[\r\n])(?:\+VCID\s*:\s*)?\(?[0-2, ]*\b1\b[0-2, ]*\)?\s*[\r\n]")){
+                        if(CallerIdDetector.SupportsFormatted(supported)){
                             changedCallerId=true;Command("AT+VCID=1",false,true);
                             if(CallerIdDetector.Mode(Command("AT+VCID?",false,true))!="1")throw new InvalidOperationException("caller_id_mode_not_confirmed");
                             callerIdEnabled=true;
