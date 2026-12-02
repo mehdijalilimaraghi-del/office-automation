@@ -1,3 +1,7 @@
+## Closed-hours audio status — 2026-12-02
+
+Scenarios.vue renders closed recording status directly from reactive Inertia audioRoles, without duplicated local state. Audio upload/delete responses refresh the status; file selection alone cannot mark it saved.
+
 ## Business-hours validation feedback — 2026-12-02
 
 CallFlowController now reports business-hours semantic failures individually; missing closed recording retains the business_enabled error key, equal times use business_end. Validation messages change only; scheduling rules, access policy, APIs and schema remain unchanged.

@@ -1,3 +1,7 @@
+## Closed-hours audio status — 2026-12-02
+
+The business-hours helper must use server-confirmed audioRoles for closed recording status; selecting a local file does not mean it is saved.
+
 ## Business-hours validation feedback — 2026-12-02
 
 Business-hours errors must identify the missing closed-hours prompt, missing weekdays or invalid time separately; never use one combined instruction for valid fields. Owner accepted RC4 waiting audio on the real line.

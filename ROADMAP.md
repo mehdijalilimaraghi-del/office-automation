@@ -1,3 +1,7 @@
+## Closed-hours audio status — 2026-12-02
+
+Business-hours UI now distinguishes missing and saved closed-hours audio. Include this frontend correction with the pending validation-message server release.
+
 ## Business-hours validation feedback — 2026-12-02
 
 RC4 waiting audio accepted by owner. Current correction is precise business-hours validation feedback; the closed-hours prompt remains required. Server rollout of this message change awaits release authorization.

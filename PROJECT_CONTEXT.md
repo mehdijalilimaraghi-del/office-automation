@@ -1,3 +1,7 @@
+## Closed-hours audio status — 2026-12-02
+
+After saving outside-hours audio, scheduling must confirm that recording exists instead of repeatedly instructing upload. Recording status must not imply the schedule itself was saved.
+
 ## Business-hours validation feedback — 2026-12-02
 
 Enabling working hours requires a saved outside-hours recording. If absent, tell the user exactly which recording to upload/save and where; valid day/time choices must not be blamed by a generic error.

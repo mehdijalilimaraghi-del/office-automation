@@ -1,3 +1,7 @@
+## Closed-hours audio status — 2026-12-02
+
+The static upload instruction now switches to a saved-recording status when closed exists in audioRoles. Missing recordings show a direct audio-tab button; draft-retention guidance is separate. TypeScript/Vite build passes; real-browser upload/delete/tab checks were not run. No server rollout.
+
 ## Business-hours validation feedback — 2026-12-02
 
 Owner confirmed RC4 waiting audio is fixed. Business-hours save now identifies an unsaved closed-hours prompt explicitly and directs the user to upload and save it in the audio tab. Missing days, invalid times and equal start/end have separate Persian messages. Focused CallFlow tests pass (10 tests/101 assertions); full PHPUnit suite passes (591/4026), TypeScript/Vite build and PHP syntax checks pass. Initial artisan full run exhausted its128MB limit; direct PHPUnit rerun used a process-only512MB limit and passed. No master/server update.

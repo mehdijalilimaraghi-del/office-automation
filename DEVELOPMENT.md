@@ -1,3 +1,7 @@
+## Closed-hours audio status — 2026-12-02
+
+This is a focused helper/status rendering change in Scenarios.vue. Validate TypeScript/Vite; real-browser checks should cover missing audio, saved upload, deletion and retained schedule draft across tabs.
+
 ## Business-hours validation feedback — 2026-12-02
 
 CallFlowTest asserts exact Persian messages for missing closed-hours recording, no weekdays and identical start/end, followed by successful save with a saved prompt. Validation passed: focused10/101, full591/4026 on configured SQL Server test database, PHP syntax and TypeScript/Vite build. The initial artisan full run hit128MB; php -d memory_limit=512M vendor/bin/phpunit --colors=never --no-progress passed without changing application configuration.
