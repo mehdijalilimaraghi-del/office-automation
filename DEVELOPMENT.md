@@ -1,3 +1,7 @@
+## Server activation and Windows installer requirements — 2026-12-02
+
+Installer lifecycle acceptance for next package: clean install and Windows app/uninstall registration; upgrade RC5 to the same installed location; password/pairing/history retention; no accumulated release installations; uninstall removes binaries/shortcuts/startup entry without deleting private data silently; startup after Windows restart without duplicate engine/COM owners. Exercise failed upgrade/recovery and installing under the existing Windows identity. Current RC5 installer tests do not establish this new acceptance.
+
 ## Caller identity and call-flow correction — 2026-12-02
 
 RC5 validation includes CallerIdentity range fixture, native external/internal farewell and retained profile/group/queue cases, voicemail selected farewell tone, and open/closed Iran time windows. Full PHPUnit591/4026 and TypeScript/Vite passed for the PHP/UI delta. Initial extra voicemail farewell fixture omitted its WAV and legacy fixture compacted FreeSWITCH XML; corrected fixture reruns pass. Group test exposed a real premature hangup before post-call transfer; fixed and corrected reruns pass. Do not equate synthetic evidence with physical modem acceptance.

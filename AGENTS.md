@@ -1,3 +1,7 @@
+## Windows telephony installation lifecycle
+
+For the next modem-desktop update, implement the owner requirements: one stable standard installation path; Windows Installed Apps/Programs registration and uninstall; update the existing installation instead of accumulating Releases folders; retain extension credentials, encrypted pairing and runtime data; automatic Windows startup with single-instance protection. Existing RC5 does not implement this lifecycle. Do not equate its extraction/upgrade tests with acceptance of these new requirements, silently discard private data, or change the Windows identity used for DPAPI pairing.
+
 ## Shared handoff location
 
 The owner consolidated project deliveries under `\\edarii\مدارک شرکت\OfficeAutomation`. Place future shared installers, helpers and reports inside that directory; reuse the existing relevant subfolder for follow-up checks instead of creating scattered sibling folders at the share root. Historical paths in earlier notes may predate the move.

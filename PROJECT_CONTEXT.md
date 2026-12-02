@@ -1,3 +1,7 @@
+## Server activation and Windows installer requirements — 2026-12-02
+
+Owner requires the modem program to behave like a conventional Windows application: install in a stable standard location, appear in Programs/Installed Apps, support uninstall, update that same installation, and start automatically with Windows. Updates must preserve extension passwords, encrypted pairing and all private runtime data. Uninstall must not silently erase private call/message data.
+
 ## Caller identity and call-flow correction — 2026-12-02
 
 Working-hour selections are local office times; telephony must not inherit an unnoticed UTC default. Play the configured farewell after the internal recipient ends an answered external call and after completed voicemail recording; an external caller who already hung up cannot hear a prompt. Recording remains opt-in.

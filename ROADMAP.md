@@ -1,3 +1,7 @@
+## Server activation and Windows installer requirements — 2026-12-02
+
+Next Windows telephony package must complete standard installation lifecycle before handoff: one stable application installation, Windows Programs/Installed Apps entry and uninstall, in-place upgrade of existing RC installation with private settings preserved, and automatic startup. Retain safe update recovery without accumulating user-visible release installations. Server RC5 artifact cf96248c is activated per owner log; physical caller-ID/flow acceptance remains separate.
+
 ## Caller identity and call-flow correction — 2026-12-02
 
 V4 correction RC5 covers Caller ID range capability parsing, explicit Iran business timezone and farewell after internal hangup/voicemail recording. Native group/queue/time-window and package checks pass; next is owner physical acceptance. PHP/UI changes require an approved server release; Windows-only CID/farewell fixes require RC5 installation.

@@ -1,3 +1,7 @@
+## Server activation and Windows installer requirements — 2026-12-02
+
+Pending installer redesign must keep executable installation and mutable private PBX/connection/history data separate, migrate existing Desktop/Releases installations without regenerating identities, and use one stable installed application path. Plan app registration/uninstaller and Windows startup registration, upgrade recovery and stale-version cleanup. These are requirements, not implemented RC5 behavior; do not select machine-wide identity or move DPAPI secrets to another account silently.
+
 ## Caller identity and call-flow correction — 2026-12-02
 
 CallFlowService manifests config telephony.timezone, configurable by TELEPHONY_TIMEZONE with Asia/Tehran default; global app/database timezone is unchanged. CallerIdDetector accepts enumerated and ranged formatted-mode capability replies, then verifies activation/restores prior mode. Generated office_post_call routing preserves unanswered fallback and ordinary internal hangup, adding farewell only to authenticated modem answered calls. Stopped retained-profile startup upgrades this routing with XML backup and unchanged credentials.

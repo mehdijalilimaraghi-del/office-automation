@@ -1,3 +1,7 @@
+## Server activation and Windows installer requirements — 2026-12-02
+
+Persist owner Windows installer requirements: standard fixed path, Programs/Installed Apps listing and uninstall, replacement upgrade instead of extra release folders, preserved private credentials/data, and automatic Windows startup. These remain unimplemented in RC5; do not forget them when preparing the next Windows update.
+
 ## Caller identity and call-flow correction — 2026-12-02
 
 Caller-ID capabilities may be expressed as ranges (+VCID:(0-2)); preserve original modem mode and redact caller bytes. Telephony business hours use TELEPHONY_TIMEZONE (Asia/Tehran default), independent of UTC app timestamps. Farewell is audible only while the external party remains connected.
