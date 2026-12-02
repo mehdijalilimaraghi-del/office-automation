@@ -1,3 +1,7 @@
+## Waiting audio level correction — 2026-12-02
+
+RC4 waiting-only gain is capped at4x with peak30000 and active RMS target6400. Preserve original recordings, credentials and intentional client forwarding; never alter modem/live-call gain for this asset correction. Original-file physical acceptance remains pending.
+
 ## Live ringing timeline investigation — 2026-12-02
 
 Owner confirms startup works after resolving the LAN conflict. Real waiting audio remains inaudible. Early ringing cancellation is intentional MicroSIP forwarding to1004 after10s, confirmed by its settings and REDIRECTION_TO_NEW_DESTINATION; preserve it per owner acknowledgement. Do not equate program-side nonzero audio with physical audibility. Watch-WaitingCall permits only local show-channels and whitelisted uuid_getvar commands; no call control, recording, credentials or caller identity export.

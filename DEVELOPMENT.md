@@ -1,3 +1,7 @@
+## Waiting audio level correction — 2026-12-02
+
+Test-WaitingLevel.ps1 (PowerShell5.1) passes quiet/loud/silent/noise/transient signals, peak cap, unchanged default conversion, retained original, repeat/lost-marker recovery, imported credentials and external-source refusal. Native183-silent/legacy waiting, power-loss recovery, startup diagnostics and fresh TypeScript/Vite build also pass. PHP unchanged; historical591/4026 suite result was not rerun.
+
 ## Live ringing timeline investigation — 2026-12-02
 
 Test-ModemBridge now accepts WaitingMilliseconds (bounded30s) and GreetingSeconds (1..25); long cases require Receiver mode/DSP. Native16s unanswered ringing passes with short and20s local greetings, fax detection, DSP, and the matching operator/no-input policy; modem serial output contains the selected waiting tone and the extension eventually answers. Watch-WaitingCall native clean capture passes7 snapshots spanning park/IVR/bridge; a previous capture ended on native engine shutdown with partial data retained. No PHP/frontend changes or new suite/build execution in this Windows-diagnostic/test-only delta.

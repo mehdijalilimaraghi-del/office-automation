@@ -4,7 +4,20 @@ using System.Text;
 
 public static class OfficePromptWave
 {
-    public static void Convert(string input, string output)
+    public static void Convert(string input, string output) { ConvertCore(input, output, false); }
+    public static double ConvertWaiting(string input, string output) { return ConvertCore(input, output, true); }
+    private static double WaitingGain(short[] samples)
+    {
+        int peak=0;foreach(short sample in samples)peak=Math.Max(peak,Math.Abs((int)sample));
+        if(peak<256)return 1;
+        double threshold=Math.Max(128,peak*0.05),squares=0;int active=0;
+        foreach(short sample in samples)if(Math.Abs((int)sample)>=threshold){squares+=(double)sample*sample;active++;}
+        if(active<800)return 1;
+        // Lift quiet waiting assets only: at most 12 dB, with peak headroom and no change to loud/silent files.
+        double gain=Math.Min(4.0,Math.Min(30000.0/peak,6400.0/Math.Sqrt(squares/active)));
+        return gain>1.01?gain:1;
+    }
+    private static double ConvertCore(string input, string output, bool waitingLevel)
     {
         var info = new FileInfo(input);
         if (info.Length < 44 || info.Length > 20971520) throw new InvalidDataException("WAV size is invalid");
@@ -37,20 +50,24 @@ public static class OfficePromptWave
         int frames = samples.Length / (channels * 2);
         if (frames > rate * 600) throw new InvalidDataException("Greeting exceeds 10 minutes");
         int count = (int)((long)frames * 8000 / rate);
+        short[] converted=new short[count];
+        // Area averaging reduces high-frequency aliasing while downsampling to telephone bandwidth.
+        for (int i = 0; i < count; i++)
+        {
+            int first = (int)((long)i * rate / 8000), last = Math.Min(frames, (int)((long)(i + 1) * rate / 8000));
+            long sum = 0; int n = 0;
+            for (int f = first; f < Math.Max(first + 1, last); f++) for (int c = 0; c < channels; c++) { sum += BitConverter.ToInt16(samples, (f * channels + c) * 2); n++; }
+            converted[i]=(short)(sum/n);
+        }
+        double gain=waitingLevel?WaitingGain(converted):1;
         using (var writer = new BinaryWriter(File.Create(output)))
         {
             writer.Write(Encoding.ASCII.GetBytes("RIFF")); writer.Write(36 + count * 2);
             writer.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); writer.Write(16);
             writer.Write((short)1); writer.Write((short)1); writer.Write(8000); writer.Write(16000); writer.Write((short)2); writer.Write((short)16);
             writer.Write(Encoding.ASCII.GetBytes("data")); writer.Write(count * 2);
-            // Area averaging reduces high-frequency aliasing while downsampling to telephone bandwidth.
-            for (int i = 0; i < count; i++)
-            {
-                int first = (int)((long)i * rate / 8000), last = Math.Min(frames, (int)((long)(i + 1) * rate / 8000));
-                long sum = 0; int n = 0;
-                for (int f = first; f < Math.Max(first + 1, last); f++) for (int c = 0; c < channels; c++) { sum += BitConverter.ToInt16(samples, (f * channels + c) * 2); n++; }
-                writer.Write((short)(sum / n));
-            }
+            foreach(short sample in converted)writer.Write((short)Math.Round(sample*gain));
         }
+        return gain;
     }
 }

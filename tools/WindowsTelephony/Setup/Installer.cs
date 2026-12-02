@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 [assembly: AssemblyProduct("Office Automation Telephony")]
 [assembly: AssemblyVersion("4.0.0.0")]
 [assembly: AssemblyFileVersion("4.0.0.0")]
-[assembly: AssemblyInformationalVersion("4.0.0-rc.3")]
+[assembly: AssemblyInformationalVersion("4.0.0-rc.4")]
 namespace OfficeAutomation.Telephony.Setup {
  internal static class Program {
   static string BaseDirectory {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OfficeAutomation","Telephony","Desktop");}}

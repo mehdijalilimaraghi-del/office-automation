@@ -440,7 +440,7 @@ function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$Sou
                 if(-not(Test-Path -LiteralPath $source) -or (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant() -ne $asset.Value.sha256){throw 'Call-flow audio hash mismatch'}
                 if(-not ('OfficePromptWave' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'Normalize-Prompt.cs')}
                 $destination=Join-Path $Root ('sounds/'+$asset.Name+'-'+[guid]::NewGuid().ToString('N')+'.wav');$newFlowFiles+=$destination
-                [OfficePromptWave]::Convert($source,$destination);$audio|Add-Member -NotePropertyName $asset.Name -NotePropertyValue ($destination.Replace('\','/'))
+                if($asset.Name -eq 'waiting'){Copy-Item -LiteralPath $source -Destination ($destination+'.before-level-v1.wav');$newFlowFiles+=$destination+'.before-level-v1.wav';[void][OfficePromptWave]::ConvertWaiting($source,$destination);[IO.File]::WriteAllText($destination+'.level-v1.sha256',(Get-FileHash -LiteralPath $destination).Hash,[Text.Encoding]::ASCII);$newFlowFiles+=$destination+'.level-v1.sha256'}else{[OfficePromptWave]::Convert($source,$destination)};$audio|Add-Member -NotePropertyName $asset.Name -NotePropertyValue ($destination.Replace('\','/'))
             }
             $flow.audio=$audio;$state|Add-Member -NotePropertyName call_flow -NotePropertyValue $flow -Force
         }
@@ -457,6 +457,34 @@ function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$Sou
         throw
     }finally{if($scratch -and (Test-Path -LiteralPath $scratch)){Remove-Item -LiteralPath $scratch -Force}}
 }
+function Initialize-PbxWaitingAudioLevel([string]$Root){
+    if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before preparing waiting audio.'}
+    $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
+    if($service -and $service.Status -ne 'Stopped'){throw 'The Windows PBX service is active.'}
+    $state=Read-PbxLabState $Root
+    if(-not $state.call_flow -or -not $state.call_flow.audio -or -not $state.call_flow.audio.waiting){return}
+    $sounds=[IO.Path]::GetFullPath((Join-Path $Root 'sounds')).TrimEnd('\')+'\'
+    $path=[IO.Path]::GetFullPath([string]$state.call_flow.audio.waiting)
+    # Only migrate a generated private asset; never overwrite an external source recording.
+    if(-not $path.StartsWith($sounds,[StringComparison]::OrdinalIgnoreCase)){return}
+    $item=Get-Item -LiteralPath $path
+    $parent=$item
+    while($parent){if(($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Redirected waiting audio path'};$parent=if($parent -is [IO.FileInfo]){$parent.Directory}else{$parent.Parent};if($parent -and $parent.FullName -eq [IO.Path]::GetPathRoot($path)){break}}
+    if(-not ('OfficePromptWave' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'Normalize-Prompt.cs')}
+    $marker=$path+'.level-v1.sha256'
+    if((Test-Path -LiteralPath $marker) -and [IO.File]::ReadAllText($marker).Trim() -eq (Get-FileHash -LiteralPath $path).Hash){return}
+    $backup=$path+'.before-level-v1.wav'
+    $original=if(Test-Path -LiteralPath $backup){$backup}else{$path}
+    $temporary=$path+'.level-'+[guid]::NewGuid().ToString('N')+'.tmp'
+    try{
+        $gain=[OfficePromptWave]::ConvertWaiting($original,$temporary)
+        if($gain -gt 1 -and (Get-FileHash -LiteralPath $temporary).Hash -ne (Get-FileHash -LiteralPath $path).Hash){
+
+            if(Test-Path -LiteralPath $backup){[IO.File]::Replace($temporary,$path,$backup+'.replaced-'+[guid]::NewGuid().ToString('N'))}else{[IO.File]::Replace($temporary,$path,$backup)}
+        }
+        [IO.File]::WriteAllText($marker,(Get-FileHash -LiteralPath $path).Hash,[Text.Encoding]::ASCII)
+    }finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
+}
 function Set-PbxModemGateway([string]$Root,[string]$Destination){
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX lab before preparing the modem gateway.'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
@@ -472,4 +500,4 @@ function Set-PbxModemGateway([string]$Root,[string]$Destination){
         Write-LabConfiguration $Root $state
     }catch{foreach($name in @('lab-state.json','accounts.html','conf/freeswitch.xml')){Copy-Item -LiteralPath (Join-Path $backup ([IO.Path]::GetFileName($name))) -Destination (Join-Path $Root $name) -Force};throw}
 }
-Export-ModuleMember -Function Initialize-PbxHistoryConfiguration,Assert-PbxOfficeConfiguration,New-PbxLabProfile,Read-PbxLabState,Invoke-PbxLabCommand,Get-PbxLabArguments,Get-PbxLabLocalAddress,Sync-PbxLabAddress,Import-PbxOfficeConfiguration,Set-PbxModemGateway
+Export-ModuleMember -Function Initialize-PbxWaitingAudioLevel,Initialize-PbxHistoryConfiguration,Assert-PbxOfficeConfiguration,New-PbxLabProfile,Read-PbxLabState,Invoke-PbxLabCommand,Get-PbxLabArguments,Get-PbxLabLocalAddress,Sync-PbxLabAddress,Import-PbxOfficeConfiguration,Set-PbxModemGateway

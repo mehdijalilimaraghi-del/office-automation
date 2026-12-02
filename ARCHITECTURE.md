@@ -1,3 +1,7 @@
+## Waiting audio level correction — 2026-12-02
+
+OfficePromptWave.ConvertWaiting shares PCM conversion and adds bounded asset gain (active threshold max128/5%peak, >=800 active samples, target RMS6400, <=4x, peak headroom30000). Import verifies source SHA, retains original and records derived SHA. Stopped-engine startup handles private sounds files using File.Replace and retained original; marker loss re-derives from original. External recordings, credentials, protocol3 and schema remain unchanged.
+
 ## Live ringing timeline investigation — 2026-12-02
 
 Watch-WaitingCall is a local read-only diagnostic: authenticated existing loopback ESL, maximum40 channel rows, office_modem identity binding, fixed getvar allowlist, bounded sanitized values and75s default. It records no phone identity, credential, SDP, raw event or audio and offers no mutation commands. It does not change application protocol or server APIs.

@@ -1,3 +1,7 @@
+## Waiting audio level correction — 2026-12-02
+
+V4 remaining acceptance: install Windows RC4 and test the original waiting recording over PSTN. Controlled probe is audible, but original-file acceptance remains open. Preserve intended MicroSIP forwarding. This Windows correction requires no new migration or server promotion.
+
 ## Live ringing timeline investigation — 2026-12-02
 
 V4 startup is restored by owner network correction. Active blocker is inaudible analog waiting audio. Early redirect is explained by intentional MicroSIP forwarding=all to1004/delay10 and is not being disabled. Native longer-ring/longer-greeting checks pass. The live timeline was received; await controlled known-level audio-probe acceptance before changing asset processing or codec/gain.

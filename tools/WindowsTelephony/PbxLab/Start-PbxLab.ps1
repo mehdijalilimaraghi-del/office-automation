@@ -20,6 +20,7 @@ try {
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'A PBX console is already active. Use Stop-PbxLab.cmd before starting another instance.'}
     $startupStage='profile_upgrade'
     $labState=Sync-PbxLabAddress $LabRoot
+    Initialize-PbxWaitingAudioLevel $LabRoot
     Initialize-PbxHistoryConfiguration $LabRoot
     $startupStage='sip_port_check'
     if(Get-NetUDPEndpoint -LocalPort $labState.sip_port -ErrorAction SilentlyContinue){throw 'Lab SIP port is already in use'}

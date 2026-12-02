@@ -1,3 +1,7 @@
+## Waiting audio level correction — 2026-12-02
+
+Quiet waiting recordings receive bounded automatic lift while retaining the original. Loud/silent assets and live conversation processing are unchanged. Owner confirms real-line audibility separately from packet/sample tests.
+
 ## Live ringing timeline investigation — 2026-12-02
 
 Ringing must follow its configured duration, then the selected unavailable policy. The owner reports silence at the outside phone. The observed earlier redirect is an intentional client-side MicroSIP rule (1004 after10s), separate from the server30s no-answer rule. Program audio activity and physical line audibility are separate acceptance criteria. The current operator destination is disconnected, explaining the final failed fallback but not the early cancellation.
