@@ -1,3 +1,7 @@
+## RC7 update preflight and graceful stop — 2026-12-03
+
+Closing the modem desktop does not necessarily stop the PBX engine. Updates must explain this accurately, refuse active engines, and offer an explicit safe shutdown helper. Never present all elevated-worker errors as missing administrator approval; never force-terminate calls for installation.
+
 ## Program Files installer and approved RC6 publication — 2026-12-03
 
 The Windows installer defaults to Program Files and offers destination selection. Upgrades reuse the registered installation; changing an existing machine destination requires uninstall first, retaining private settings. Keep original Windows account and private data/credentials through elevation and migration; private data stay outside binaries. Startup remains at login of the configured Windows user.

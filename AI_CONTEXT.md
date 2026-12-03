@@ -1,3 +1,7 @@
+## RC7 update preflight and graceful stop — 2026-12-03
+
+RC7 install blocked correctly because the previous PBX engine was still running. UAC approval was not the cause. Preflight now checks engine before elevation; Persian busy messages and generic child failure no longer mislabel every failure as denied elevation. Stop-TelephonyForUpdate uses owned profile/process checks, requires no active calls and sends graceful shutdown only.
+
 ## Program Files installer and approved RC6 publication — 2026-12-03
 
 Owner requires Program Files default and destination selection (RC7), superseding the RC6 per-user binary location. Keep original user data/DPAPI identity; elevation must reject a different Windows SID. RC6 source3492c709 is approved on master and artifact f7f88a72ce3f0274caee5a63b822afb721a491a0 pushed; server IIS activation is not verified.

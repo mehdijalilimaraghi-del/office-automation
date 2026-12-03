@@ -1,3 +1,7 @@
+## RC7 update preflight and graceful stop — 2026-12-03
+
+When an upgrade refuses a running PBX, preserve the guard and distinguish this from UAC failure. Stop-TelephonyForUpdate must verify owned process/profile and no active calls, use graceful shutdown only and refuse unknown state. Do not silently stop the real modem engine or claim server health from a generic owner success message.
+
 ## Program Files installer and approved RC6 publication — 2026-12-03
 
 Owner correction supersedes the per-user executable-location decision: Windows client installer must default to Program Files and allow folder selection. Preserve original Windows user data/DPAPI identity; elevation must not switch to another user account. Upgrade registered target in place; keep application registration/uninstall and user-login startup. Never claim real UAC or reboot acceptance from isolated temp-root tests.

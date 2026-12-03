@@ -1,3 +1,7 @@
+## RC7 update preflight and graceful stop — 2026-12-03
+
+Resolve RC7 engine-running installation block with an explicit graceful-stop helper and accurate preflight feedback, keeping active calls protected. RC7.1 installer message correction does not change call routing or server business logic. Owner reports RC6 server activation success; installed modem upgrade still needs acceptance.
+
 ## Program Files installer and approved RC6 publication — 2026-12-03
 
 RC6 server artifact delivered after explicit approval; IIS activation remains owner-side. RC7 supersedes the RC6 per-user executable location: default Program Files, selectable dedicated local folder, existing selected path reused on upgrades, same-account elevation for installation/uninstall. Different upgrade location requires uninstall first; private data remain retained. Do not equate isolated installer tests with a real UAC/reboot acceptance.

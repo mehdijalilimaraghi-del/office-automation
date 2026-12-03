@@ -192,3 +192,5 @@ Watch-WaitingCall uses loopback read-only ESL snapshots of the bound office_mode
 - CallerDisplayService + CallFlowController caller-display action, DeviceAgentController minimal directory and CallCompletion snapshot; Core PhoneIdentityService public department/position; Scenarios caller tab/preview; CallHistoryTest validates formatting, injection/permission/privacy and historical/new-name behavior.
 
 RC7: WindowsInstall registered/Program Files destination and SID guard; Installer folder picker/elevated copy worker; Launcher elevated uninstall; Test-InstallPaths validation and registered-path diagnostic helpers.
+
+RC7.1: Installer pre-elevation runtime check; WindowsInstall Persian busy guidance; Stop-TelephonyForUpdate.ps1/cmd and Test-StopForUpdate owned engine/call-state guards.

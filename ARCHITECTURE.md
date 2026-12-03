@@ -1,3 +1,7 @@
+## RC7 update preflight and graceful stop — 2026-12-03
+
+Installer checks EnsureRuntimeStopped before starting elevated worker and repeats runtime guard during extraction. WindowsInstall busy messages give Persian recovery instructions. Stop-TelephonyForUpdate resolves registered or legacy runtime, binds lab profile to process path/start ticks, validates call count, refuses active/unknown calls, then requests fsctl shutdown elegant and waits without forced termination.
+
 ## Program Files installer and approved RC6 publication — 2026-12-03
 
 RC7 WindowsInstall resolves the registered custom root or Program Files default; dedicated local target validation rejects reserved/private/network/unrelated folders. Installer UI selects destination then elevates only the copying worker with an exact Windows SID guard; normal UI launches runtime without inheriting worker elevation. HKCU Installed Apps/startup preserve the owning user; uninstall worker elevates with the same SID check. Private PBX/Connection/history remain in original user data. Helpers resolve registered root before legacy paths.

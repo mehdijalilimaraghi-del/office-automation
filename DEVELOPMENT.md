@@ -1,3 +1,7 @@
+## RC7 update preflight and graceful stop — 2026-12-03
+
+Test-StopForUpdate passes against isolated loopback native PBX and guarded fixtures: normal shutdown, idempotent already-stopped check, unchanged private state, active/null/negative-call-count refusal. Initial ad-hoc fixture import lacked explicit relative path; temporary test engine was then gracefully stopped and corrected loopback test passed. No owner engine stopped. Exact RC7.1 installer integrity/upgrade/rollback/DPAPI-readback/uninstall fixture and path validation pass; no backend/frontend business change in this delta.
+
 ## Program Files installer and approved RC6 publication — 2026-12-03
 
 RC7 Test-InstallPaths verifies Program Files default, custom local destination, rejection of reserved/network/private/unrelated directories and mismatched Windows identity without modifying real installation or registry. Exact RC7 installer integrity/update/rollback/credential-readback/uninstall fixture passes; Persian UI rendered/inspected with Program Files path and folder button. Test-PowerLossRecovery and diagnostic helper parse checks pass. First build caught an escaped path character syntax error; corrected before rebuilding. No telephony audio or server business logic changed in this installer-only delta; actual UAC/Program Files installation and reboot require owner acceptance. Graphify CLI query returned no result and was cancelled; inspected existing graph WindowsInstall nodes and verified live source instead.
