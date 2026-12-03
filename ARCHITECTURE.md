@@ -1,3 +1,7 @@
+## RC6 modem path, display name and standard Windows installation — 2026-12-03
+
+CallerDisplayService validates whitelisted placeholders, sanitizes control characters and caps names120chars. Device directory reads template once per response, eagerly loads public department/position fields and still exports number/name only, excluding inactive/ambiguous identities. CallCompletion derives a snapshot through the same formatter. LocalSipAudioEndpoint now sends Max-Forwards70; GreetingCallControl accepts bounded hardware digits in ivr/record only. RemoteBusyDetector uses precomputed425Hz coefficients and three complete received on/off cycles, never silence alone. WindowsInstall provides guarded flat-root staged directory swap/rollback, HKCU app/uninstall/Run metadata, legacy cleanup and private-data separation; launcher handles startup and detached temporary uninstall worker. Diagnostic helpers resolve fixed layout first, legacy Releases second.
+
 ## Server activation and Windows installer requirements — 2026-12-02
 
 Pending installer redesign must keep executable installation and mutable private PBX/connection/history data separate, migrate existing Desktop/Releases installations without regenerating identities, and use one stable installed application path. Plan app registration/uninstaller and Windows startup registration, upgrade recovery and stale-version cleanup. These are requirements, not implemented RC5 behavior; do not select machine-wide identity or move DPAPI secrets to another account silently.

@@ -18,10 +18,13 @@ function Read-CheckJson([string]$Path,[string]$Label){
 }
 $desktop=Join-Path $DataDirectory 'Desktop';$lab=Join-Path $DataDirectory 'PbxLab'
 $marker=Join-Path $desktop 'current-release.txt'
-if(Test-Path -LiteralPath $marker){
+$standard=Join-Path $env:LOCALAPPDATA 'Programs/OfficeAutomation/Telephony'
+if(Test-Path -LiteralPath (Join-Path $standard 'PbxLab.psm1')){$runtime=$standard;$release='fixed-installation'}elseif(Test-Path -LiteralPath $marker){
  $release=([IO.File]::ReadAllText($marker)).Trim()
  if($release -notmatch '\A[0-9]{14}-[a-f0-9]{8}\z'){throw 'Invalid installed release marker'}
  $runtime=Join-Path $desktop ('Releases/'+$release)
+}
+if($runtime){
  $exe=Join-Path $runtime 'OfficeAutomation.Telephony.exe'
  $report.release=$release
  if(Test-Path -LiteralPath $exe){$report.product_version=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion}

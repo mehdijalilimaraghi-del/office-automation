@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([string]$LabRoot,[string]$EngineDirectory,[switch]$NominalTransmitVolume,[switch]$Pcm16Modem,[switch]$CompareGreetingModes,[switch]$LineEchoCancellation,[switch]$ReceiveCalls,[switch]$DesktopMode,[string]$ConnectionRoot)
+param([string]$LabRoot,[string]$EngineDirectory,[switch]$NominalTransmitVolume,[switch]$Pcm16Modem,[switch]$CompareGreetingModes,[switch]$LineEchoCancellation,[switch]$ReceiveCalls,[switch]$DesktopMode,[string]$ConnectionRoot,[switch]$Startup)
 $ErrorActionPreference='Stop'
 $desktopMutex=$null
 try {
@@ -8,7 +8,7 @@ try {
   Import-Module (Join-Path $PSScriptRoot 'TelephonyDesktop.psm1') -Force -DisableNameChecking
   $desktopMutex=[Threading.Mutex]::new($false,'Local\OfficeAutomation.Telephony.Desktop')
   $owned=$false;try{$owned=$desktopMutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owned=$true}
-  if(-not $owned){$desktopMutex.Dispose();$desktopMutex=$null;[Windows.Forms.MessageBox]::Show('برنامه تلفن سازمانی از قبل باز است. از همان پنجره استفاده کنید.','تلفن سازمانی')|Out-Null;return}
+  if(-not $owned){$desktopMutex.Dispose();$desktopMutex=$null;if($Startup){return};[Windows.Forms.MessageBox]::Show('برنامه تلفن سازمانی از قبل باز است. از همان پنجره استفاده کنید.','تلفن سازمانی')|Out-Null;return}
   $ReceiveCalls=$true
   if(-not $EngineDirectory){$EngineDirectory=if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Engine/FreeSwitchConsole.exe')){Join-Path $PSScriptRoot 'Engine'}else{Join-Path $env:ProgramFiles 'FreeSWITCH'}}
  }

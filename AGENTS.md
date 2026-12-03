@@ -1,3 +1,7 @@
+## RC6 installation lifecycle implemented — 2026-12-03
+
+The next-package requirements below are implemented in RC6 source: per-user fixed LocalAppData/Programs/OfficeAutomation/Telephony, HKCU Installed Apps/uninstall/startup, flat staged replacement with rollback, and recognized legacy cleanup. Keep private PBX/Connection/history under the original data root and Windows identity. Installer tests use isolated temp roots/registry keys; real restart and owner acceptance remain separate. Test actual LocalSipAudioEndpoint voicemail routing/hardware keys, because prior native-only fixtures hid a5-hop SIP limit. Do not claim CID or faster disconnect solved on the real line from synthetic tests alone.
+
 ## Windows telephony installation lifecycle
 
 For the next modem-desktop update, implement the owner requirements: one stable standard installation path; Windows Installed Apps/Programs registration and uninstall; update the existing installation instead of accumulating Releases folders; retain extension credentials, encrypted pairing and runtime data; automatic Windows startup with single-instance protection. Existing RC5 does not implement this lifecycle. Do not equate its extraction/upgrade tests with acceptance of these new requirements, silently discard private data, or change the Windows identity used for DPAPI pairing.

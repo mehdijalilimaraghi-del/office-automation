@@ -1,3 +1,7 @@
+## RC6 modem path, display name and standard Windows installation — 2026-12-03
+
+Caller display uses the telephony settings template, with name/unit/organization/position fields and live sample preview; the same resolved name is sent with the number and saved for new call facts. Unknown but received numbers show ثبت نشده; missing/withheld numbers are not fabricated. Voicemail is opt-in and must include prompt, usable saved audio, # completion and farewell along the actual modem path. Updates replace installed binaries in a stable Windows location, retain private passwords/pairing/history, register uninstall and startup, and refuse active calls rather than force-kill.
+
 ## Server activation and Windows installer requirements — 2026-12-02
 
 Owner requires the modem program to behave like a conventional Windows application: install in a stable standard location, appear in Programs/Installed Apps, support uninstall, update that same installation, and start automatically with Windows. Updates must preserve extension passwords, encrypted pairing and all private runtime data. Uninstall must not silently erase private call/message data.

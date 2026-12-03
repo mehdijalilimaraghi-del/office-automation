@@ -1,3 +1,7 @@
+## RC6 modem path, display name and standard Windows installation — 2026-12-03
+
+RC6 fixes the actual modem SIP Max-Forwards5 versus native fixture70 mismatch; test full local greeting -> extension -> unavailable menu -> recording using the real LocalSipAudioEndpoint, not only NativeSipSmoke. Hardware digits must reach both ivr and record. CID reception now waits up to6.5s and reports only enabled/record-seen/number-detected/wait metadata. Never claim a real caller number was obtained without owner evidence. Standard per-user installer uses LocalAppData/Programs/OfficeAutomation/Telephony; private PBX/pairing data remain in LocalAppData/OfficeAutomation/Telephony. Caller names come from the saved telephony template; unlisted numbers use ثبت نشده.
+
 ## Server activation and Windows installer requirements — 2026-12-02
 
 Persist owner Windows installer requirements: standard fixed path, Programs/Installed Apps listing and uninstall, replacement upgrade instead of extra release folders, preserved private credentials/data, and automatic Windows startup. These remain unimplemented in RC5; do not forget them when preparing the next Windows update.

@@ -38,9 +38,12 @@ try{
  }
  foreach($path in $preserved.Keys){if((Get-FileHash -LiteralPath $path).Hash -ne $preserved[$path]){throw 'unexpected_profile_change'}}
  if(-not $RecoverOnly){
-  $desktop=Join-Path $DataDirectory 'Desktop';$release=([IO.File]::ReadAllText((Join-Path $desktop 'current-release.txt'))).Trim()
-  if($release -notmatch '\A[0-9]{14}-[a-f0-9]{8}\z'){throw 'invalid_installed_release'}
-  $runtime=Join-Path $desktop ('Releases/'+$release)
+  $runtime=Join-Path $env:LOCALAPPDATA 'Programs/OfficeAutomation/Telephony'
+  if(-not(Test-Path -LiteralPath (Join-Path $runtime 'PbxLab.psm1'))){
+   $desktop=Join-Path $DataDirectory 'Desktop';$release=([IO.File]::ReadAllText((Join-Path $desktop 'current-release.txt'))).Trim()
+   if($release -notmatch '\A[0-9]{14}-[a-f0-9]{8}\z'){throw 'invalid_installed_release'}
+   $runtime=Join-Path $desktop ('Releases/'+$release)
+  }
   $start=Join-Path $PSScriptRoot 'Start-PbxLab.ps1'
   if(-not (Test-Path -LiteralPath $start)){throw 'startup_helper_missing'}
   $LASTEXITCODE=0

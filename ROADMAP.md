@@ -1,3 +1,7 @@
+## RC6 modem path, display name and standard Windows installation — 2026-12-03
+
+RC6 implements the previously pending Windows installation lifecycle: fixed standard per-user path, Installed Apps/uninstall, replacement upgrade, safe rollback, recognized legacy cleanup and Windows-login startup. Current corrections cover full modem voicemail routing/hardware stop key, CID between-ring wait, received busy cadence and configurable caller-display template. Finish exact-package checks and owner real-line/reboot/uninstall acceptance. New display-template server changes still require explicit approved promotion/deployment; do not treat RC5 approval as blanket future release authority.
+
 ## Server activation and Windows installer requirements — 2026-12-02
 
 Next Windows telephony package must complete standard installation lifecycle before handoff: one stable application installation, Windows Programs/Installed Apps entry and uninstall, in-place upgrade of existing RC installation with private settings preserved, and automatic startup. Retain safe update recovery without accumulating user-visible release installations. Server RC5 artifact cf96248c is activated per owner log; physical caller-ID/flow acceptance remains separate.

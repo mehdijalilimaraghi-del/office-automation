@@ -27,13 +27,13 @@ try {
  $icon=Join-Path $payload 'app.ico';$nativeIcon=[Drawing.Icon]::FromHandle($bitmap.GetHicon());$stream=[IO.File]::Create($icon)
  try {$nativeIcon.Save($stream)} finally {$stream.Dispose();$nativeIcon.Dispose()}
 } finally {$graphics.Dispose();$bitmap.Dispose()}
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll ('/win32icon:'+$icon) ('/out:'+(Join-Path $payload 'OfficeAutomation.Telephony.exe')) (Join-Path $PSScriptRoot 'Launcher.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll ('/win32icon:'+$icon) ('/out:'+(Join-Path $payload 'OfficeAutomation.Telephony.exe')) (Join-Path $PSScriptRoot 'Launcher.cs') (Join-Path $PSScriptRoot 'WindowsInstall.cs')
 if($LASTEXITCODE -ne 0){throw 'Application launcher compilation failed'}
 $manifest=[Collections.Generic.List[string]]::new();foreach($file in Get-ChildItem -LiteralPath $payload -Recurse -File | Sort-Object FullName){$relative=$file.FullName.Substring($payload.Length+1).Replace('\','/');$manifest.Add((Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant()+'  '+$relative)}
 [IO.File]::WriteAllLines((Join-Path $payload 'SHA256SUMS'),$manifest,[Text.UTF8Encoding]::new($false))
 Add-Type -AssemblyName System.IO.Compression.FileSystem;$zip=Join-Path $output 'payload.zip';[IO.Compression.ZipFile]::CreateFromDirectory($payload,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe';$exe=Join-Path $output 'OfficeAutomation-Telephony-Setup.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll ('/win32icon:'+$icon) ('/resource:'+$zip+',OfficeAutomation.Payload.zip') ('/resource:'+(Join-Path $sourceRoot 'Fonts/Vazirmatn-Regular.ttf')+',OfficeAutomation.Vazirmatn.ttf') ('/out:'+$exe) (Join-Path $PSScriptRoot 'Installer.cs') (Join-Path $sourceRoot 'DesktopFont.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll ('/win32icon:'+$icon) ('/resource:'+$zip+',OfficeAutomation.Payload.zip') ('/resource:'+(Join-Path $sourceRoot 'Fonts/Vazirmatn-Regular.ttf')+',OfficeAutomation.Vazirmatn.ttf') ('/out:'+$exe) (Join-Path $PSScriptRoot 'Installer.cs') (Join-Path $PSScriptRoot 'WindowsInstall.cs') (Join-Path $sourceRoot 'DesktopFont.cs')
 if($LASTEXITCODE -ne 0){throw 'Setup compilation failed'}
 $check=Start-Process -FilePath $exe -ArgumentList '--verify' -WindowStyle Hidden -Wait -PassThru;if($check.ExitCode -ne 0){throw 'Embedded verification failed'}
 Write-Output ('Built and verified: '+$exe);Write-Output ('SHA256: '+(Get-FileHash -LiteralPath $exe).Hash)

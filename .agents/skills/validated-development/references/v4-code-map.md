@@ -184,3 +184,9 @@ Get-PbxLabLocalAddress explicitly rejects a Duplicate configured address before 
 ## Live ringing timeline — 2026-12-02
 
 Watch-WaitingCall uses loopback read-only ESL snapshots of the bound office_modem channel; no general API, call control or audio capture. Test-ModemBridge WaitingMilliseconds/GreetingSeconds cover16s ringing and20s greeting in Receiver mode. Current live issue remains10s ORIGINATOR_CANCEL versus30s setting; analog audibility is not established by nonzero playout metrics.
+
+## RC6 real modem path and Windows lifecycle — 2026-12-03
+
+- LocalSipAudioEndpoint Max-Forwards, ModemGreetingBridge.GreetingCallControl hardware ivr/record keys, VoiceDiagnostics CallerIdDetector/RemoteBusyDetector and caller metadata; Test-ModemMailbox/CallerIdentity/RemoteBusy exercise actual path and bounded detection.
+- Setup/WindowsInstall.cs + Installer/Launcher implement fixed per-user installation, staged replacement/rollback, HKCU app/uninstall/startup and legacy migration. Setup/Test-Installer isolates registry and preserves private profile/pairing; diagnostic/recovery helpers accept fixed and legacy layouts.
+- CallerDisplayService + CallFlowController caller-display action, DeviceAgentController minimal directory and CallCompletion snapshot; Core PhoneIdentityService public department/position; Scenarios caller tab/preview; CallHistoryTest validates formatting, injection/permission/privacy and historical/new-name behavior.
