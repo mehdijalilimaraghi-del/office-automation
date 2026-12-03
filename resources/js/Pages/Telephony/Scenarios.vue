@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TelephonyNav from '@/Components/TelephonyNav.vue';
 import { AudioLines, GitBranch, Upload } from '@lucide/vue';
 type Flow = { ring_seconds: number; unavailable_action: string; operator_number: string | null; voicemail_key: string; operator_key: string; menu_timeout: number; message_seconds: number; incoming_mode: string; incoming_number: string | null; business_enabled: boolean; business_days: number[]; business_start: string; business_end: string; closed_action: string; closed_number: string | null };
-const props = defineProps<{ flow: Flow; audioRoles: string[]; businessTimezone: string; extensions: { number: string; label: string }[]; fax: { enabled: boolean; number: string } }>();
+const props = defineProps<{ flow: Flow; audioRoles: string[]; businessTimezone: string; callerDisplayTemplate: string; extensions: { number: string; label: string }[]; fax: { enabled: boolean; number: string } }>();
 const tab = ref('routing');
+const callerDisplay = useForm({ template: props.callerDisplayTemplate });
+const callerFields = [{ key: 'name', label: 'نام', sample: 'صادقی' }, { key: 'department', label: 'واحد', sample: 'مالی' }, { key: 'organization', label: 'سازمان', sample: 'پالایشگاه' }, { key: 'position', label: 'سمت', sample: 'کارشناس' }];
+const callerPreview = computed(() => callerFields.reduce((value, field) => value.replaceAll(`{${field.key}}`, field.sample), callerDisplay.template).replace(/\s+/g, ' ').trim());
 const form = useForm({ ...props.flow, business_days: [...props.flow.business_days] });
 const roles = [
     { key: 'waiting', title: 'انتظار برای پاسخ داخلی', help: 'هنگام زنگ‌خوردن داخلی؛ در صورت انتخاب‌نکردن، بوق انتظار پخش می‌شود.' },
@@ -55,7 +58,15 @@ onBeforeUnmount(() => Object.values(previews).forEach(url => URL.revokeObjectURL
     <AuthenticatedLayout><template #header><h1 class="text-xl font-bold">تلفن سازمانی</h1></template>
         <main dir="rtl" class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6"><TelephonyNav active="scenarios" />
             <header class="flex items-center gap-4 rounded-2xl border bg-white p-6"><span class="rounded-2xl bg-indigo-50 p-3 text-indigo-700"><GitBranch class="size-7" /></span><div><h2 class="text-lg font-bold">پاسخ‌گویی و پیام‌گیر</h2><p class="mt-2 text-sm leading-7 text-slate-600">رفتار تماس پس از زنگ‌خوردن داخلی و صداهای هر مرحله را تنظیم کنید.</p></div></header>
-            <nav aria-label="تنظیمات پاسخ‌گویی" class="flex gap-2"><button v-for="item in [{ key: 'routing', label: 'مسیر عدم پاسخ' }, { key: 'audio', label: 'فایل‌های صوتی' }, { key: 'hours', label: 'ساعت کاری' }]" :key="item.key" type="button" :aria-pressed="tab === item.key" class="min-h-12 rounded-xl border px-5 text-sm font-semibold" :class="tab === item.key ? 'bg-indigo-700 text-white' : 'bg-white text-slate-600'" @click="tab = item.key">{{ item.label }}</button></nav>
+            <nav aria-label="تنظیمات پاسخ‌گویی" class="flex flex-wrap gap-2"><button v-for="item in [{ key: 'routing', label: 'مسیر عدم پاسخ' }, { key: 'audio', label: 'فایل‌های صوتی' }, { key: 'hours', label: 'ساعت کاری' }, { key: 'caller', label: 'نام تماس‌گیرنده' }]" :key="item.key" type="button" :aria-pressed="tab === item.key" class="min-h-12 rounded-xl border px-5 text-sm font-semibold" :class="tab === item.key ? 'bg-indigo-700 text-white' : 'bg-white text-slate-600'" @click="tab = item.key">{{ item.label }}</button></nav>
+            <form v-show="tab === 'caller'" class="space-y-6 rounded-2xl border bg-white p-6" @submit.prevent="callerDisplay.post(route('telephony.caller-display.save'), { preserveScroll: true })">
+                <header><h3 class="font-bold">قالب نام نمایشی تماس‌گیرنده</h3><p class="mt-2 text-sm leading-7 text-slate-600">نام مخاطب از دفتر تلفن و با این قالب ساخته و همراه شماره به داخلی ارسال می‌شود. اگر شماره در دفتر تلفن نباشد، «ثبت نشده» نمایش داده می‌شود. انتخاب‌های این تب با جابه‌جایی بین تب‌ها حفظ می‌شوند.</p></header>
+                <label class="block text-sm font-semibold">نام نمایشی<input v-model="callerDisplay.template" maxlength="180" required class="mt-3 min-h-12 w-full rounded-xl border-slate-300" /></label>
+                <div class="flex flex-wrap gap-2"><button v-for="field in callerFields" :key="field.key" type="button" class="min-h-11 rounded-xl border px-4 text-sm text-indigo-700" @click="callerDisplay.template += ` {${field.key}}`">افزودن {{ field.label }}</button></div>
+                <div class="rounded-xl bg-indigo-50 p-5"><p class="text-sm font-semibold text-indigo-900">پیش‌نمایش با اطلاعات نمونه</p><p class="mt-3 leading-7">{{ callerPreview }} <bdi class="ms-3 text-slate-600">02112345678</bdi></p></div>
+                <p v-if="callerDisplay.errors.template" role="alert" class="text-sm text-red-700">{{ callerDisplay.errors.template }}</p>
+                <button :disabled="callerDisplay.processing" class="min-h-12 rounded-xl bg-indigo-700 px-6 font-semibold text-white disabled:opacity-50">{{ callerDisplay.processing ? 'در حال ذخیره…' : 'ذخیره نام نمایشی' }}</button>
+            </form>
             <form v-show="tab === 'hours'" class="space-y-6 rounded-2xl border bg-white p-6" @submit.prevent="form.post(route('telephony.scenarios.save'), { preserveScroll: true })">
                 <header><h3 class="font-bold">پاسخ‌گویی در ساعت کاری</h3><p class="mt-2 text-sm text-slate-600">مبنای روزها و ساعت‌ها: <bdi>{{ businessTimezone === 'Asia/Tehran' ? 'ساعت ایران (Asia/Tehran)' : businessTimezone }}</bdi></p><p class="mt-2 text-sm leading-7 text-slate-600">خارج از روزها و بازهٔ انتخاب‌شده، پیام مخصوص پخش می‌شود. زمان‌بندی فقط تماس ورودی را کنترل می‌کند؛ تماس داخلی و ارسال فکس متوقف نمی‌شوند.</p></header>
                 <label class="flex min-h-11 items-center gap-3 text-sm font-semibold"><input v-model="form.business_enabled" type="checkbox" class="rounded border-slate-300" />زمان‌بندی فعال باشد</label>

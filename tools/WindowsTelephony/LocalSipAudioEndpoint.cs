@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -151,7 +151,7 @@ namespace OfficeAutomation.Telephony.Bridge
             lock(callerSync){callerNames=names;callerCountry=countryCode;callerExpiry=expiresAt;}
         }
         private string CallerName {
-            get{lock(callerSync){if(DateTimeOffset.UtcNow>=callerExpiry)return "";string normalized=callerNumber;if(normalized.StartsWith("00",StringComparison.Ordinal))normalized="+"+normalized.Substring(2);else if(normalized.StartsWith("0",StringComparison.Ordinal))normalized="+"+callerCountry+normalized.Substring(1);string name;return callerNames.TryGetValue(normalized,out name)?name:"";}}
+            get{lock(callerSync){if(callerNumber.Length==0)return "";if(DateTimeOffset.UtcNow>=callerExpiry)return "ثبت نشده";string normalized=callerNumber;if(normalized.StartsWith("00",StringComparison.Ordinal))normalized="+"+normalized.Substring(2);else if(normalized.StartsWith("0",StringComparison.Ordinal))normalized="+"+callerCountry+normalized.Substring(1);string name;return callerNames.TryGetValue(normalized,out name)?name:"ثبت نشده";}}
         }
         public void SetCallerNumber(string number){if(opened||disposed)throw new InvalidOperationException("Caller identity must precede the dialog");if(number!=null&&!Regex.IsMatch(number,@"\A\+?[0-9]{3,20}\z"))throw new ArgumentException("Invalid caller number");callerNumber=number??"";}
         public string GreetingChannel { get; private set; }
@@ -208,7 +208,7 @@ namespace OfficeAutomation.Telephony.Bridge
         private byte[] Request(string method, string uri, int cseq, string to, string extra, string body, string branch)
         {
             return Encoding.UTF8.GetBytes(method + " " + uri + " SIP/2.0\r\nVia: SIP/2.0/UDP " + host + ":" + SignalPort
-                + ";branch=" + branch + ";rport\r\nMax-Forwards: 5\r\nFrom: " + LocalFrom + "\r\nTo: " + to
+                + ";branch=" + branch + ";rport\r\nMax-Forwards: 70\r\nFrom: " + LocalFrom + "\r\nTo: " + to
                 + "\r\nCall-ID: " + callId + "\r\nCSeq: " + cseq + " " + method + "\r\nContact: " + Contact
                 + "\r\n" + extra + (body.Length > 0 ? "Content-Type: application/sdp\r\n" : "")
                 + "Content-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n\r\n" + body);

@@ -25,9 +25,18 @@ class CallFlowController
         return Inertia::render('Telephony/Scenarios', [
             'flow' => $service->settings(), 'audioRoles' => array_keys($service->audio()),
             'businessTimezone' => config('telephony.timezone'),
+            'callerDisplayTemplate' => app(\App\Modules\Telephony\Services\CallerDisplayService::class)->template(),
             'extensions' => Extension::query()->where('is_active', true)->orderBy('number')->get(['number', 'label']),
             'fax' => app(FaxConfigurationService::class)->settings(),
         ]);
+    }
+
+    public function saveCallerDisplay(Request $request, \App\Modules\Telephony\Services\CallerDisplayService $service): RedirectResponse
+    {
+        $data = $request->validate(['template' => ['required', 'string', 'max:180']]);
+        $service->save($data['template']);
+
+        return back()->with('success', 'قالب نام نمایشی ذخیره شد؛ پس از همگام‌سازی دفتر تلفن، در تماس‌های جدید استفاده می‌شود.');
     }
 
     public function save(Request $request, CallFlowService $service, SystemSettingsService $settings): RedirectResponse

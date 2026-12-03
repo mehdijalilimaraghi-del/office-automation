@@ -16,10 +16,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DeviceAgentController
 {
-    public function callerDirectory(\App\Core\ExternalParties\Services\PhoneIdentityService $identities): JsonResponse
+    public function callerDirectory(\App\Core\ExternalParties\Services\PhoneIdentityService $identities, \App\Modules\Telephony\Services\CallerDisplayService $display): JsonResponse
     {
         $rows = [];
         $ambiguous = [];
+        $template = $display->template();
         $count = 0;
         foreach ($identities->entries() as $entry) {
             abort_if(++$count > 5000, 413);
@@ -27,7 +28,7 @@ class DeviceAgentController
             if (isset($rows[$number])) {
                 $ambiguous[$number] = true;
             } else {
-                $rows[$number] = ['number' => $number, 'name' => $entry['name']];
+                $rows[$number] = ['number' => $number, 'name' => $display->format($entry, $template)];
             }
         }
         $rows = array_values(array_diff_key($rows, $ambiguous));

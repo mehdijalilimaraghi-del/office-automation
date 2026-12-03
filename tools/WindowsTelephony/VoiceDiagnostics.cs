@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -254,6 +254,22 @@ namespace OfficeAutomation.Telephony.Diagnostics
             }
         }
     }
+    // Incoming receive path only: three complete 425Hz busy cadences, not silence alone.
+    public sealed class RemoteBusyDetector {
+        readonly short[] frame=new short[160];static readonly double[] cosine=new double[160],sine=new double[160];int used,kind,frames,cycles;bool validTone;
+        static RemoteBusyDetector(){for(int i=0;i<160;i++){double angle=2*Math.PI*425*i/8000;cosine[i]=Math.Cos(angle);sine[i]=Math.Sin(angle);}}
+        public bool Detected {get;private set;}
+        public void Feed(byte[] audio){foreach(byte b in audio){frame[used++]=VoiceCodec.DecodeMuLaw(b);if(used==160){used=0;Classify();}}}
+        void Classify(){
+            double energy=0,real=0,imag=0;for(int i=0;i<160;i++){double v=frame[i];energy+=v*v;real+=v*cosine[i];imag+=v*sine[i];}
+            int next=energy<160*200.0*200?2:energy>160*300.0*300&&2*(real*real+imag*imag)/(160*energy)>0.88?1:0;
+            if(next==0){kind=frames=cycles=0;validTone=false;return;}
+            if(next==kind){frames++;if(frames>38){cycles=0;validTone=false;}return;}
+            if(kind==1){validTone=frames>=16&&frames<=35;if(!validTone)cycles=0;}
+            if(kind==2){if(validTone&&frames>=16&&frames<=35){cycles++;if(cycles>=3)Detected=true;}else cycles=0;validTone=false;}
+            kind=next;frames=1;
+        }
+    }
     public sealed class CallerIdDetector
     {
         readonly StringBuilder line=new StringBuilder();bool overflow;
@@ -453,6 +469,9 @@ namespace OfficeAutomation.Telephony.Diagnostics
         public readonly List<CommandTrace> Trace = new List<CommandTrace>();
         public string Status = "not_started";
         public string ErrorCode = "";
+        public bool CallerIdEnabled, CallerIdRecordSeen, CallerIdNumberDetected;
+        public int CallerIdWaitMilliseconds;
+        public string HangupDetector = "";
         public bool RingDetected;
         public string RingSignal = "";
         public string RingInputHex = "";
@@ -809,7 +828,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 while (receiverMode || ringWatch.ElapsedMilliseconds < ringTimeout)
                 {
                     stop.Token.ThrowIfCancellationRequested();
-                    if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=2500)break;
+                    if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=6500)break;
                     if (port.Available > 0)
                     {
                         byte[] b = new byte[1]; port.Read(b, 0, 1);
@@ -818,13 +837,15 @@ namespace OfficeAutomation.Telephony.Diagnostics
                         ring.Feed(b[0]);callerId.Feed(b[0]);
                         if(ring.Detected){result.RingDetected=true;result.RingSignal=ring.Signal;if(callerWatch==null)callerWatch=Stopwatch.StartNew();if(!callerIdEnabled||callerId.Complete)break;progress="identifying_caller";}
                     }
-                    else { if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=2500)break;if(idlePauseRequested&&callerWatch==null)throw new OperationCanceledException();Thread.Sleep(10); }
+                    else { if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=6500)break;if(idlePauseRequested&&callerWatch==null)throw new OperationCanceledException();Thread.Sleep(10); }
                 }
+                result.CallerIdWaitMilliseconds=callerWatch==null?0:(int)callerWatch.ElapsedMilliseconds;
                 if (!result.RingDetected) throw new TimeoutException("incoming_call_timeout");
                 }
                 stop.Token.ThrowIfCancellationRequested();
                 if (endpoint != null)
                 {
+                    result.CallerIdEnabled=callerIdEnabled;result.CallerIdRecordSeen=callerId.Complete;result.CallerIdNumberDetected=callerId.Number!=null;
                     var identity=endpoint as ICallerIdentityEndpoint;if(identity!=null&&outgoingNumber==null)identity.SetCallerNumber(callerId.Number);
                     stage = "connect_pbx"; progress = "connecting_pbx";
                     endpoint.Open(stop.Token); result.BridgeStarted = true;
@@ -853,6 +874,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 }
                 else { stage = "start_duplex"; Command("AT+VTR", true, true); duplex = true; result.DuplexStarted = true; if(duplexProcessor!=null)duplexProcessor.StartDuplex(); }
                 progress = "streaming"; stage = "stream_audio";
+                var busyDetector=new RemoteBusyDetector();
                 var clock = streamClock = Stopwatch.StartNew(); int frame = 0, nextWindow = 1000; long controlPause = 0;
                 while (clock.ElapsedMilliseconds < captureDuration && !decoder.Ended && (endpoint == null || !endpoint.Ended))
                 {
@@ -884,6 +906,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                         if (endpoint != null && decoder.Audio.Count > 0)
                         {
                             byte[] received = decoder.DrainAudio();
+                            if(outgoingNumber==null&&duplex){busyDetector.Feed(received);if(busyDetector.Detected){result.HangupSignalUtc=DateTimeOffset.UtcNow.ToString("o");result.HangupDetector="received_busy_cadence";result.EndReason="modem_hangup";break;}}
                             if (duplex && duplexProcessor != null) received = duplexProcessor.ProcessReceive(received);
                             if (received.Length > 0) endpoint.ReceiveAudio(received);
                         }

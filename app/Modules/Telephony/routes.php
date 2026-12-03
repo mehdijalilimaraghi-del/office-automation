@@ -22,6 +22,7 @@ Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'ca
     Route::get('/fax-settings', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'settings'])->name('fax-settings');
     Route::post('/fax-settings', [\App\Modules\Telephony\Http\Controllers\FaxController::class, 'saveSettings'])->name('fax-settings.save');
     Route::get('/scenarios', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'index'])->name('scenarios');
+    Route::post('/caller-display', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'saveCallerDisplay'])->name('caller-display.save');
     Route::post('/scenarios', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'save'])->name('scenarios.save');
     Route::get('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'audio'])->name('scenarios.audio');
     Route::post('/scenarios/audio/{role}', [\App\Modules\Telephony\Http\Controllers\CallFlowController::class, 'upload'])->name('scenarios.audio.save');

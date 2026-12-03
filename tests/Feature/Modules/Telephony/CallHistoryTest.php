@@ -44,6 +44,28 @@ class CallHistoryTest extends TestCase
         $this->getJson(route('telephony.agent.caller-directory'), ['Authorization' => 'Bearer '.$this->token])->assertNotFound();
     }
 
+    public function test_caller_display_uses_saved_template_and_preserves_minimal_agent_payload(): void
+    {
+        $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'پالایشگاه', 'status' => 'active']);
+        $department = \App\Core\ExternalParties\Models\ExternalDepartment::query()->create(['external_organization_id' => $organization->id, 'name' => 'مالی', 'status' => 'active']);
+        \App\Core\ExternalParties\Models\ExternalContact::query()->create(['external_organization_id' => $organization->id, 'external_department_id' => $department->id, 'name' => 'صادقی', 'position' => 'کارشناس', 'phone' => '02122223333', 'status' => 'active']);
+        $administrator = $this->administrator();
+        $this->actingAs($administrator)->post(route('telephony.caller-display.save'), ['template' => '{name} {department} {organization}'])->assertSessionHas('success');
+        $response = $this->getJson(route('telephony.agent.caller-directory'), ['Authorization' => 'Bearer '.$this->token])->assertOk()->assertJsonPath('entries.0.name', 'صادقی مالی پالایشگاه')->assertJsonPath('entries.0.number', '+982122223333');
+        $this->assertSame(['number', 'name'], array_keys($response->json('entries.0')));
+        $this->post(route('telephony.caller-display.save'), ['template' => '{name} {private_notes}'])->assertSessionHasErrors('template');
+        $this->post(route('telephony.caller-display.save'), ['template' => "{name}\r\nInjected"])->assertSessionHasErrors('template');
+        $this->post(route('telephony.caller-display.save'), ['template' => '{organization} — {name}'])->assertSessionHas('success');
+        $this->getJson(route('telephony.agent.caller-directory'), ['Authorization' => 'Bearer '.$this->token])->assertOk()->assertJsonPath('entries.0.name', 'پالایشگاه — صادقی');
+        $this->actingAs($this->user())->post(route('telephony.caller-display.save'), ['template' => '{name}'])->assertForbidden();
+        $this->extension($administrator);
+        $event = $this->data($this->revision(), ['caller_number' => '+982122223333']);
+        $record = $this->completion($event)->assertOk()->json('record_id');
+        $this->assertDatabaseHas('telephony_call_records', ['id' => $record, 'caller_name' => 'پالایشگاه — صادقی']);
+        $this->assertSame('ثبت نشده', app(\App\Modules\Telephony\Services\CallerDisplayService::class)->forNumber('02199998888'));
+        $this->assertNull(app(\App\Modules\Telephony\Services\CallerDisplayService::class)->forNumber(null));
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

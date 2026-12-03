@@ -35,7 +35,7 @@ final class PhoneIdentityService
         return $value;
     }
 
-    /** @return \Generator<int, array{kind: string, id: int, name: string, organization: ?string, phone: string, normalized: string, extension: ?string}> */
+    /** @return \Generator<int, array{kind: string, id: int, name: string, organization: ?string, department?: ?string, position?: ?string, phone: string, normalized: string, extension: ?string}> */
     public function entries(): \Generator
     {
         foreach (ExternalOrganization::query()->where('status', 'active')->whereNotNull('phone')->orderBy('id')->lazyById(200) as $organization) {
@@ -46,14 +46,14 @@ final class PhoneIdentityService
         }
         $contacts = ExternalContact::query()->where('status', 'active')->whereHas('organization', fn ($query) => $query->where('status', 'active'))
             ->where(fn ($query) => $query->whereNull('external_department_id')->orWhereHas('department', fn ($query) => $query->where('status', 'active')))
-            ->with('organization:id,name')->orderBy('id')->lazyById(200);
+            ->with(['organization:id,name', 'department:id,name'])->orderBy('id')->lazyById(200);
         foreach ($contacts as $contact) {
             $seen = [];
             foreach ([$contact->phone, $contact->mobile] as $phone) {
                 $number = $this->normalize($phone);
                 if ($number && ! isset($seen[$number])) {
                     $seen[$number] = true;
-                    yield ['kind' => 'contact', 'id' => $contact->id, 'name' => $contact->name, 'organization' => $contact->organization->name,
+                    yield ['kind' => 'contact', 'id' => $contact->id, 'name' => $contact->name, 'organization' => $contact->organization->name, 'department' => $contact->department?->name, 'position' => $contact->position,
                         'phone' => $phone, 'normalized' => $number, 'extension' => $contact->extension];
                 }
             }
