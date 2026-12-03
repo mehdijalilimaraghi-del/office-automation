@@ -18,7 +18,8 @@ function Read-CheckJson([string]$Path,[string]$Label){
 }
 $desktop=Join-Path $DataDirectory 'Desktop';$lab=Join-Path $DataDirectory 'PbxLab'
 $marker=Join-Path $desktop 'current-release.txt'
-$standard=Join-Path $env:LOCALAPPDATA 'Programs/OfficeAutomation/Telephony'
+$registered=(Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficeAutomation.Telephony' -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
+$standard=if($registered){$registered}else{Join-Path $env:LOCALAPPDATA 'Programs/OfficeAutomation/Telephony'}
 if(Test-Path -LiteralPath (Join-Path $standard 'PbxLab.psm1')){$runtime=$standard;$release='fixed-installation'}elseif(Test-Path -LiteralPath $marker){
  $release=([IO.File]::ReadAllText($marker)).Trim()
  if($release -notmatch '\A[0-9]{14}-[a-f0-9]{8}\z'){throw 'Invalid installed release marker'}

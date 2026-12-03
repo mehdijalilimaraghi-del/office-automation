@@ -1,3 +1,7 @@
+## Program Files installer and approved RC6 publication — 2026-12-03
+
+Owner requires Program Files default and destination selection (RC7), superseding the RC6 per-user binary location. Keep original user data/DPAPI identity; elevation must reject a different Windows SID. RC6 source3492c709 is approved on master and artifact f7f88a72ce3f0274caee5a63b822afb721a491a0 pushed; server IIS activation is not verified.
+
 ## RC6 modem path, display name and standard Windows installation — 2026-12-03
 
 RC6 fixes the actual modem SIP Max-Forwards5 versus native fixture70 mismatch; test full local greeting -> extension -> unavailable menu -> recording using the real LocalSipAudioEndpoint, not only NativeSipSmoke. Hardware digits must reach both ivr and record. CID reception now waits up to6.5s and reports only enabled/record-seen/number-detected/wait metadata. Never claim a real caller number was obtained without owner evidence. Standard per-user installer uses LocalAppData/Programs/OfficeAutomation/Telephony; private PBX/pairing data remain in LocalAppData/OfficeAutomation/Telephony. Caller names come from the saved telephony template; unlisted numbers use ثبت نشده.

@@ -1,3 +1,7 @@
+## Program Files installer and approved RC6 publication — 2026-12-03
+
+Owner correction supersedes the per-user executable-location decision: Windows client installer must default to Program Files and allow folder selection. Preserve original Windows user data/DPAPI identity; elevation must not switch to another user account. Upgrade registered target in place; keep application registration/uninstall and user-login startup. Never claim real UAC or reboot acceptance from isolated temp-root tests.
+
 ## RC6 installation lifecycle implemented — 2026-12-03
 
 The next-package requirements below are implemented in RC6 source: per-user fixed LocalAppData/Programs/OfficeAutomation/Telephony, HKCU Installed Apps/uninstall/startup, flat staged replacement with rollback, and recognized legacy cleanup. Keep private PBX/Connection/history under the original data root and Windows identity. Installer tests use isolated temp roots/registry keys; real restart and owner acceptance remain separate. Test actual LocalSipAudioEndpoint voicemail routing/hardware keys, because prior native-only fixtures hid a5-hop SIP limit. Do not claim CID or faster disconnect solved on the real line from synthetic tests alone.

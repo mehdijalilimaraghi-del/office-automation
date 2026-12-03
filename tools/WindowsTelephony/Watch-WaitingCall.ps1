@@ -2,7 +2,8 @@
 param([string]$LabRoot,[string]$RuntimeDirectory,[string]$OutputDirectory=$PSScriptRoot,[ValidateRange(10,120)][int]$Seconds=75)
 $ErrorActionPreference='Stop'
 if(-not $LabRoot){$LabRoot=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/PbxLab'}
-if(-not $RuntimeDirectory){$standard=Join-Path $env:LOCALAPPDATA 'Programs/OfficeAutomation/Telephony';if(Test-Path -LiteralPath (Join-Path $standard 'PbxLab.psm1')){$RuntimeDirectory=$standard}}
+$registered=(Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficeAutomation.Telephony' -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
+if(-not $RuntimeDirectory){$standard=if($registered){$registered}else{Join-Path $env:LOCALAPPDATA 'Programs/OfficeAutomation/Telephony'};if(Test-Path -LiteralPath (Join-Path $standard 'PbxLab.psm1')){$RuntimeDirectory=$standard}}
 if(-not $RuntimeDirectory){$desktop=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/Desktop';$release=([IO.File]::ReadAllText((Join-Path $desktop 'current-release.txt'))).Trim();if($release -notmatch '\A[0-9]{14}-[a-f0-9]{8}\z'){throw 'Invalid release'};$RuntimeDirectory=Join-Path $desktop ('Releases/'+$release)}
 $modulePath=if(Test-Path (Join-Path $RuntimeDirectory 'PbxLab.psm1')){Join-Path $RuntimeDirectory 'PbxLab.psm1'}else{Join-Path $RuntimeDirectory 'PbxLab/PbxLab.psm1'}
 $module=Import-Module $modulePath -Force -PassThru -DisableNameChecking

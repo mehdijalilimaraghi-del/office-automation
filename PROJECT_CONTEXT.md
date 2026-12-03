@@ -1,3 +1,7 @@
+## Program Files installer and approved RC6 publication — 2026-12-03
+
+The Windows installer defaults to Program Files and offers destination selection. Upgrades reuse the registered installation; changing an existing machine destination requires uninstall first, retaining private settings. Keep original Windows account and private data/credentials through elevation and migration; private data stay outside binaries. Startup remains at login of the configured Windows user.
+
 ## RC6 modem path, display name and standard Windows installation — 2026-12-03
 
 Caller display uses the telephony settings template, with name/unit/organization/position fields and live sample preview; the same resolved name is sent with the number and saved for new call facts. Unknown but received numbers show ثبت نشده; missing/withheld numbers are not fabricated. Voicemail is opt-in and must include prompt, usable saved audio, # completion and farewell along the actual modem path. Updates replace installed binaries in a stable Windows location, retain private passwords/pairing/history, register uninstall and startup, and refuse active calls rather than force-kill.

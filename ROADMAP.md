@@ -1,3 +1,7 @@
+## Program Files installer and approved RC6 publication — 2026-12-03
+
+RC6 server artifact delivered after explicit approval; IIS activation remains owner-side. RC7 supersedes the RC6 per-user executable location: default Program Files, selectable dedicated local folder, existing selected path reused on upgrades, same-account elevation for installation/uninstall. Different upgrade location requires uninstall first; private data remain retained. Do not equate isolated installer tests with a real UAC/reboot acceptance.
+
 ## RC6 modem path, display name and standard Windows installation — 2026-12-03
 
 RC6 implements the previously pending Windows installation lifecycle: fixed standard per-user path, Installed Apps/uninstall, replacement upgrade, safe rollback, recognized legacy cleanup and Windows-login startup. Current corrections cover full modem voicemail routing/hardware stop key, CID between-ring wait, received busy cadence and configurable caller-display template. Finish exact-package checks and owner real-line/reboot/uninstall acceptance. New display-template server changes still require explicit approved promotion/deployment; do not treat RC5 approval as blanket future release authority.

@@ -7,7 +7,7 @@ using System.Diagnostics;
 [assembly: System.Reflection.AssemblyProduct("Office Automation Telephony")]
 [assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("4.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.6")]
+[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.7")]
 namespace OfficeAutomation.Telephony.Desktop {
  internal static class Launcher {
   static string ResolveRuntime() {
@@ -21,10 +21,10 @@ namespace OfficeAutomation.Telephony.Desktop {
   }
   [STAThread] static int Main(string[] args) {
    if(args.Length==1&&args[0]=="--uninstall"){
-    try{if(MessageBox.Show("برنامه تلفن سازمانی حذف شود؟ تنظیمات، رمزها، سوابق و پیام‌ها حفظ می‌شوند.","حذف تلفن سازمانی",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;string helper=Path.Combine(Path.GetTempPath(),"OfficeTelephonyUninstall-"+Guid.NewGuid().ToString("N")+".exe");File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location,helper);Process.Start(new ProcessStartInfo(helper,"--uninstall-worker "+Process.GetCurrentProcess().Id){UseShellExecute=false,CreateNoWindow=true});return 0;}catch(Exception error){MessageBox.Show(error.Message,"حذف برنامه");return 1;}
+    try{if(MessageBox.Show("برنامه تلفن سازمانی حذف شود؟ تنظیمات، رمزها، سوابق و پیام‌ها حفظ می‌شوند.","حذف تلفن سازمانی",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;string helper=Path.Combine(Path.GetTempPath(),"OfficeTelephonyUninstall-"+Guid.NewGuid().ToString("N")+".exe");File.Copy(System.Reflection.Assembly.GetExecutingAssembly().Location,helper);Process.Start(new ProcessStartInfo(helper,"--uninstall-worker "+Process.GetCurrentProcess().Id+" "+OfficeAutomation.Telephony.WindowsInstall.UserSid){UseShellExecute=true,Verb=OfficeAutomation.Telephony.WindowsInstall.IsAdministrator?"open":"runas"});return 0;}catch(Exception error){MessageBox.Show(error.Message,"حذف برنامه");return 1;}
    }
-   if(args.Length==2&&args[0]=="--uninstall-worker"){
-    try{int pid;if(!int.TryParse(args[1],out pid)||pid<=0)return 2;try{using(var parent=Process.GetProcessById(pid)){if(!parent.WaitForExit(10000))throw new IOException("Uninstaller is still running");}}catch(ArgumentException){}OfficeAutomation.Telephony.WindowsInstall.Uninstall(OfficeAutomation.Telephony.WindowsInstall.DefaultRoot);MessageBox.Show("برنامه حذف شد. تنظیمات و سوابق شما حفظ شده‌اند.","تلفن سازمانی");return 0;}catch(Exception error){MessageBox.Show(error.Message,"حذف برنامه کامل نشد");return 1;}
+   if(args.Length==3&&args[0]=="--uninstall-worker"){
+    try{OfficeAutomation.Telephony.WindowsInstall.CheckIdentity(args[2]);int pid;if(!int.TryParse(args[1],out pid)||pid<=0)return 2;try{using(var parent=Process.GetProcessById(pid)){if(!parent.WaitForExit(10000))throw new IOException("Uninstaller is still running");}}catch(ArgumentException){}OfficeAutomation.Telephony.WindowsInstall.Uninstall(OfficeAutomation.Telephony.WindowsInstall.DefaultRoot);MessageBox.Show("برنامه حذف شد. تنظیمات و سوابق شما حفظ شده‌اند.","تلفن سازمانی");return 0;}catch(Exception error){MessageBox.Show(error.Message,"حذف برنامه کامل نشد");return 1;}
    }
    try {
     string root=ResolveRuntime();
