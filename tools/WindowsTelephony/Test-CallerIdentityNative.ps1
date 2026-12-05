@@ -10,7 +10,7 @@ foreach($gateway in $(if($ExpiredDirectory){@($true)}else{@($true,$false)})){
  try{
   & (Join-Path $PSScriptRoot 'PbxLab/Start-PbxLab.ps1') -LabRoot $root -EngineDirectory $EngineDirectory -NoBrowser -HideConsole
   $expected=if($gateway){$CallerNumber}else{'1001'}
-  $receiver=[NativeSipSmoke]::ReceiveIdentity($state.sip_port,'1002',$state.accounts[1].password,$expected,$(if($ExpiredDirectory){'!شرکت نمونه'}elseif($gateway){if($NoMatch -or $AmbiguousDirectory){'ثبت نشده'}else{'شرکت نمونه'}}else{$null}),$ready,$seen)
+  $receiver=[NativeSipSmoke]::ReceiveIdentity($state.sip_port,'1002',$state.accounts[1].password,$expected,$(if($gateway){if($ExpiredDirectory -or $NoMatch -or $AmbiguousDirectory){('ثبت نشده ('+$CallerNumber+')')}else{('شرکت نمونه ('+$CallerNumber+')')}}else{$null}),$ready,$seen)
   if(-not $ready.Wait(5000)){throw 'Identity receiver did not register'}
   $username=if($gateway){'office_modem'}else{'1001'};$password=if($gateway){$state.modem_gateway.password}else{$state.accounts[0].password}
   $sip=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::new('127.0.0.1',$state.sip_port,$username,$password,'1002')

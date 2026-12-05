@@ -1,3 +1,7 @@
+## Caller name and number presentation — 2026-12-05
+
+Caller presentation must show both saved-template contact name and observed phone number. Unknown contacts keep ثبت نشده alongside the number when available; genuinely absent numbers remain unknown. No contact or historic-number rewrite.
+
 ## Bare-country caller matching and fair history delivery — 2026-12-05
 
 Phone numbers in domestic, country-prefixed and international forms must match the same contact. Keep raw observed call number immutable and do not guess an identity for shared/ambiguous numbers. Failed voicemail/history remains locally durable and retryable; it must not prevent unrelated later calls reaching the server. Optional directory-sync failure remains separate from call/config availability; correct machine time is required for its short-lived validity. Shared file-upload forms encode consent/success booleans1/0.

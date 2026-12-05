@@ -1,3 +1,7 @@
+## Caller name and number presentation — 2026-12-05
+
+For caller display regressions, distinguish absent captured number from hidden numeric SIP URI. Preserve raw numbers, template name, withheld/ambiguous/expiry protections. Include privacy-safe CallerId counters in modem report; never expose private caller records or infer all calls have numbers from one sample.
+
 ## Bare-country caller matching and fair history delivery — 2026-12-05
 
 Never fix caller matching by rewriting contacts or previously recorded raw call facts. Normalize equivalent country-code forms at lookup boundaries and retain ambiguity protection. Failed history must stay durable without starving unrelated later records; keep binding/ack/permissions and bounded attempts. Do not equate synthetic HTTP500 test with the actual production voicemail error. Use1/0 form booleans; never loosen explicit recording consent or directory expiry to mask clock skew.

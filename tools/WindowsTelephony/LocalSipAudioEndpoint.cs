@@ -314,7 +314,9 @@ namespace OfficeAutomation.Telephony.Bridge
             if (disposed || opened) throw new InvalidOperationException("SIP endpoint already used");
             cancellation.ThrowIfCancellationRequested();
             inviteBranch = Branch(); invitePending = true;
+            // Some SIP clients show only the display name; retain the numeric URI separately.
             string knownCallerName=CallerName;
+            if(knownCallerName.Length>0 && callerNumber.Length>0)knownCallerName+=" ("+callerNumber+")";
             string gatewayHeaders=(deferGreeting ? "X-Office-Modem-Greeting: local-v1\r\n" : "")+(outgoingGateway ? "X-Office-Outgoing-Gateway: v1\r\n" : "")+(callerNumber.Length>0?"X-Office-Caller-Number: "+callerNumber+"\r\n":"")+(knownCallerName.Length>0?"X-Office-Caller-Name: "+knownCallerName+"\r\n":"");
             var first = Exchange(Request("INVITE", Target, 1, InitialTo, gatewayHeaders, Sdp(), inviteBranch), cancellation);
             if (first.Code != 401 && first.Code != 407)

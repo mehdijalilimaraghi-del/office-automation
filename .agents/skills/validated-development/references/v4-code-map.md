@@ -1,3 +1,7 @@
+## Caller name and number presentation — 2026-12-05
+
+RC7.5: Calls.vue sourceNumber renders incoming number beneath name in history and voicemail dialog. LocalSipAudioEndpoint.Open adds number to display header, leaving numeric identity unchanged. Test-CallerIdentityNative asserts complete displayed value. Start-ModemBridge report projects existing CallerIdEnabled/RecordSeen/NumberDetected/WaitMilliseconds.
+
 # V4 telephony code map
 
 ## Fax-start instruction — 2026-12-01

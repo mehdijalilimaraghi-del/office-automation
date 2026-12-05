@@ -1,3 +1,7 @@
+## Caller name and number presentation — 2026-12-05
+
+LocalSipAudioEndpoint appends observed number to SIP display name for clients preferring display name, preserving X-Office-Caller-Number and numeric SIP URI. Server history resolves caller_name independently; Calls.vue renders caller_number separately with LTR isolation. Start-ModemBridge includes existing privacy-safe CID counters in report projection.
+
 ## Bare-country caller matching and fair history delivery — 2026-12-05
 
 PhoneIdentityService adds plus for bare configured country code with sufficient national digits; LocalSipAudioEndpoint normalizes directory keys and received lookup, omitting all canonical duplicates rather than guessing a name. Call facts remain raw. TelephonyHistory orders untried before oldest retry timestamp, continues after failure but retains max2 attempts; acknowledgements remain idempotent and source-binding checks unchanged. Shared multipart fields encode booleans as1/0, compatible with Laravel boolean validation without relaxing consent. Multipart errors propagate sanitized status and history records4xx/5xx. Caller directory sync wraps existing core with credential-free checked_at/error_code status; expiry/binding/revocation guards unchanged; correct modem clock is required.

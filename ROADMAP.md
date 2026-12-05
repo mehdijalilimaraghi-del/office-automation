@@ -1,3 +1,7 @@
+## Caller name and number presentation — 2026-12-05
+
+V4 RC7.5 acceptance: verify name plus number in MicroSIP/mobile and history after client/server updates. Separately verify actual modem detection on a known-number call; capture enabled/record-seen/number-detected/wait metadata when absent. Do not mark physical CID resolved from UI-only change.
+
 ## Bare-country caller matching and fair history delivery — 2026-12-05
 
 RC7.4 completes bare country-prefix matching and removes history starvation behind a failed voicemail; automated full-suite/exact-package validation passed; owner acceptance and approved server publication remain. Multipart true-string incompatibility is reproduced and fixed with1/0, including fax; verify live retries after update. Correct modem clock skew before directory acceptance. Owner approved server normalizer publication: master ca160cbc, server artifact485f9094fa42db4cfaf4137ff3e2216ff0cb3470 delivered; IIS activation and physical acceptance remain unverified. Preserve original records and current permissions.

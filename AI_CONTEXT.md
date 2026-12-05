@@ -1,3 +1,7 @@
+## Caller name and number presentation — 2026-12-05
+
+RC7.5: always retain separate numeric SIP identity and raw call facts when including the observed phone number in the display name. Missing number in actual modem capture is distinct from name-only presentation; do not claim physical caller-ID fixed from synthetic tests.
+
 ## Bare-country caller matching and fair history delivery — 2026-12-05
 
 RC7.4 fixes bare configured country-prefix identity comparison in both PhoneIdentityService and LocalSipAudioEndpoint; domestic0, bare98, +98 and0098 map to one lookup identity without rewriting stored/raw call facts. Modem clock is still about8min behind; local admin is true but server net time read denied5, so do not repeat that failing sync command or weaken directory expiry. Manual Windows clock correction is pending. Live modem queue had25 records/19 acknowledgements and one failed voicemail blocking newer records. Preserve failed audio/events, use bounded fair retries and sanitized HTTP status; a reproducible voicemail multipart bug was found: encode booleans1/0, since literal true/false strings fail Laravel boolean validation.
