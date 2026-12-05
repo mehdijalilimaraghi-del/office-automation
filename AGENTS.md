@@ -1,3 +1,7 @@
+## Interrupted-call history and display timezone — 2026-12-05
+
+For missing-call reports compare CDR, durable JSON, exact .json.delivered.json receipts, server visibility and date/time filters separately. Do not broaden access to resolve display bugs. Keep malformed/empty voicemail from suppressing call facts without uploading invalid audio, deleting originals or loosening consent; never repair local display by rewriting historical UTC facts.
+
 ## Data-class caller identity capture — 2026-12-05
 
 Preserve confirmed data-before-voice CID ordering for incoming identity-aware sessions. Never compensate for missing class8 CID by increasing ring delay or altering approved audio processing. Keep caller privacy and reversible settings; trace acquisition class without caller content. Historical7.3/7.5 reception source equality is verified.

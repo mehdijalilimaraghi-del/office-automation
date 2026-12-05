@@ -7,7 +7,7 @@ using System.Diagnostics;
 [assembly: System.Reflection.AssemblyProduct("Office Automation Telephony")]
 [assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("4.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.7.6")]
+[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.7.7")]
 namespace OfficeAutomation.Telephony.Desktop {
  internal static class Launcher {
   static string ResolveRuntime() {

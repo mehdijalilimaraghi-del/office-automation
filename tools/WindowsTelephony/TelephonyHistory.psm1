@@ -89,14 +89,24 @@ function Import-TelephonyCallHistory {
       if($event.voicemail_selected){
        $source=Join-Path $root ('recordings/voicemail-'+$event.external_id+'.wav');Assert-TelephonyHistoryPath $source
        if(Test-Path -LiteralPath $source){
-        if((Get-Item -LiteralPath $source).Length -gt 4MB){throw 'history_audio_invalid'}
-        $bytes=[IO.File]::ReadAllBytes($source);$seconds=Get-TelephonyMessageSeconds $bytes
+        $seconds=$null
+        try{
+         if((Get-Item -LiteralPath $source).Length -gt 4MB){throw 'history_audio_invalid'}
+         $bytes=[IO.File]::ReadAllBytes($source);$seconds=Get-TelephonyMessageSeconds $bytes
+        }catch{
+         if($_.Exception.Message -ne 'history_audio_invalid'){throw}
+         # Retain the original recording for diagnosis; invalid audio must not erase the call facts.
+         $empty=(Get-Item -LiteralPath $source).Length -eq 0
+         $event.result=if($empty){'abandoned'}else{'failed'};$event['message_status']=if($empty){'empty'}else{'invalid_audio'}
+        }
+        if($null -ne $seconds){
         if($seconds -ge 2 -and $seconds -le 120){
          $audioPath=Join-Path $directory ($event.external_id+'.wav');Assert-TelephonyHistoryPath $audioPath
          $temporary=$audioPath+'.'+[guid]::NewGuid().ToString('N')+'.new';[IO.File]::WriteAllBytes($temporary,$bytes)
          if(Test-Path -LiteralPath $audioPath){[IO.File]::Replace($temporary,$audioPath,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($temporary,$audioPath)}
          $event.result='voicemail';$event['caller_selected_voicemail']=$true;$event['audio_file']=$event.external_id+'.wav';$event['audio_sha256']=(Get-FileHash -LiteralPath $audioPath -Algorithm SHA256).Hash.ToLowerInvariant();$event['voicemail_seconds']=[int][Math]::Floor($seconds)
         }else{$event.result='abandoned';$event['message_status']='too_short'}
+        }
        }else{$event.result='failed';$event['message_status']='file_missing'}
       }
       Write-TelephonyHistoryJson $path $event;$processed++

@@ -68,6 +68,20 @@ try{
   $raw=[IO.File]::ReadAllText($path)
   foreach($account in $state.accounts){Assert (-not $raw.Contains($account.password)) 'Account password leaked into history'}
  }
+ # A caller can leave at every IVR stage; even an empty recorder file must not erase the call or block later facts.
+ $cases=@(@('abandoned','',$false,$false),@('missed','1002',$false,$false),@('failed','1002',$true,$false),@('abandoned','1002',$true,$true),@('failed','1002',$true,'invalid'),@('voicemail','1002',$true,'valid'),@('missed','1002',$false,$false))
+ $expected=@{};foreach($case in $cases){
+  $eventId=[guid]::NewGuid().ToString('D');$row=[string[]]::new(19);$row[0]=$eventId;$row[1]=$revision;$row[2]='office_modem';$row[3]=$case[1];$row[5]=[string]($now-20);$row[6]=[string]$now;$row[8]='NORMAL_CLEARING';$row[12]=if($case[2]){'true'}else{''};$row[18]='b'*64
+  if($case[3]){$recordings=Join-Path $root 'recordings';[void][IO.Directory]::CreateDirectory($recordings);$messagePath=Join-Path $recordings ('voicemail-'+$eventId+'.wav')
+   if(([string]$case[3]) -eq 'valid'){
+    $stream=[IO.MemoryStream]::new();$writer=[IO.BinaryWriter]::new($stream)
+    try{$writer.Write([Text.Encoding]::ASCII.GetBytes('RIFF'));$writer.Write([int]48036);$writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$writer.Write([int]16);$writer.Write([int16]1);$writer.Write([int16]1);$writer.Write([int]8000);$writer.Write([int]16000);$writer.Write([int16]2);$writer.Write([int16]16);$writer.Write([Text.Encoding]::ASCII.GetBytes('data'));$writer.Write([int]48000);$writer.Write([byte[]]::new(48000));$writer.Flush();[IO.File]::WriteAllBytes($messagePath,$stream.ToArray())}finally{$writer.Dispose();$stream.Dispose()}
+   }elseif(([string]$case[3]) -eq 'invalid'){[IO.File]::WriteAllBytes($messagePath,[byte[]](1,2,3))}else{[IO.File]::WriteAllBytes($messagePath,[byte[]]@())}}
+  $expected[$eventId]=$case[0];[IO.File]::AppendAllText($path,(($row -join '|')+"`n"),[Text.Encoding]::ASCII)
+ }
+ Assert ((Import-TelephonyCallHistory $root).imported -eq $cases.Count) 'A caller leaving an IVR stage or empty recorder blocked durable facts'
+ foreach($eventId in $expected.Keys){$event=[IO.File]::ReadAllText((Join-Path $root ('storage/calls/'+$eventId+'.json')))|ConvertFrom-Json;Assert ($event.result -eq $expected[$eventId] -and [bool]$event.audio_file -eq ($expected[$eventId] -eq 'voicemail')) 'Incomplete call was dropped or invalid audio was attached'}
+ Assert ((Import-TelephonyCallHistory $root).imported -eq 0) 'Incomplete call replay was duplicated'
  Write-Output ('PASS: '+$passed+' durable history checks; no real line or modem used.')
 }finally{
  if(Test-Path -LiteralPath (Join-Path $root 'lab-session.json')){& (Join-Path $PSScriptRoot 'PbxLab/Stop-PbxLab.ps1') -LabRoot $root}

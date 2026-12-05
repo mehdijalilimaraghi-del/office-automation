@@ -1,3 +1,7 @@
+## Interrupted-call history and display timezone — 2026-12-05
+
+An incoming call remains a call when the caller leaves during the greeting, ringing or voicemail offer. Main administrator must see these in all calls without a recording; mailbox view continues to contain playable messages only. Display and selected dates use the telephone business timezone, independent of database timezone.
+
 ## Data-class caller identity capture — 2026-12-05
 
 Caller identity must be collected while the modem can deliver it. Verified device receives CID promptly in data mode and suppresses it in voice mode; transition to voice only after number/withheld report or bounded fallback, preserving normal no-CID call support.

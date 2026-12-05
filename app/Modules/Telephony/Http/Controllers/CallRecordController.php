@@ -6,6 +6,7 @@ namespace App\Modules\Telephony\Http\Controllers;
 
 use App\Modules\Telephony\Models\CallRecord;
 use App\Modules\Telephony\Services\TelephonyAccessService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -26,11 +27,12 @@ class CallRecordController
             'mailbox' => ['nullable', 'boolean'],
         ]);
         $mailbox = $request->boolean('mailbox');
+        $timeZone = config('telephony.timezone');
         $query = $access->scope(CallRecord::query(), $request->user(), $mailbox)
             ->when($mailbox, fn (Builder $query) => $query->whereNotNull('voicemail_path'))
             ->when($filters['direction'] ?? null, fn (Builder $query, string $direction) => $query->where('direction', $direction))
-            ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->where('started_at', '>=', $from.' 00:00:00'))
-            ->when($filters['to'] ?? null, fn (Builder $query, string $to) => $query->where('started_at', '<', \Carbon\CarbonImmutable::parse($to)->addDay()->startOfDay()))
+            ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->where('started_at', '>=', CarbonImmutable::parse($from, $timeZone)->startOfDay()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')))
+            ->when($filters['to'] ?? null, fn (Builder $query, string $to) => $query->where('started_at', '<', CarbonImmutable::parse($to, $timeZone)->addDay()->startOfDay()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')))
             ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
                 $pattern = '%'.str_replace(['[', '%', '_'], ['[[]', '[%]', '[_]'], trim($search)).'%';
                 $query->where(function (Builder $query) use ($pattern): void {
@@ -58,7 +60,7 @@ class CallRecordController
 
         return Inertia::render('Telephony/Calls', [
             'records' => $records, 'filters' => $filters, 'stats' => $stats,
-            'timeZone' => config('app.timezone'),
+            'timeZone' => $timeZone,
             'canManage' => $access->administers($request->user()),
             'canAssign' => $request->user()->managedDepartments()->where('is_active', true)->exists(),
         ]);

@@ -1,3 +1,7 @@
+## Interrupted-call history and display timezone — 2026-12-05
+
+RC7.7: CallRecordController index uses telephone display zone and local-day-to-storage filter conversion; CallHistoryTest adds interrupted-call/admin listing and UTC/Tehran boundary coverage. TelephonyHistory Import-TelephonyCallHistory preserves facts across empty/invalid voicemail, Test-TelephonyHistory covers seven stage/file outcomes and replay. No schema/permissions/API change.
+
 ## Data-class caller identity capture — 2026-12-05
 
 RC7.6: VoiceDiagnostics.VoiceSession.WaitForIncomingCall and Run implement class0 ring/CID before class8; cleanup restores CID in class0. Start-ModemBridge projects CallerIdReceptionClass. CallerIdentity.Tests reproduces data-only CID and idle pauses; generic fake modems model data-ring independent of codec. ModemGreetingBridge.Tests updates stale office_after_greeting fixture only; production control unchanged.

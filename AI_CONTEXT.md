@@ -1,3 +1,7 @@
+## Interrupted-call history and display timezone — 2026-12-05
+
+RC7.7: incomplete calls are valid facts without target/bridge/audio. Verify actual *.json.delivered.json receipts before claiming upload loss. Display/filter call times using telephony.timezone, keep app/database storage timezone and raw events unchanged. Empty/invalid voicemail attachment must not block durable call facts or later rows; preserve original recording and strict consent.
+
 ## Data-class caller identity capture — 2026-12-05
 
 RC7.6 root evidence: data-class0 receives CID117ms after first ring; voice-class8 receives no CID in the same manual comparison, restored=true. Incoming identity-aware sessions must collect ring/CID in class0 before voice setup; keep raw identity,6500ms ceiling and fallback. RC7.3 through7.5 acquisition source was identical; do not claim a reception-code regression introduced there.

@@ -1,3 +1,7 @@
+## Interrupted-call history and display timezone — 2026-12-05
+
+RC7.7 acceptance: publish tested server timezone/date-filter correction after explicit owner approval, update modem client for empty-message import fix, verify all-calls view for no-key/ringing/message abandonment and correct local times. Historical stored timestamps are not rewritten; mailbox tab remains restricted to actual playable messages.
+
 ## Data-class caller identity capture — 2026-12-05
 
 V4 RC7.6: deploy Windows client after exact-package validation, then owner verify first-ring caller number, name lookup, IVR/audio and second-call readiness. Server display fix from RC7.5 remains unchanged; do not require server redeploy solely for this client acquisition fix.

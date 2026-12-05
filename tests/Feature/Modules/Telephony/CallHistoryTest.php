@@ -126,6 +126,55 @@ class CallHistoryTest extends TestCase
         return $this->post(route('telephony.agent.completions'), $data + ($audio ? ['audio' => $audio] : []), ['Accept' => 'application/json', 'Authorization' => 'Bearer '.($token ?? $this->token)]);
     }
 
+    public function test_incomplete_incoming_calls_remain_visible_to_administrator_without_message_audio(): void
+    {
+        $this->extension($this->user());
+        $revision = $this->revision();
+        $ids = [];
+        foreach ([['abandoned', null], ['missed', '1001'], ['abandoned', '1001'], ['failed', '1001']] as [$result, $target]) {
+            $data = $this->data($revision, ['result' => $result, 'target_extension' => $target, 'connected_seconds' => 0]);
+            $id = $this->completion($data)->assertOk()->assertJsonPath('delivered', true)->json('record_id');
+            $this->completion($data)->assertOk()->assertJsonPath('record_id', $id);
+            $ids[] = $id;
+        }
+        sort($ids);
+        $this->actingAs($this->administrator())->get(route('telephony.calls.index'))
+            ->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 4)
+                ->where('records.data', fn ($records) => collect($records)->pluck('id')->sort()->values()->all() === $ids)
+                ->where('stats.total', 4));
+        $this->get(route('telephony.calls.index', ['mailbox' => 1]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+        $this->assertSame([], Storage::disk('local')->allFiles('telephony/voicemail'));
+    }
+
+    public function test_history_uses_telephone_timezone_and_local_date_boundaries_with_utc_storage(): void
+    {
+        config(['app.timezone' => 'UTC', 'telephony.timezone' => 'Asia/Tehran']);
+        $previousZone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+        try {
+            $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-05T14:00:00+03:30'));
+            $this->extension($this->user());
+            $revision = $this->revision();
+            $ids = [];
+            foreach (['2026-12-03T20:29:59Z', '2026-12-03T20:30:00Z', '2026-12-04T20:29:59Z', '2026-12-04T20:30:00Z'] as $index => $start) {
+                $data = $this->data($revision, ['started_at' => $start, 'ended_at' => \Carbon\CarbonImmutable::parse($start)->addSeconds(5)->toISOString(), 'connected_seconds' => 0]);
+                $id = $this->completion($data)->assertOk()->json('record_id');
+                if (in_array($index, [1, 2], true)) {
+                    $ids[] = $id;
+                }
+            }
+            sort($ids);
+            $this->actingAs($this->administrator())->get(route('telephony.calls.index', ['from' => '2026-12-04', 'to' => '2026-12-04']))
+                ->assertOk()->assertInertia(fn (Assert $page) => $page->where('timeZone', 'Asia/Tehran')->where('records.total', 2)
+                    ->where('records.data', fn ($records) => collect($records)->pluck('id')->sort()->values()->all() === $ids)
+                    ->where('records.data.0.started_at', '2026-12-04T20:29:59+00:00'));
+        } finally {
+            date_default_timezone_set($previousZone);
+            $this->travelBack();
+        }
+    }
+
     public function test_device_authentication_and_approved_configuration_are_required(): void
     {
         $owner = $this->user();

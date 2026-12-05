@@ -1,3 +1,7 @@
+## Interrupted-call history and display timezone — 2026-12-05
+
+CallHistoryTest covers administrator listing/idempotent ingestion of abandoned/null-target, missed and empty-message failures; no fake recording is required. Timezone fixture uses UTC storage versus Tehran day boundaries. Test-TelephonyHistory reproduces zero-byte recorder failure before fix, and verifies malformed audio cannot block later calls while valid consented WAV remains attachable. Do not equate this reproduction with evidence all observed missing calls hit that error.
+
 ## Data-class caller identity capture — 2026-12-05
 
 RC7.6 regression: CallerIdFakePort must emit caller records only in class0, never class8; verify caller number reaches endpoint and audio/cleanup continue. Cover idle cancellation and configuration/outgoing pause before voice setup. Generic fake modems must emit ring in data class independently from codec initialization. Greeting control fixture must answer existing office_after_greeting lookup with _undef_ and retain exact allowlist.
