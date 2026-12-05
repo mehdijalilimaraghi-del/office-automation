@@ -1,3 +1,7 @@
+## Caller-ID reception investigation — 2026-12-05
+
+V4 caller-ID next evidence: compare data/voice reception using Check-CallerIdReception; desk-phone first-ring CID makes a longer production wait an unsupported remedy. Await physical report before changing acquisition.
+
 ## Caller name and number presentation — 2026-12-05
 
 V4 RC7.5 acceptance: verify name plus number in MicroSIP/mobile and history after client/server updates. Separately verify actual modem detection on a known-number call; capture enabled/record-seen/number-detected/wait metadata when absent. Do not mark physical CID resolved from UI-only change.

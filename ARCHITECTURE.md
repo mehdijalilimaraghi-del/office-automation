@@ -1,3 +1,7 @@
+## Caller-ID reception investigation — 2026-12-05
+
+Check-CallerIdReception.ps1/cmd is a standalone manual modem diagnostic, excluded from runtime installer. It compares FCLASS0/8, verifies VCID1 and original settings restoration, refuses auto-answer, and persists metadata only.
+
 ## Caller name and number presentation — 2026-12-05
 
 LocalSipAudioEndpoint appends observed number to SIP display name for clients preferring display name, preserving X-Office-Caller-Number and numeric SIP URI. Server history resolves caller_name independently; Calls.vue renders caller_number separately with LTR isolation. Start-ModemBridge includes existing privacy-safe CID counters in report projection.

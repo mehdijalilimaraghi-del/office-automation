@@ -1,3 +1,7 @@
+## Caller-ID reception investigation — 2026-12-05
+
+Caller-ID remains unresolved on real line: RC7.5 report13:30 has enabled=true, no number record, waited6512ms. Owner confirms desk phone shows caller number on first ring. Check-CallerIdReception is a standalone diagnostic comparing data0/voice8 with16s observation after ring, no answer/dial/audio/content storage. Requires stopped answering and two manual outside calls. It reads/restores FCLASS/VCID, refuses nonzero auto-answer S0, and saves only safe counters/timing. Self-test passes; real diagnostic not yet run. No production timeout or call behavior changed.
+
 ## Approved RC7.5 server publication — 2026-12-05
 
 Owner approved publication. origin/master fast-forwarded ca160cbc to e31069818d0c382f21056207b342cc14e6aa01e3; checkout stayed development, unrelated owner edits preserved. Existing deploy.ps1 completed production Composer install and TypeScript/Vite build and pushed artifact67ebdccc14ed6a794865c519a582907a1dda61fa to server release-a65fa1c-build2. Remote hash, Calls.vue source and locked dependency versions/integrities verified; no real environment tracked. No new migrations or dependency changes; no migrations or seeders run. IIS activation/current backup/application health remain unverified; owner must activate on server in elevated PowerShell. RC7.5 client remains separate install; real absent-number capture acceptance is pending.

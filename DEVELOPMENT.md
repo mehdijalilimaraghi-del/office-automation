@@ -1,3 +1,7 @@
+## Caller-ID reception investigation — 2026-12-05
+
+Caller-ID diagnostic: close telephone answering, run Check-CallerIdReception.cmd, make one outside call at each READY phase, hang up when prompted. It never answers. Verify restored=true and compare safe metadata; run -SelfTest without modem before delivery. No application source changed for this diagnostic.
+
 ## Caller name and number presentation — 2026-12-05
 
 RC7.5 checks: Test-CallerIdentityNative asserts complete display name with number plus numeric URI/raw CDR/spoof protection; exercise known, NoMatch, AmbiguousDirectory and ExpiredDirectory. Test-CallerIdentity covers parsing/withheld/invalid/privacy. npm run build covers Vue/TypeScript. Real phone acceptance remains separate; no schema/dependency change.

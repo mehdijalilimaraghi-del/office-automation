@@ -1,3 +1,7 @@
+## Caller-ID reception investigation — 2026-12-05
+
+Owner reports desk-phone CID on the first ring; caller-number acquisition should not add avoidable response delay. Do not mark the missing-modem-number case resolved by displaying names and numbers together.
+
 ## Caller name and number presentation — 2026-12-05
 
 Caller presentation must show both saved-template contact name and observed phone number. Unknown contacts keep ثبت نشده alongside the number when available; genuinely absent numbers remain unknown. No contact or historic-number rewrite.

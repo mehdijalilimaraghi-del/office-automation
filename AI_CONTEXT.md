@@ -1,3 +1,7 @@
+## Caller-ID reception investigation — 2026-12-05
+
+RC7.5 real call13:30: CallerIdEnabled=true, RecordSeen=false, NumberDetected=false, wait6512ms. Desk phone displays CID on first ring per owner. Do not equate this with SIP rendering failure or extend the production wait without evidence.
+
 ## Caller name and number presentation — 2026-12-05
 
 RC7.5: always retain separate numeric SIP identity and raw call facts when including the observed phone number in the display name. Missing number in actual modem capture is distinct from name-only presentation; do not claim physical caller-ID fixed from synthetic tests.
