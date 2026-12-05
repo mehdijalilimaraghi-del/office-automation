@@ -1,3 +1,7 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+Finish exact-package validation of RC7.2 installer diagnostics and await one real installer run through Install-Telephony-WithReport.cmd. Independent elevated filesystem probe passed; root cause of original access-denied installation remains unverified. Keep original install/rollback/credentials guards and existing server release untouched.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 Resolve RC7 engine-running installation block with an explicit graceful-stop helper and accurate preflight feedback, keeping active calls protected. RC7.1 installer message correction does not change call routing or server business logic. Owner reports RC6 server activation success; installed modem upgrade still needs acceptance.

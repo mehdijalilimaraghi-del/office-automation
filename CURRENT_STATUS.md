@@ -1,3 +1,11 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+Read owner diagnostic: administrator=true, stage=completed, success=true, cleanup_error=null; destination probe operations all passed. Generic Program Files write denial is not reproduced by the independent probe. Installer code could mask original extraction/activation error with finally cleanup failure; RC7.2 preserves/logs original error plus separate rollback/cleanup diagnostics. SetupTrace records version/process/admin/SID/phase/target/exception; report launcher collects newest setup log into existing shared RC folder. Exact RC7.2 installer integrity/upgrade/rollback/DPAPI-readback/uninstall and simulated-failure stage/admin/stack logging tests pass; collector accepts current logs and rejects stale logs. Package SHA256 A97BE5DAB78E66C3005EF9B0AE90FD6D4EB22C39712A55F81BE97249FCC06D2B. Actual modem installation still unverified.
+
+## Program Files access failure under investigation — 2026-12-03
+
+Owner reports access denied at Telephony.install-new-GUID during modem install after prior PBX stop guidance. Exact failure stage, effective elevated token and destination ACL remain unverified; do not assume denied UAC or change ACL/security policy. Delivered Check-InstallerAccess.ps1/cmd as diagnostic artifacts in existing RC folder; same-SID elevated worker probes create/write/rename/delete only its own tiny GUID folder under Program Files/OfficeAutomation, reads ACL and writes a local/shared JSON report. Temporary-root self-test passed. Await owner execution on modem PC; product code unchanged in this investigation.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 Owner reports server activation succeeded (no new activation log or independent health evidence supplied). On modem PC, UAC was accepted but RC7 refused active PBX; install did not complete. RC7.1 corrects misleading parent error, adds pre-elevation engine check and Persian guidance. Stop-TelephonyForUpdate helper delivered in existing shared folder; native isolated test passes normal stop, repeat check, credential retention and active/unknown-call refusal. Exact RC7.1 installer integrity/upgrade/rollback/DPAPI-readback/uninstall fixture passes; path validation passes. Package SHA256 B466FA9B5FEBB31013AB254ED0E2EA1373A6B5E991A41A35AEE2C01BF27B51D0. Real modem install acceptance pending.

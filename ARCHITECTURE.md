@@ -1,3 +1,7 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+SetupTrace writes per-run local InstallDiagnostics logs with process/version/admin/SID and exact verification/create/extract/backup/activation/registration phase. Extract wrapper records original exception; inner rollback logs separately and aggregate failure preserves both causes. Finally cleanup warnings no longer replace the original exception. Elevated worker already reports detailed error; parent avoids a duplicate generic dialog. Shared launcher runs installer interactively then Collect-InstallerLog copies newest setup log; no token/connection/audio contents are read.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 Installer checks EnsureRuntimeStopped before starting elevated worker and repeats runtime guard during extraction. WindowsInstall busy messages give Persian recovery instructions. Stop-TelephonyForUpdate resolves registered or legacy runtime, binds lab profile to process path/start ticks, validates call count, refuses active/unknown calls, then requests fsctl shutdown elegant and waits without forced termination.

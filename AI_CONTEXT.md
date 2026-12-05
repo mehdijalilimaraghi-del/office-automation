@@ -1,3 +1,7 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+Modem report install-access-f3c9671050dc45d6a0e0886b5889d06f.json confirms elevated same-account create/write/rename/delete under Program Files succeeded on2026-12-05; do not loosen ACL or assert elevation failure. RC7.2 adds exact installer-stage/token/error logging and preserves original exception through cleanup. Actual failing installer stage remains unverified until owner rerun.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 RC7 install blocked correctly because the previous PBX engine was still running. UAC approval was not the cause. Preflight now checks engine before elevation; Persian busy messages and generic child failure no longer mislabel every failure as denied elevation. Stop-TelephonyForUpdate uses owned profile/process checks, requires no active calls and sends graceful shutdown only.

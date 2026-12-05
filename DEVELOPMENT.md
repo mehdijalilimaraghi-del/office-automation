@@ -1,3 +1,7 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+RC7.2 Test-Installer verifies simulated activation error produces phase/token/stack log while retaining existing rollback/password/DPAPI/uninstall checks. Independent modem-side probe passed elevated create/write/rename/delete; actual installation failure is not reproduced locally. Product code changes are installer diagnostics/exception preservation only; no server routes, migration, dependencies or audio processing changed. Exact package integrity/upgrade/rollback/DPAPI-readback/uninstall and simulated-error phase/admin/stack logging fixture pass; report collector current/stale tests and script syntax checks pass. No actual modem install or UAC-path success claim.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 Test-StopForUpdate passes against isolated loopback native PBX and guarded fixtures: normal shutdown, idempotent already-stopped check, unchanged private state, active/null/negative-call-count refusal. Initial ad-hoc fixture import lacked explicit relative path; temporary test engine was then gracefully stopped and corrected loopback test passed. No owner engine stopped. Exact RC7.1 installer integrity/upgrade/rollback/DPAPI-readback/uninstall fixture and path validation pass; no backend/frontend business change in this delta.

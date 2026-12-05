@@ -15,7 +15,13 @@ Run-Checked $setup '--verify';Run-Checked $setup ('--test-extract "'+$root+'"');
 if(Test-Path (Join-Path $root 'Releases')){throw 'Version folders still created'}
 $preserved=Join-Path $root 'existing-user-state.txt';[IO.File]::WriteAllText($preserved,'preserve-me')
 $before=(Get-FileHash (Join-Path $root 'OfficeAutomation.Telephony.exe')).Hash
+$failureStart=[DateTime]::UtcNow
 Run-Checked $setup ('--test-fail-upgrade "'+$root+'"')
+$logRoot=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/InstallDiagnostics'
+$failureLog=Get-ChildItem -LiteralPath $logRoot -Filter 'setup-*.log' | Where-Object LastWriteTimeUtc -ge $failureStart | Where-Object {[IO.File]::ReadAllText($_.FullName).Contains('Simulated activation failure')} | Select-Object -First 1
+if(-not $failureLog){throw 'Original installer failure was not logged'}
+$failureText=[IO.File]::ReadAllText($failureLog.FullName)
+if($failureText -notmatch 'FAIL phase=' -or $failureText -notmatch 'administrator=' -or $failureText -notmatch 'System.IO.IOException'){throw 'Installer failure stage/token/stack incomplete'}
 if((Get-FileHash (Join-Path $root 'OfficeAutomation.Telephony.exe')).Hash -ne $before -or [IO.File]::ReadAllText($preserved) -ne 'preserve-me'){throw 'Failed activation did not restore existing installation'}
 Run-Checked (Join-Path $root 'OfficeAutomation.Telephony.exe') '--verify-runtime'
 $legacy=Join-Path $testHome 'office-setup-test-legacy';[void][IO.Directory]::CreateDirectory((Join-Path $legacy 'Releases/20261202123001-78d17e44'))

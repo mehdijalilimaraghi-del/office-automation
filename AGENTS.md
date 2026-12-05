@@ -1,3 +1,7 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+For installer access failures, separate effective elevation, destination ACL and exact failing operation. Preserve first exception before rollback/finally cleanup; record secondary failures separately. Do not change filesystem security from a generic access-denied message. Owner real-machine rerun is still required despite passing independent probe.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 When an upgrade refuses a running PBX, preserve the guard and distinguish this from UAC failure. Stop-TelephonyForUpdate must verify owned process/profile and no active calls, use graceful shutdown only and refuse unknown state. Do not silently stop the real modem engine or claim server health from a generic owner success message.

@@ -194,3 +194,5 @@ Watch-WaitingCall uses loopback read-only ESL snapshots of the bound office_mode
 RC7: WindowsInstall registered/Program Files destination and SID guard; Installer folder picker/elevated copy worker; Launcher elevated uninstall; Test-InstallPaths validation and registered-path diagnostic helpers.
 
 RC7.1: Installer pre-elevation runtime check; WindowsInstall Persian busy guidance; Stop-TelephonyForUpdate.ps1/cmd and Test-StopForUpdate owned engine/call-state guards.
+
+RC7.2: Setup/SetupTrace.cs + Installer.Extract/Core primary/secondary exception tracking; Setup/Test-Installer asserts diagnostic log; Install-Telephony-WithReport.cmd + Collect-InstallerLog.ps1 collects real-run report.

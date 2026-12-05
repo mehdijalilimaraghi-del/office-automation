@@ -1,3 +1,7 @@
+## RC7.2 installer failure diagnostics — 2026-12-05
+
+A failed installation must retain its original cause even when rollback or temporary-folder cleanup also fails. Provide one clear failure dialog and automatically collect the installer report through the shared launcher. Do not equate an independent filesystem probe or isolated upgrade test with success on the modem PC.
+
 ## RC7 update preflight and graceful stop — 2026-12-03
 
 Closing the modem desktop does not necessarily stop the PBX engine. Updates must explain this accurately, refuse active engines, and offer an explicit safe shutdown helper. Never present all elevated-worker errors as missing administrator approval; never force-terminate calls for installation.
