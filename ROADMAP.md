@@ -1,6 +1,6 @@
 ## Interrupted-call history and display timezone — 2026-12-05
 
-RC7.7 acceptance: publish tested server timezone/date-filter correction after explicit owner approval, update modem client for empty-message import fix, verify all-calls view for no-key/ringing/message abandonment and correct local times. Historical stored timestamps are not rewritten; mailbox tab remains restricted to actual playable messages.
+RC7.7 owner approved server publication: master b6794b6b, artifact 74a287355f522818cf00b3e16132a0d1a8973b83 delivered; server activation remains unverified. Acceptance: update modem client for empty-message import fix, verify all-calls view for no-key/ringing/message abandonment and correct local times. Historical stored timestamps are not rewritten; mailbox tab remains restricted to actual playable messages.
 
 ## Data-class caller identity capture — 2026-12-05
 
