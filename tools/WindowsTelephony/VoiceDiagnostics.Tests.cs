@@ -61,6 +61,7 @@ public sealed class DiagnosticFakePort : IVoicePort, IVoiceFlowControlPort
             case "AT+VGT=128": if(!RejectTransmitLevel && !IgnoreTransmitLevel)CurrentTransmitLevel="128";Enqueue(RejectTransmitLevel?"\r\nERROR\r\n":"\r\nOK\r\n");break;
             case "AT+VGT=0": if(!RejectTransmitRestore)CurrentTransmitLevel="0";Enqueue(RejectTransmitRestore?"\r\nERROR\r\n":"\r\nOK\r\n");break;
             case "ATI": Enqueue("\r\nLSI Test Fixture\r\nOK\r\n");break;
+            case "AT+FCLASS=0": configured=true;Enqueue("\r\nOK\r\n");break;
             case "AT+FCLASS?": Enqueue("\r\n0\r\nOK\r\n");break;
             case "AT+VSM=?": Enqueue("\r\n"+Formats+"\r\nOK\r\n");break;
             case "AT+VSM?": Enqueue(RejectFormatQuery ? "\r\nERROR\r\n" : "AT+VSM?\r\r\n" + CurrentFormat + (PartialFormatReply ? "\r\n" : "\r\nOK\r\n"));break;

@@ -94,14 +94,14 @@ public static class ModemGreetingChecks {
      string text=command.ToString().Trim();commands.Add(text);
      if(text.StartsWith("auth ")){send("Content-Type: command/reply\nReply-Text: +OK accepted\n\n");continue;}
      if(text.StartsWith("api uuid_transfer "))transferred=true;
-     string body=text.EndsWith(" sip_call_id")?(mismatch?"wrong":call):text.EndsWith(" current_application")?(transferred?"ivr":"park"):"+OK";
+     string body=text.EndsWith(" office_after_greeting")?"_undef_":text.EndsWith(" sip_call_id")?(mismatch?"wrong":call):text.EndsWith(" current_application")?(transferred?"ivr":"park"):"+OK";
      send("Content-Type: api/response\nContent-Length: "+body.Length+"\n\n"+body);
     }
    }
   });
-  try{using(var control=new GreetingCallControl(port,new string('a',48))){bool rejected=false;try{control.Open(channel,call,CancellationToken.None);if(!mismatch)control.BeginMenu(CancellationToken.None,false);}catch(IOException){rejected=true;}Check(rejected==mismatch,"Control dialog validation failed");}}
+  try{using(var control=new GreetingCallControl(port,new string('a',48))){bool rejected=false;string rejection="";try{control.Open(channel,call,CancellationToken.None);if(!mismatch)control.BeginMenu(CancellationToken.None,false);}catch(IOException error){rejected=true;rejection=error.Message;}Check(rejected==mismatch,"Control dialog validation failed; mismatch="+mismatch+"; rejection="+rejection);}}
   finally{listener.Stop();if(!server.Wait(5000))throw new Exception("Control fixture did not close");}
-  Check(commands.All(s=>s.StartsWith("auth ")||s=="api uuid_getvar "+channel+" sip_call_id"||s=="api uuid_getvar "+channel+" current_application"||s=="api uuid_transfer "+channel+" 9197 XML office_modem_menu"),"Unexpected controller command");
+  Check(commands.All(s=>s.StartsWith("auth ")||s=="api uuid_getvar "+channel+" sip_call_id"||s=="api uuid_getvar "+channel+" office_after_greeting"||s=="api uuid_getvar "+channel+" current_application"||s=="api uuid_transfer "+channel+" 9197 XML office_modem_menu"),"Unexpected controller command");
   Check(commands.Any(s=>s.Contains("uuid_transfer"))!=mismatch,"Mismatched dialog was transferred");
  }
 }

@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+VoiceSession.WaitForIncomingCall is shared by existing generic path and pre-voice class0 identity path. Incoming ICallerIdentityEndpoint enters data class, enables/reversibly snapshots CID, captures ring/identity, then enters class8 and configures existing audio. Outgoing setup remains unchanged. Cleanup restores audio in voice mode, CID in data mode, and original class. CallerIdReceptionClass safe report metadata records acquisition class.
+
 ## Caller-ID reception investigation — 2026-12-05
 
 Check-CallerIdReception.ps1/cmd is a standalone manual modem diagnostic, excluded from runtime installer. It compares FCLASS0/8, verifies VCID1 and original settings restoration, refuses auto-answer, and persists metadata only.

@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+Preserve confirmed data-before-voice CID ordering for incoming identity-aware sessions. Never compensate for missing class8 CID by increasing ring delay or altering approved audio processing. Keep caller privacy and reversible settings; trace acquisition class without caller content. Historical7.3/7.5 reception source equality is verified.
+
 ## Caller-ID reception investigation — 2026-12-05
 
 When real CID telemetry says record unseen, inspect acquisition rather than repeating display-only fixes. Desk-phone first-ring evidence does not justify simply extending answer delay. Diagnostic comparisons must preserve modem settings and never retain actual caller content.

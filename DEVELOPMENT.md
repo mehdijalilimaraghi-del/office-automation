@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+RC7.6 regression: CallerIdFakePort must emit caller records only in class0, never class8; verify caller number reaches endpoint and audio/cleanup continue. Cover idle cancellation and configuration/outgoing pause before voice setup. Generic fake modems must emit ring in data class independently from codec initialization. Greeting control fixture must answer existing office_after_greeting lookup with _undef_ and retain exact allowlist.
+
 ## Caller-ID reception investigation — 2026-12-05
 
 Caller-ID diagnostic: close telephone answering, run Check-CallerIdReception.cmd, make one outside call at each READY phase, hang up when prompted. It never answers. Verify restored=true and compare safe metadata; run -SelfTest without modem before delivery. No application source changed for this diagnostic.

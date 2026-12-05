@@ -15,7 +15,7 @@ public sealed class BridgeFakeModem : IVoicePort, IVoiceFlowControlPort
     private readonly Stopwatch clock = new Stopwatch();
     private VoiceDecoder playback = new VoiceDecoder();
     private bool pcm16Mode;
-    private bool configured, ringSent, duplex, transmitOnly;
+    private bool configured, ringReady, ringSent, duplex, transmitOnly;
     private readonly VoiceDecoder greetingPlayback = new VoiceDecoder();
     public byte[] GreetingPlayed { get { return greetingPlayback.Audio.ToArray(); } }
     private int frames,greetingFrames;public bool BargeIn;
@@ -30,7 +30,7 @@ public sealed class BridgeFakeModem : IVoicePort, IVoiceFlowControlPort
     public void Open() { }
     private void Generate()
     {
-        if (configured && !ringSent && buffer.Count == 0) { ringSent = true; buffer.Enqueue(16); buffer.Enqueue(82); }
+        if ((configured || ringReady) && !ringSent && buffer.Count == 0) { ringSent = true; buffer.Enqueue(16); buffer.Enqueue(82); }
         if (!duplex || transmitOnly) return;
         int ready = (int)(clock.ElapsedMilliseconds / 6);
         while (frames < ready)
@@ -57,6 +57,7 @@ public sealed class BridgeFakeModem : IVoicePort, IVoiceFlowControlPort
         switch (command)
         {
             case "ATI": Enqueue("\r\nSynthetic bridge modem\r\nOK\r\n"); break;
+            case "AT+FCLASS=0": ringReady=true;Enqueue("\r\nOK\r\n");break;
             case "AT+FCLASS?": Enqueue("\r\n0\r\nOK\r\n"); break;
             case "AT+VSM=?": Enqueue("\r\n0,\"Signed PCM\",16,0,8000,(0,122-148),0\r\n4,\"G.711U\",8,0,8000\r\nOK\r\n"); break;
             case "AT+VSM?": Enqueue("\r\n0,8000,128,0\r\nOK\r\n"); break;

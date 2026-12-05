@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+V4 RC7.6: deploy Windows client after exact-package validation, then owner verify first-ring caller number, name lookup, IVR/audio and second-call readiness. Server display fix from RC7.5 remains unchanged; do not require server redeploy solely for this client acquisition fix.
+
 ## Caller-ID reception investigation — 2026-12-05
 
 V4 caller-ID next evidence: compare data/voice reception using Check-CallerIdReception; desk-phone first-ring CID makes a longer production wait an unsupported remedy. Await physical report before changing acquisition.

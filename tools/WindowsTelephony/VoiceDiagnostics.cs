@@ -471,6 +471,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
         public string ErrorCode = "";
         public bool CallerIdEnabled, CallerIdRecordSeen, CallerIdNumberDetected;
         public int CallerIdWaitMilliseconds;
+        public string CallerIdReceptionClass="";
         public string HangupDetector = "";
         public bool RingDetected;
         public string RingSignal = "";
@@ -754,9 +755,30 @@ namespace OfficeAutomation.Telephony.Diagnostics
             if(result.LineOnHookConfirmed)result.LineReleaseError="";
         }
         private static int PhaseMilliseconds(long start) { return (int)Math.Ceiling((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency); }
+        private void WaitForIncomingCall(List<byte> ringInput) {
+                progress = "waiting_ring"; stage = "wait_for_incoming_call";
+                var ringWatch = Stopwatch.StartNew(); var ring = new RingDetector();Stopwatch callerWatch=null;
+                while (receiverMode || ringWatch.ElapsedMilliseconds < ringTimeout)
+                {
+                    stop.Token.ThrowIfCancellationRequested();
+                    if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=6500)break;
+                    if (port.Available > 0)
+                    {
+                        byte[] b = new byte[1]; port.Read(b, 0, 1);
+                        result.RingBytesObserved++;
+                        if (ringInput.Count < 4096) ringInput.Add(b[0]); else result.RingInputTruncated = true;
+                        ring.Feed(b[0]);callerId.Feed(b[0]);
+                        if(ring.Detected){result.RingDetected=true;result.RingSignal=ring.Signal;if(callerWatch==null)callerWatch=Stopwatch.StartNew();if(!callerIdEnabled||callerId.Complete)break;progress="identifying_caller";}
+                    }
+                    else { if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=6500)break;if(idlePauseRequested&&callerWatch==null)throw new OperationCanceledException();Thread.Sleep(10); }
+                }
+                result.CallerIdWaitMilliseconds=callerWatch==null?0:(int)callerWatch.ElapsedMilliseconds;
+                if (!result.RingDetected) throw new TimeoutException("incoming_call_timeout");
+        }
         private void Run()
         {
             Stopwatch streamClock = null;
+            bool dataCallerReception=outgoingNumber==null&&endpoint is ICallerIdentityEndpoint;
             VoiceDecoder decoder = new VoiceDecoder(true, pcm16);
             var ringInput = new List<byte>();
             try
@@ -769,6 +791,23 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 Match original = Regex.Match(classes, @"(?:^|[\r\n])\s*(?:\+FCLASS:\s*)?([0-9]+(?:\.[0-9]+)?)\s*(?:$|[\r\n])");
                 if (!original.Success) throw new InvalidOperationException("cannot_preserve_original_mode");
                 originalClass = original.Groups[1].Value;
+                // This modem delivers CID in data class, but suppresses it in voice class.
+                // Capture identity before switching to voice; keep the existing bounded wait.
+                if(dataCallerReception){
+                    stage="enter_caller_reception_class";changedMode=true;Command("AT+FCLASS=0",false,true);
+                    result.CallerIdReceptionClass="0";
+                    try{originalCallerId=CallerIdDetector.Mode(Exchange("AT+VCID?",Encoding.ASCII.GetBytes("AT+VCID?\r"),false,true,600));}catch(InvalidOperationException){}catch(TimeoutException){}
+                    if(originalCallerId=="1")callerIdEnabled=true;
+                    else if(originalCallerId.Length>0){
+                        string supported="";try{supported=Exchange("AT+VCID=?",Encoding.ASCII.GetBytes("AT+VCID=?\r"),false,true,600);}catch(InvalidOperationException){}catch(TimeoutException){}
+                        if(CallerIdDetector.SupportsFormatted(supported)){
+                            changedCallerId=true;Command("AT+VCID=1",false,true);
+                            if(CallerIdDetector.Mode(Command("AT+VCID?",false,true))!="1")throw new InvalidOperationException("caller_id_mode_not_confirmed");
+                            callerIdEnabled=true;
+                        }
+                    }
+                    WaitForIncomingCall(ringInput);
+                }
                 stage = "enter_voice_class";
                 changedMode = true; Command("AT+FCLASS=8", false, true);
                 stage = "read_supported_formats";
@@ -788,18 +827,6 @@ namespace OfficeAutomation.Telephony.Diagnostics
                 if (originalFlow.Length == 0) throw new InvalidOperationException("cannot_preserve_flow_control");
                 stage = "inspect_ring_settings";
                 ReadRingDiagnostics();
-                if(outgoingNumber==null&&endpoint is ICallerIdentityEndpoint){
-                    try{originalCallerId=CallerIdDetector.Mode(Exchange("AT+VCID?",Encoding.ASCII.GetBytes("AT+VCID?\r"),false,true,600));}catch(InvalidOperationException){}catch(TimeoutException){}
-                    if(originalCallerId=="1")callerIdEnabled=true;
-                    else if(originalCallerId.Length>0){
-                        string supported="";try{supported=Exchange("AT+VCID=?",Encoding.ASCII.GetBytes("AT+VCID=?\r"),false,true,600);}catch(InvalidOperationException){}catch(TimeoutException){}
-                        if(CallerIdDetector.SupportsFormatted(supported)){
-                            changedCallerId=true;Command("AT+VCID=1",false,true);
-                            if(CallerIdDetector.Mode(Command("AT+VCID?",false,true))!="1")throw new InvalidOperationException("caller_id_mode_not_confirmed");
-                            callerIdEnabled=true;
-                        }
-                    }
-                }
                 if (transmitLevel.HasValue)
                 {
                     stage = "read_transmit_level";
@@ -843,24 +870,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                         throw new InvalidOperationException("pcm16_format_not_confirmed");
                 }
                 if(outgoingNumber==null) {
-                progress = "waiting_ring"; stage = "wait_for_incoming_call";
-                var ringWatch = Stopwatch.StartNew(); var ring = new RingDetector();Stopwatch callerWatch=null;
-                while (receiverMode || ringWatch.ElapsedMilliseconds < ringTimeout)
-                {
-                    stop.Token.ThrowIfCancellationRequested();
-                    if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=6500)break;
-                    if (port.Available > 0)
-                    {
-                        byte[] b = new byte[1]; port.Read(b, 0, 1);
-                        result.RingBytesObserved++;
-                        if (ringInput.Count < 4096) ringInput.Add(b[0]); else result.RingInputTruncated = true;
-                        ring.Feed(b[0]);callerId.Feed(b[0]);
-                        if(ring.Detected){result.RingDetected=true;result.RingSignal=ring.Signal;if(callerWatch==null)callerWatch=Stopwatch.StartNew();if(!callerIdEnabled||callerId.Complete)break;progress="identifying_caller";}
-                    }
-                    else { if(callerWatch!=null&&callerWatch.ElapsedMilliseconds>=6500)break;if(idlePauseRequested&&callerWatch==null)throw new OperationCanceledException();Thread.Sleep(10); }
-                }
-                result.CallerIdWaitMilliseconds=callerWatch==null?0:(int)callerWatch.ElapsedMilliseconds;
-                if (!result.RingDetected) throw new TimeoutException("incoming_call_timeout");
+                if(!dataCallerReception)WaitForIncomingCall(ringInput);
                 }
                 stop.Token.ThrowIfCancellationRequested();
                 if (endpoint != null)
@@ -998,7 +1008,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                             }
                             catch (Exception exception) { result.CleanupError = exception.Message; }
                         }
-                        if(changedCallerId){Command("AT+VCID="+originalCallerId,false,false);if(CallerIdDetector.Mode(Command("AT+VCID?",false,false))!=originalCallerId)throw new InvalidOperationException("caller_id_restore_not_confirmed");}
+                        if(changedCallerId){if(dataCallerReception)Command("AT+FCLASS=0",false,false);Command("AT+VCID="+originalCallerId,false,false);if(CallerIdDetector.Mode(Command("AT+VCID?",false,false))!=originalCallerId)throw new InvalidOperationException("caller_id_restore_not_confirmed");}
                         if (changedMode && originalClass.Length > 0) Command("AT+FCLASS=" + originalClass, false, false);
                         result.CleanupConfirmed = result.CleanupError.Length == 0;
                     }

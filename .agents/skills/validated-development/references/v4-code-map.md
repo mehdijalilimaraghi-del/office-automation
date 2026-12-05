@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+RC7.6: VoiceDiagnostics.VoiceSession.WaitForIncomingCall and Run implement class0 ring/CID before class8; cleanup restores CID in class0. Start-ModemBridge projects CallerIdReceptionClass. CallerIdentity.Tests reproduces data-only CID and idle pauses; generic fake modems model data-ring independent of codec. ModemGreetingBridge.Tests updates stale office_after_greeting fixture only; production control unchanged.
+
 ## Caller name and number presentation — 2026-12-05
 
 RC7.5: Calls.vue sourceNumber renders incoming number beneath name in history and voicemail dialog. LocalSipAudioEndpoint.Open adds number to display header, leaving numeric identity unchanged. Test-CallerIdentityNative asserts complete displayed value. Start-ModemBridge report projects existing CallerIdEnabled/RecordSeen/NumberDetected/WaitMilliseconds.

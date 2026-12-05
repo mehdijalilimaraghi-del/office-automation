@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+Caller identity must be collected while the modem can deliver it. Verified device receives CID promptly in data mode and suppresses it in voice mode; transition to voice only after number/withheld report or bounded fallback, preserving normal no-CID call support.
+
 ## Caller-ID reception investigation — 2026-12-05
 
 Owner reports desk-phone CID on the first ring; caller-number acquisition should not add avoidable response delay. Do not mark the missing-modem-number case resolved by displaying names and numbers together.

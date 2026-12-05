@@ -1,3 +1,7 @@
+## Data-class caller identity capture — 2026-12-05
+
+RC7.6 root evidence: data-class0 receives CID117ms after first ring; voice-class8 receives no CID in the same manual comparison, restored=true. Incoming identity-aware sessions must collect ring/CID in class0 before voice setup; keep raw identity,6500ms ceiling and fallback. RC7.3 through7.5 acquisition source was identical; do not claim a reception-code regression introduced there.
+
 ## Caller-ID reception investigation — 2026-12-05
 
 RC7.5 real call13:30: CallerIdEnabled=true, RecordSeen=false, NumberDetected=false, wait6512ms. Desk phone displays CID on first ring per owner. Do not equate this with SIP rendering failure or extend the production wait without evidence.
