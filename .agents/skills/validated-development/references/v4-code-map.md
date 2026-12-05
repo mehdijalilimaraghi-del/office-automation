@@ -198,3 +198,5 @@ RC7.1: Installer pre-elevation runtime check; WindowsInstall Persian busy guidan
 RC7.2: Setup/SetupTrace.cs + Installer.Extract/Core primary/secondary exception tracking; Setup/Test-Installer asserts diagnostic log; Install-Telephony-WithReport.cmd + Collect-InstallerLog.ps1 collects real-run report.
 
 RC7.3: VoiceDiagnostics.VoiceSession ReadRingDiagnostics/LineSelection/ReleaseVoiceLine and result hook fields; VoiceDiagnostics.Tests fake line state/sticky/rejected cases. Real business-hours finding is Windows clock skew, not a schedule mapping change.
+
+RC7.4: Core PhoneIdentityService.normalize + LocalSipAudioEndpoint.CallerName; TelephonyHistory.Sync queue retry ordering; TelephonyConnection multipart status/directory status wrapper; CallHistoryTest/NativeCaller/History/VoicemailUpload/CallerDirectoryStatus tests.

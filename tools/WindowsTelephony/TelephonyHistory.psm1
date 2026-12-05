@@ -116,7 +116,7 @@ function Get-TelephonyCallHistory {
 function Sync-TelephonyCallHistory {
  [CmdletBinding()]param([string]$LabRoot,[Parameter(Mandatory=$true)][scriptblock]$Deliver,[string]$ExpectedBinding)
  $directory=Resolve-TelephonyHistoryRoot $LabRoot;$sent=0;$failed=0;$attempted=0
- foreach($file in Get-ChildItem -LiteralPath $directory -File -Filter '*.json'|Where-Object Name -Match '\A[a-f0-9-]{36}\.json\z'|Sort-Object Name){
+ foreach($file in Get-ChildItem -LiteralPath $directory -File -Filter '*.json'|Where-Object Name -Match '\A[a-f0-9-]{36}\.json\z'|Sort-Object @{Expression={$errorFile=$_.FullName+'.error.json';Assert-TelephonyHistoryPath $errorFile;if(Test-Path -LiteralPath $errorFile){(Get-Item -LiteralPath $errorFile).LastWriteTimeUtc}else{[DateTime]::MinValue}}},Name){
   $ackPath=$file.FullName+'.delivered.json';Assert-TelephonyHistoryPath $file.FullName;Assert-TelephonyHistoryPath $ackPath
   if(Test-Path -LiteralPath $ackPath){continue}
   if($file.Length -gt 16384){throw 'history_event_invalid'}
@@ -137,9 +137,9 @@ function Sync-TelephonyCallHistory {
    Write-TelephonyHistoryJson $ackPath @{record_id=[long]$ack.record_id;delivered_at=[DateTimeOffset]::UtcNow.ToString('o')};$sent++
    $errorPath=$file.FullName+'.error.json';Assert-TelephonyHistoryPath $errorPath;if(Test-Path -LiteralPath $errorPath){Remove-Item -LiteralPath $errorPath -Force}
   }catch{
-   $code='delivery_failed';if($_.Exception.Response){$status=[int]$_.Exception.Response.StatusCode;if($status -in @(401,403,409,422)){$code='delivery_http_'+$status}}
+   $code='delivery_failed';if($_.Exception.Message -match '\Ahistory_delivery_http_([45][0-9]{2})\z'){$code='delivery_http_'+$Matches[1]};if($_.Exception.Response){$status=[int]$_.Exception.Response.StatusCode;if($status -ge 400 -and $status -le 599){$code='delivery_http_'+$status}}
    Write-TelephonyHistoryJson ($file.FullName+'.error.json') @{error_code=$code;attempted_at=[DateTimeOffset]::UtcNow.ToString('o')}
-   $failed++;break
+   $failed++;continue
   } # Bounded retry; preserve every local report on any failure.
  }
  return [pscustomobject]@{delivered=$sent;failed=$failed}

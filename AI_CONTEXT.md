@@ -1,3 +1,7 @@
+## Bare-country caller matching and fair history delivery — 2026-12-05
+
+RC7.4 fixes bare configured country-prefix identity comparison in both PhoneIdentityService and LocalSipAudioEndpoint; domestic0, bare98, +98 and0098 map to one lookup identity without rewriting stored/raw call facts. Modem clock is still about8min behind; local admin is true but server net time read denied5, so do not repeat that failing sync command or weaken directory expiry. Manual Windows clock correction is pending. Live modem queue had25 records/19 acknowledgements and one failed voicemail blocking newer records. Preserve failed audio/events, use bounded fair retries and sanitized HTTP status; a reproducible voicemail multipart bug was found: encode booleans1/0, since literal true/false strings fail Laravel boolean validation.
+
 ## Clock skew and explicit voice-line release — 2026-12-05
 
 Business-hours issue on2026-12-05 is verified modem clock skew, not UTC config: modem08:31:10 versus development08:39:02; server clock agrees with development. Applied08:30-17:00/Asia/Tehran/days7,1,2,3,4 are correct; call at modem08:26 legitimately took closed route. Do not shift schedule to compensate. External caller timer staying active is distinct from SIP state; add explicit line deselection and supported +VLS query without claiming network-side release confirmed.

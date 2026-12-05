@@ -1,3 +1,7 @@
+## Bare-country caller matching and fair history delivery — 2026-12-05
+
+RC7.4 completes bare country-prefix matching and removes history starvation behind a failed voicemail; automated full-suite/exact-package validation passed; owner acceptance and approved server publication remain. Multipart true-string incompatibility is reproduced and fixed with1/0, including fax; verify live retries after update. Correct modem clock skew before directory acceptance. Server normalizer change requires explicit master/publication approval; preserve original records and current permissions.
+
 ## Clock skew and explicit voice-line release — 2026-12-05
 
 RC7.3 line-release correction: finish package validation, deliver modem update and verify actual external caller release using on-hook telemetry. Owner must correct modem clock skew; time/date and applied schedule must be checked before changing business-hours logic. Existing server release and migrations remain unchanged.

@@ -196,6 +196,20 @@ function Get-TelephonyConnectionBinding {
 }
 function Sync-TelephonyCallerDirectory {
  [CmdletBinding()]param([string]$DataRoot)
+ $root=Resolve-TelephonyConnectionRoot $DataRoot
+ try{
+  Sync-TelephonyCallerDirectoryCore -DataRoot $DataRoot
+  Write-TelephonyPrivateJson (Join-Path $root 'caller-directory-status.json') @{error_code=$null;checked_at=[DateTimeOffset]::UtcNow.ToString('o')}
+ }catch{
+  $code='caller_directory_failed'
+  if($_.Exception.Message -eq 'invalid_caller_directory'){$code='invalid_caller_directory'}
+  if($_.Exception.Response){$status=[int]$_.Exception.Response.StatusCode;if($status -ge 400 -and $status -le 599){$code='caller_directory_http_'+$status}}
+  try{Write-TelephonyPrivateJson (Join-Path $root 'caller-directory-status.json') @{error_code=$code;checked_at=[DateTimeOffset]::UtcNow.ToString('o')}}catch{}
+  throw
+ }
+}
+function Sync-TelephonyCallerDirectoryCore {
+ [CmdletBinding()]param([string]$DataRoot)
  $root=Resolve-TelephonyConnectionRoot $DataRoot;$file=Join-Path $root 'caller-directory.json';$binding=Get-TelephonyConnectionBinding -DataRoot $DataRoot
  if(Test-Path -LiteralPath $file){
   if(([IO.File]::GetAttributes($file) -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or (Get-Item -LiteralPath $file).Length -gt 1MB){throw 'invalid_caller_directory'}
@@ -241,7 +255,7 @@ function Send-TelephonyPrivateMultipart($Connection,$Payload,[hashtable]$Files,[
   [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
   $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Connection.token)
   $client.DefaultRequestHeaders.Accept.ParseAdd('application/json')
-  foreach($key in $Payload.Keys){$value=if($Payload[$key] -is [bool]){$Payload[$key].ToString().ToLowerInvariant()}else{[Convert]::ToString($Payload[$key],[Globalization.CultureInfo]::InvariantCulture)};$multipart.Add([Net.Http.StringContent]::new($value),$key)}
+  foreach($key in $Payload.Keys){$value=if($Payload[$key] -is [bool]){if($Payload[$key]){'1'}else{'0'}}else{[Convert]::ToString($Payload[$key],[Globalization.CultureInfo]::InvariantCulture)};$multipart.Add([Net.Http.StringContent]::new($value),$key)}
   foreach($kind in $Files.Keys){
    if($kind -notin @('audio','original','document')){throw 'private_upload_field_invalid'}
    $maximum=if($kind -eq 'audio'){4MB}else{20MB};if((Get-Item -LiteralPath $Files[$kind]).Length -gt $maximum){throw 'private_upload_too_large'}
@@ -250,7 +264,7 @@ function Send-TelephonyPrivateMultipart($Connection,$Payload,[hashtable]$Files,[
    $content.Headers.ContentType=[Net.Http.Headers.MediaTypeHeaderValue]::new($mime);$multipart.Add($content,$kind,$name)
   }
   $reply=$client.PostAsync([uri]::new($Connection.server,('telephony/agent/'+$Action)),$multipart).GetAwaiter().GetResult()
-  if(-not $reply.IsSuccessStatusCode){throw 'history_delivery_failed'}
+  if(-not $reply.IsSuccessStatusCode){throw ('history_delivery_http_'+[int]$reply.StatusCode)}
   $json=$reply.Content.ReadAsStringAsync().GetAwaiter().GetResult();if($json.Length -gt 16384){throw 'history_acknowledgement_invalid'}
   return $json|ConvertFrom-Json
  }finally{if($reply){$reply.Dispose()};$multipart.Dispose();$client.Dispose();$handler.Dispose()}

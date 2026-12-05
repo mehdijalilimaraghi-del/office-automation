@@ -1,3 +1,7 @@
+## Bare-country caller matching and fair history delivery — 2026-12-05
+
+Phone numbers in domestic, country-prefixed and international forms must match the same contact. Keep raw observed call number immutable and do not guess an identity for shared/ambiguous numbers. Failed voicemail/history remains locally durable and retryable; it must not prevent unrelated later calls reaching the server. Optional directory-sync failure remains separate from call/config availability; correct machine time is required for its short-lived validity. Shared file-upload forms encode consent/success booleans1/0.
+
 ## Clock skew and explicit voice-line release — 2026-12-05
 
 Business hours use the modem/PBX clock in configured timezone. An incorrect Windows clock must be corrected rather than changing valid user hours. Silence, SIP hangup and generic ATH OK do not independently prove PSTN clearing on the external phone. Voice line cleanup requests explicit on-hook, queries supported line state, retains fallback and distinguishes unverified hardware/network acceptance.

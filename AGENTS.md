@@ -1,3 +1,7 @@
+## Bare-country caller matching and fair history delivery — 2026-12-05
+
+Never fix caller matching by rewriting contacts or previously recorded raw call facts. Normalize equivalent country-code forms at lookup boundaries and retain ambiguity protection. Failed history must stay durable without starving unrelated later records; keep binding/ack/permissions and bounded attempts. Do not equate synthetic HTTP500 test with the actual production voicemail error. Use1/0 form booleans; never loosen explicit recording consent or directory expiry to mask clock skew.
+
 ## Clock skew and explicit voice-line release — 2026-12-05
 
 For hours/hangup reports, verify actual modem date/time/timezone/applied revision and recent call timestamp before changing logic. Never claim analog line is released from silence or generic OK alone. Keep explicit on-hook and supported query telemetry separate from caller network-clearing acceptance. Preserve ATH and unsupported-query fallback, and reject cleanup success on verified still-off-hook state.

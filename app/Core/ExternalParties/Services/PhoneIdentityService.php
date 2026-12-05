@@ -32,6 +32,11 @@ final class PhoneIdentityService
             return '+'.config('telephony.country_code', '98').substr($value, 1);
         }
 
+        $country = (string) config('telephony.country_code', '98');
+        if (str_starts_with($value, $country) && strlen($value) >= strlen($country) + 7) {
+            return '+'.$value;
+        }
+
         return $value;
     }
 

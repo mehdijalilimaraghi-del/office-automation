@@ -154,6 +154,18 @@ class CallHistoryTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles('telephony/voicemail'));
     }
 
+    public function test_multipart_voicemail_uses_numeric_boolean_form_fields(): void
+    {
+        $this->extension($this->user());
+        $data = $this->data($this->revision(), ['result' => 'voicemail', 'caller_selected_voicemail' => 'true']);
+        $this->completion($data, $this->wave())->assertUnprocessable()->assertJsonValidationErrors('caller_selected_voicemail');
+        $data['caller_selected_voicemail'] = '1';
+        $this->completion($data, $this->wave())->assertOk()->assertJsonPath('delivered', true);
+        $data['caller_selected_voicemail'] = '0';
+        $this->completion($data, $this->wave())->assertUnprocessable()->assertJsonValidationErrors('audio');
+        $this->assertDatabaseCount('telephony_call_records', 1);
+    }
+
     public function test_retry_is_idempotent_and_conflicts_do_not_overwrite_content_or_notify_again(): void
     {
         $owner = $this->user();
@@ -286,6 +298,9 @@ class CallHistoryTest extends TestCase
         $directory = app(\App\Core\ExternalParties\Services\PhoneIdentityService::class);
         $this->assertSame('+982112345678', $directory->normalize('۰۲۱ (۱۲۳۴) ۵۶۷۸'));
         $this->assertSame('+982112345678', $directory->normalize('0098 21 1234 5678'));
+        foreach (['09350001234', '989350001234', '+989350001234', '00989350001234', '۰۹۳۵۰۰۰۱۲۳۴'] as $variant) {
+            $this->assertSame('+989350001234', $directory->normalize($variant));
+        }
         $this->assertNull($directory->normalize('private'));
         $this->assertNull($directory->normalize('02112345678 / 02187654321'));
         $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'شرکت پاسخگو', 'phone' => '02112345678', 'status' => 'active']);
@@ -301,6 +316,9 @@ class CallHistoryTest extends TestCase
         $organization->update(['status' => 'inactive']);
         $this->assertSame('Duplicate', $directory->findUnique('02112345678')['name']);
         $this->assertNull($directory->findUnique(null));
+        $mobile = \App\Core\ExternalParties\Models\ExternalContact::query()->create(['external_organization_id' => $organization->id, 'name' => 'Mobile example', 'mobile' => '09350001234', 'status' => 'active']);
+        $organization->update(['status' => 'active']);
+        $this->assertSame($mobile->id, $directory->findUnique('989350001234')['id']);
     }
 
     public function test_inactive_users_and_disabled_module_cannot_read_or_upload(): void

@@ -1,3 +1,7 @@
+## Bare-country caller matching and fair history delivery — 2026-12-05
+
+PhoneIdentityService adds plus for bare configured country code with sufficient national digits; LocalSipAudioEndpoint normalizes directory keys and received lookup, omitting all canonical duplicates rather than guessing a name. Call facts remain raw. TelephonyHistory orders untried before oldest retry timestamp, continues after failure but retains max2 attempts; acknowledgements remain idempotent and source-binding checks unchanged. Shared multipart fields encode booleans as1/0, compatible with Laravel boolean validation without relaxing consent. Multipart errors propagate sanitized status and history records4xx/5xx. Caller directory sync wraps existing core with credential-free checked_at/error_code status; expiry/binding/revocation guards unchanged; correct modem clock is required.
+
 ## Clock skew and explicit voice-line release — 2026-12-05
 
 VoiceSession reads supported numeric VLS query at startup. ReleaseVoiceLine requests VLS=0 before mandatory ATH; confirms with VLS? when supported and retries query after ATH if needed. Verified nonzero state fails cleanup and existing catch drops DTR; unsupported query/deselection preserve generic ATH fallback. Result adds LineReleaseCommandAccepted/LineOnHookConfirmed/LineReleaseError. Audio DSP, codecs, timezone config and server routes are unchanged.

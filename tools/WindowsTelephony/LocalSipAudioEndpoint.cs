@@ -146,12 +146,18 @@ namespace OfficeAutomation.Telephony.Bridge
         public void SetCallerDirectory(IDictionary<string,string> entries,string countryCode){SetCallerDirectory(entries,countryCode,DateTimeOffset.UtcNow.AddMinutes(5));}
         public void SetCallerDirectory(IDictionary<string,string> entries,string countryCode,DateTimeOffset expiresAt){
             if(opened||disposed||entries==null||entries.Count>5000||!Regex.IsMatch(countryCode??"",@"\A[1-9][0-9]{0,2}\z"))throw new ArgumentException("Invalid caller directory");
-            var names=new Dictionary<string,string>(StringComparer.Ordinal);
-            foreach(var entry in entries){if(!Regex.IsMatch(entry.Key??"",@"\A\+?[0-9]{7,15}\z"))throw new ArgumentException("Invalid directory number");string name=Regex.Replace(entry.Value??"",@"[^\p{L}\p{M}\p{N} \u200c._()-]","").Trim();if(name.Length>100)name=name.Substring(0,100);if(name.Length>0)names.Add(entry.Key,name);}
-            lock(callerSync){callerNames=names;callerCountry=countryCode;callerExpiry=expiresAt;}
+            var names=new Dictionary<string,string>(StringComparer.Ordinal);var seen=new HashSet<string>(StringComparer.Ordinal);var ambiguous=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var entry in entries){if(!Regex.IsMatch(entry.Key??"",@"\A\+?[0-9]{7,15}\z"))throw new ArgumentException("Invalid directory number");string name=Regex.Replace(entry.Value??"",@"[^\p{L}\p{M}\p{N} \u200c._()-]","").Trim();if(name.Length>100)name=name.Substring(0,100);string canonical=CallerLookupNumber(entry.Key,countryCode);if(!seen.Add(canonical))ambiguous.Add(canonical);if(name.Length>0)names[canonical]=name;}
+            foreach(string number in ambiguous)names.Remove(number);lock(callerSync){callerNames=names;callerCountry=countryCode;callerExpiry=expiresAt;}
+        }
+        private static string CallerLookupNumber(string number,string country) {
+            if(number.StartsWith("00",StringComparison.Ordinal))return "+"+number.Substring(2);
+            if(number.StartsWith("0",StringComparison.Ordinal))return "+"+country+number.Substring(1);
+            if(number.StartsWith(country,StringComparison.Ordinal)&&number.Length>=country.Length+7)return "+"+number;
+            return number;
         }
         private string CallerName {
-            get{lock(callerSync){if(callerNumber.Length==0)return "";if(DateTimeOffset.UtcNow>=callerExpiry)return "ثبت نشده";string normalized=callerNumber;if(normalized.StartsWith("00",StringComparison.Ordinal))normalized="+"+normalized.Substring(2);else if(normalized.StartsWith("0",StringComparison.Ordinal))normalized="+"+callerCountry+normalized.Substring(1);string name;return callerNames.TryGetValue(normalized,out name)?name:"ثبت نشده";}}
+            get{lock(callerSync){if(callerNumber.Length==0)return "";if(DateTimeOffset.UtcNow>=callerExpiry)return "ثبت نشده";string normalized=CallerLookupNumber(callerNumber,callerCountry);string name;return callerNames.TryGetValue(normalized,out name)?name:"ثبت نشده";}}
         }
         public void SetCallerNumber(string number){if(opened||disposed)throw new InvalidOperationException("Caller identity must precede the dialog");if(number!=null&&!Regex.IsMatch(number,@"\A\+?[0-9]{3,20}\z"))throw new ArgumentException("Invalid caller number");callerNumber=number??"";}
         public string GreetingChannel { get; private set; }
