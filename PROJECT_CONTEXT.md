@@ -1,3 +1,7 @@
+## Clock skew and explicit voice-line release — 2026-12-05
+
+Business hours use the modem/PBX clock in configured timezone. An incorrect Windows clock must be corrected rather than changing valid user hours. Silence, SIP hangup and generic ATH OK do not independently prove PSTN clearing on the external phone. Voice line cleanup requests explicit on-hook, queries supported line state, retains fallback and distinguishes unverified hardware/network acceptance.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 A failed installation must retain its original cause even when rollback or temporary-folder cleanup also fails. Provide one clear failure dialog and automatically collect the installer report through the shared launcher. Do not equate an independent filesystem probe or isolated upgrade test with success on the modem PC.

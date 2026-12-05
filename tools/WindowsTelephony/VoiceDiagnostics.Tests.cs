@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +11,7 @@ public sealed class DiagnosticFakePort : IVoicePort, IVoiceFlowControlPort
     private readonly Queue<byte> input = new Queue<byte>();
     private bool configured, ringSent, duplex;
     public bool NoRing, RejectDuplex, RejectHangup, Released, Disposed, RejectFormatQuery, PartialFormatReply, ResidualAudioOnStop, RejectRingQueries;
+    public int LineSelection; public bool IgnoreLineDeselect, IgnoreHookReset, RejectLineDeselect;
     public string RingReply = "\r\nRING\r\n";
     public string CurrentFormat = "0,8000";
     public string Formats = "4,\"G.711U\",8,0,8000";
@@ -68,7 +69,10 @@ public sealed class DiagnosticFakePort : IVoicePort, IVoiceFlowControlPort
             case "AT+VSM=4,8000": configured=true; Enqueue("\r\nOK\r\n");break;
             case "AT+VTX": transmitOnlyData=true;duplex=!RejectTransmitOnly;Enqueue(RejectTransmitOnly?"\r\nERROR\r\n":"\r\nCONNECT\r\n");break;
             case "AT+VTR": transmitOnlyData=false;duplex=!RejectDuplex;Enqueue(RejectDuplex?"\r\nERROR\r\n":"\r\nCONNECT\r\n");break;
-            case "ATH": Enqueue(RejectHangup?"\r\nERROR\r\n":"\r\nOK\r\n");break;
+            case "AT+VLS?": Enqueue("\r\n+VLS: "+LineSelection+"\r\nOK\r\n");break;
+            case "AT+VLS=1": LineSelection=1;Enqueue("\r\nOK\r\n");break;
+            case "AT+VLS=0": if(!IgnoreLineDeselect&&!RejectLineDeselect)LineSelection=0;Enqueue(RejectLineDeselect?"\r\nERROR\r\n":"\r\nOK\r\n");break;
+            case "ATH": if(!RejectHangup&&!IgnoreHookReset)LineSelection=0;Enqueue(RejectHangup?"\r\nERROR\r\n":"\r\nOK\r\n");break;
             default: Enqueue("\r\nOK\r\n");break;
         }
     }
@@ -143,6 +147,11 @@ public static class VoiceDiagnosticChecks
             var port=new DiagnosticFakePort();var session=new VoiceSession(port,folder,300,200);session.Start();Finish(session);
             Check(session.Result.Status=="captured" && session.Result.CleanupConfirmed && session.Result.ReceivedSamples>0,"simulated duplex capture");
             Check(!session.Result.CompatibleForNextStep,"fixture never certifies real hardware");
+            Check(session.Result.LineReleaseCommandAccepted&&session.Result.LineOnHookConfirmed&&port.Commands.IndexOf("AT+VLS=0")<port.Commands.IndexOf("ATH"),"physical voice line deselected and queried before generic hangup");
+            var sticky=new DiagnosticFakePort{IgnoreLineDeselect=true,IgnoreHookReset=true};var stuck=new VoiceSession(sticky,folder,300,200);stuck.Start();Finish(stuck);
+            Check(!stuck.Result.CleanupConfirmed&&!stuck.Result.LineOnHookConfirmed&&sticky.Released&&stuck.Result.CleanupError=="line_still_off_hook","OK replies cannot certify a line still off hook");
+            var fallback=new DiagnosticFakePort{RejectLineDeselect=true};var alternate=new VoiceSession(fallback,folder,300,200);alternate.Start();Finish(alternate);
+            Check(alternate.Result.CleanupConfirmed&&alternate.Result.LineOnHookConfirmed&&fallback.Commands.Contains("ATH"),"generic hangup remains available when voice deselect is rejected");
             Check(port.Commands.Contains("AT+VSM=0,8000") && port.Commands.Contains("AT+IFC=2,2") && port.Commands.Contains("AT+FCLASS=0"),"restore original settings");
             Check(port.Disposed && !port.Commands.Exists(c=>c.StartsWith("ATD")),"no outbound dialing");
             byte[] wave=File.ReadAllBytes(session.RecordingPath);
@@ -185,7 +194,7 @@ public static class VoiceDiagnosticChecks
             for(int i=0;i<400 && session.Progress!="streaming" && !session.Completed;i++)Thread.Sleep(5);
             session.Cancel();Finish(session);
             Check(session.Result.Cancelled && session.Result.DuplexStarted && session.Result.CleanupConfirmed && streaming.Commands.Contains("ATH"),"streaming cancellation restores and hangs up");
-            return "PASS: settings snapshots, raw/partial/rejected traces, codec/framing/WAV/acceptance gates and fourteen simulated session outcomes; no real port opened.";
+            return "PASS: settings snapshots, raw/partial/rejected traces, codec/framing/WAV/acceptance gates explicit on-hook verification and simulated session outcomes; no real port opened.";
         } finally { foreach(string file in Directory.GetFiles(folder))File.Delete(file);Directory.Delete(folder); }
     }
 }

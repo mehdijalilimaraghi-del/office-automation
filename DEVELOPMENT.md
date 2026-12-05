@@ -1,3 +1,7 @@
+## Clock skew and explicit voice-line release — 2026-12-05
+
+RC7.3 fake modem models actual VLS selection, ignored deselection/ATH and rejected deselection. Tests assert VLS-before-ATH, numeric on-hook confirmation, generic fallback and no cleanup success when commands return OK but line stays off hook. Test-Audio, BridgeLifecycle, CallerIdentity and IncomingReceiver with pinned DSP pass; initial receiver invocation omitted required DspDirectory and was corrected before passing. Two native PBX Receiver/local greeting/barge-in/waiting calls pass in isolation. No physical line opened by tests; exact installer integrity/upgrade/rollback/DPAPI-readback/uninstall fixture passes. OutgoingCall, OutgoingReplay and FaxLineRuntime regressions pass. Packed source hash matches.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 RC7.2 Test-Installer verifies simulated activation error produces phase/token/stack log while retaining existing rollback/password/DPAPI/uninstall checks. Independent modem-side probe passed elevated create/write/rename/delete; actual installation failure is not reproduced locally. Product code changes are installer diagnostics/exception preservation only; no server routes, migration, dependencies or audio processing changed. Exact package integrity/upgrade/rollback/DPAPI-readback/uninstall and simulated-error phase/admin/stack logging fixture pass; report collector current/stale tests and script syntax checks pass. No actual modem install or UAC-path success claim.

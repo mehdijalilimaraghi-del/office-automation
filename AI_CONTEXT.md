@@ -1,3 +1,7 @@
+## Clock skew and explicit voice-line release — 2026-12-05
+
+Business-hours issue on2026-12-05 is verified modem clock skew, not UTC config: modem08:31:10 versus development08:39:02; server clock agrees with development. Applied08:30-17:00/Asia/Tehran/days7,1,2,3,4 are correct; call at modem08:26 legitimately took closed route. Do not shift schedule to compensate. External caller timer staying active is distinct from SIP state; add explicit line deselection and supported +VLS query without claiming network-side release confirmed.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 Modem report install-access-f3c9671050dc45d6a0e0886b5889d06f.json confirms elevated same-account create/write/rename/delete under Program Files succeeded on2026-12-05; do not loosen ACL or assert elevation failure. RC7.2 adds exact installer-stage/token/error logging and preserves original exception through cleanup. Actual failing installer stage remains unverified until owner rerun.

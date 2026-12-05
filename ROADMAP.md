@@ -1,3 +1,7 @@
+## Clock skew and explicit voice-line release — 2026-12-05
+
+RC7.3 line-release correction: finish package validation, deliver modem update and verify actual external caller release using on-hook telemetry. Owner must correct modem clock skew; time/date and applied schedule must be checked before changing business-hours logic. Existing server release and migrations remain unchanged.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 Finish exact-package validation of RC7.2 installer diagnostics and await one real installer run through Install-Telephony-WithReport.cmd. Independent elevated filesystem probe passed; root cause of original access-denied installation remains unverified. Keep original install/rollback/credentials guards and existing server release untouched.

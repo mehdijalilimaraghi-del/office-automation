@@ -1,3 +1,7 @@
+## Clock skew and explicit voice-line release — 2026-12-05
+
+VoiceSession reads supported numeric VLS query at startup. ReleaseVoiceLine requests VLS=0 before mandatory ATH; confirms with VLS? when supported and retries query after ATH if needed. Verified nonzero state fails cleanup and existing catch drops DTR; unsupported query/deselection preserve generic ATH fallback. Result adds LineReleaseCommandAccepted/LineOnHookConfirmed/LineReleaseError. Audio DSP, codecs, timezone config and server routes are unchanged.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 SetupTrace writes per-run local InstallDiagnostics logs with process/version/admin/SID and exact verification/create/extract/backup/activation/registration phase. Extract wrapper records original exception; inner rollback logs separately and aggregate failure preserves both causes. Finally cleanup warnings no longer replace the original exception. Elevated worker already reports detailed error; parent avoids a duplicate generic dialog. Shared launcher runs installer interactively then Collect-InstallerLog copies newest setup log; no token/connection/audio contents are read.

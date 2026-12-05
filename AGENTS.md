@@ -1,3 +1,7 @@
+## Clock skew and explicit voice-line release — 2026-12-05
+
+For hours/hangup reports, verify actual modem date/time/timezone/applied revision and recent call timestamp before changing logic. Never claim analog line is released from silence or generic OK alone. Keep explicit on-hook and supported query telemetry separate from caller network-clearing acceptance. Preserve ATH and unsupported-query fallback, and reject cleanup success on verified still-off-hook state.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 For installer access failures, separate effective elevation, destination ACL and exact failing operation. Preserve first exception before rollback/finally cleanup; record secondary failures separately. Do not change filesystem security from a generic access-denied message. Owner real-machine rerun is still required despite passing independent probe.

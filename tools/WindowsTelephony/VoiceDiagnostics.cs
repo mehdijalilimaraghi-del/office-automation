@@ -479,6 +479,8 @@ namespace OfficeAutomation.Telephony.Diagnostics
         public bool RingInputTruncated;
         public bool Answered;
         public bool DuplexStarted;
+        public bool LineReleaseCommandAccepted, LineOnHookConfirmed;
+        public string LineReleaseError = "";
         public bool BridgeStarted;
         public string EndReason = "";
         public bool CleanupConfirmed;
@@ -608,7 +610,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
         private readonly VoiceDigitDetector digitDetector;
         private volatile string progress = "ready";
         private string stage = "open_port";
-        private bool opened, changedMode, duplex, transmitOnly, answerAttempted;
+        private bool opened, changedMode, duplex, transmitOnly, answerAttempted, lineSelectionQuerySupported;
         private string originalClass = "", originalFormat = "", originalFlow = "";
         public string Progress { get { return progress; } }
         public bool Started { get { return worker != null; } }
@@ -728,10 +730,28 @@ namespace OfficeAutomation.Telephony.Diagnostics
             // Read-only queries: unsupported settings must not prevent an otherwise valid test.
             foreach (string query in new[] { "AT+VEM?", "AT+VDR?", "AT+VLS?" })
             {
-                try { Command(query, false, true); }
+                try { string reply=Command(query, false, true);if(query=="AT+VLS?")lineSelectionQuerySupported=LineSelection(reply).HasValue; }
                 catch (InvalidOperationException) { }
                 catch (TimeoutException) { }
             }
+        }
+        private static int? LineSelection(string reply) {
+            var matches=Regex.Matches(reply,@"(?:^|[\r\n])(?:\+VLS:[ \t]*)?([0-9]{1,2})[ \t]*(?=[\r\n]|$)");
+            return matches.Count==1?(int?)Int32.Parse(matches[0].Groups[1].Value,CultureInfo.InvariantCulture):null;
+        }
+        private void ReleaseVoiceLine() {
+            try{Command("AT+VLS=0",false,false);result.LineReleaseCommandAccepted=true;}catch(Exception error){result.LineReleaseError=error.Message;}
+            if(result.LineReleaseCommandAccepted&&lineSelectionQuerySupported){
+                try{result.LineOnHookConfirmed=LineSelection(Command("AT+VLS?",false,false))==0;}catch(Exception error){result.LineReleaseError=error.Message;}
+            }
+            // ATH remains mandatory even if explicit voice deselection/query is unsupported.
+            Command("ATH",false,false);
+            if(!result.LineOnHookConfirmed&&lineSelectionQuerySupported){
+                try{int? selection=LineSelection(Command("AT+VLS?",false,false));result.LineOnHookConfirmed=selection==0;if(selection.HasValue&&selection.Value!=0)throw new InvalidOperationException("line_still_off_hook");}
+                catch(InvalidOperationException error){if(error.Message=="line_still_off_hook")throw;result.LineReleaseError=error.Message;}
+                catch(TimeoutException error){result.LineReleaseError=error.Message;}
+            }
+            if(result.LineOnHookConfirmed)result.LineReleaseError="";
         }
         private static int PhaseMilliseconds(long start) { return (int)Math.Ceiling((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency); }
         private void Run()
@@ -963,7 +983,7 @@ namespace OfficeAutomation.Telephony.Diagnostics
                     {
                         if (transmitOnly) Exchange("<DLE><ETX>", new byte[] { 16, 3 }, false, false);
                         if (duplex) Exchange("<DLE>^", new byte[] { 16, 94 }, false, false);
-                        if (answerAttempted) Command("ATH", false, false);
+                        if (answerAttempted) ReleaseVoiceLine();
 
                         if (changedMode && originalFormat.Length > 0) Command("AT+VSM=" + originalFormat, false, false);
                         if (originalFlow.Length > 0) Command("AT+IFC=" + originalFlow, false, false);
