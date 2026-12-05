@@ -1,3 +1,7 @@
+## Owner reports successful RC7.2 modem installation — 2026-12-05
+
+Owner confirms this installation attempt succeeded. No setup-report-*.log was found in the shared RC folder at the follow-up check; this is owner-reported acceptance, not independent activation/log verification. Original Program Files access-denied cause remains unconfirmed; do not infer which change resolved it. Real call acceptance remains: waiting audio, number/formatted name, no-answer voicemail prompt/recording, external hangup timing, and user-login startup. Source/audio/server code unchanged in this follow-up.
+
 ## RC7.2 installer failure diagnostics — 2026-12-05
 
 Read owner diagnostic: administrator=true, stage=completed, success=true, cleanup_error=null; destination probe operations all passed. Generic Program Files write denial is not reproduced by the independent probe. Installer code could mask original extraction/activation error with finally cleanup failure; RC7.2 preserves/logs original error plus separate rollback/cleanup diagnostics. SetupTrace records version/process/admin/SID/phase/target/exception; report launcher collects newest setup log into existing shared RC folder. Exact RC7.2 installer integrity/upgrade/rollback/DPAPI-readback/uninstall and simulated-failure stage/admin/stack logging tests pass; collector accepts current logs and rejects stale logs. Package SHA256 A97BE5DAB78E66C3005EF9B0AE90FD6D4EB22C39712A55F81BE97249FCC06D2B. Actual modem installation still unverified.
