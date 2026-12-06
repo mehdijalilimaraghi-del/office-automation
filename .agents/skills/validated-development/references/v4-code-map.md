@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+RC7.8: TelephonyHistory.Get-TelephonyHistoryStamp -> TelephonyDesktop.Request-TelephonyDesktopHistory -> Invoke-TelephonyOperation DeliverHistory. Test-TelephonyDesktop/HistoryDeliveryOperation/TelephonyHistory cover scheduling, worker isolation and durable facts. Check-CallerIdParser.ps1/cmd is standalone manual diagnostic with derived VoiceDiagnostics decoder artifact; no duplicate source tracked.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 RC7.7: CallRecordController index uses telephone display zone and local-day-to-storage filter conversion; CallHistoryTest adds interrupted-call/admin listing and UTC/Tehran boundary coverage. TelephonyHistory Import-TelephonyCallHistory preserves facts across empty/invalid voicemail, Test-TelephonyHistory covers seven stage/file outcomes and replay. No schema/permissions/API change.

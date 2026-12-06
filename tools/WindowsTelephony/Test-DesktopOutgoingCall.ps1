@@ -7,6 +7,7 @@ $pbx=if(Test-Path -LiteralPath (Join-Path $RuntimeDirectory 'PbxLab.psm1')){$Run
 Import-Module (Join-Path $pbx 'PbxLab.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RuntimeDirectory 'TelephonyLineRuntime.psm1') -Force -DisableNameChecking
 Add-Type -Path @((Join-Path $RuntimeDirectory 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'VoiceDiagnostics.Tests.cs'),(Join-Path $RuntimeDirectory 'LocalSipAudioEndpoint.cs'),(Join-Path $RuntimeDirectory 'ModemGreetingBridge.cs'),(Join-Path $RuntimeDirectory 'GreetingPrompt.cs'),(Join-Path $RuntimeDirectory 'GreetingModeComparison.cs'),(Join-Path $RuntimeDirectory 'ModemLineEcho.cs'),(Join-Path $RuntimeDirectory 'OutboundPbxControl.cs'),(Join-Path $PSScriptRoot 'PbxLab/tests/NativeSipSmoke.cs'),(Join-Path $PSScriptRoot 'PbxLab/tests/NativeOutgoingCall.cs'))
+Import-Module (Join-Path $RuntimeDirectory 'TelephonyDesktop.psm1') -Force -DisableNameChecking
 $root=Join-Path $env:TEMP ('office-desktop-outbound-'+[guid]::NewGuid().ToString('N'));$LabRoot=$root
 $run=$null;$form=$null;$timer=$null
 $global:DesktopTrialPorts=[Collections.Generic.List[object]]::new()

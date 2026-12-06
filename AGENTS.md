@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+Do not infer analog disconnect latency from CDR-end-to-upload delay. Keep delivery off GUI thread, single-operation guards and periodic retry. Do not reduce settings poll interval globally to hide delivery latency. Physical CID remains unconfirmed despite class0; compare exact decoder before changing parsing. Keep current disabled SIP REFER policy until owner approves a controlled implementation; do not silently enable profile-wide transfer.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 For missing-call reports compare CDR, durable JSON, exact .json.delivered.json receipts, server visibility and date/time filters separately. Do not broaden access to resolve display bugs. Keep malformed/empty voicemail from suppressing call facts without uploading invalid audio, deleting originals or loosening consent; never repair local display by rewriting historical UTC facts.

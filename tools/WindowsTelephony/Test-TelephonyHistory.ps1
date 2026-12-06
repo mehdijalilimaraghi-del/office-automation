@@ -18,9 +18,13 @@ try{
  $directory=Join-Path $root 'log/cdr-csv';[void][IO.Directory]::CreateDirectory($directory);$path=Join-Path $directory 'Master.csv'
  $id=[guid]::NewGuid().ToString('D');$now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();$revision='a'*64
  $line="$id|$revision|1001|1002||$($now-30)|$now|$($now-20)|NORMAL_CLEARING|||"
+ Assert (-not(Get-TelephonyHistoryStamp $root)) 'Absent CDR file produced a change hint'
  [IO.File]::WriteAllText($path,$line,[Text.Encoding]::ASCII)
+ $partialStamp=Get-TelephonyHistoryStamp $root
+ Assert ([bool]$partialStamp -and $partialStamp -eq (Get-TelephonyHistoryStamp $root)) 'Stable CDR metadata changed spuriously'
  Assert ((Import-TelephonyCallHistory $root).imported -eq 0) 'Partial row was acknowledged'
  [IO.File]::AppendAllText($path,"`n",[Text.Encoding]::ASCII)
+ Assert ($partialStamp -ne (Get-TelephonyHistoryStamp $root)) 'Completed CDR row did not produce a new hint'
  Assert ((Import-TelephonyCallHistory $root).imported -eq 1) 'Completed row was not imported'
  $record=@(Get-TelephonyCallHistory $root)[0]
  Assert ($record.external_id -eq $id -and $record.result -eq 'answered' -and $record.connected_seconds -eq 20 -and $record.configuration_revision -eq $revision) 'Call facts/ownership revision were corrupted'

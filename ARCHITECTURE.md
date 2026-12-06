@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+Get-TelephonyHistoryStamp reads only local active CDR metadata under existing path guards. Desktop samples the stamp, queues one background DeliverHistory on change and keeps pending changes while other operations run. Invoke-TelephonyOperation imports and delivers call/fax facts then returns before configuration sync; local History never uploads. Existing15s retry/config sync and media coordinator remain active. No public API/schema changes.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 CallRecordController uses config(telephony.timezone) for display and local-day boundaries, converted to config(app.timezone) for SQL comparison. CallCompletionService storage/serialization and permissions stay unchanged. TelephonyHistory catches only history_audio_invalid around recording validation, keeps source file, persists non-audio call fact and continues; unrelated I/O/security errors still propagate.

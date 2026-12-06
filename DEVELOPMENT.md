@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+Validate Desktop immediate-history scheduling, unchanged stamps, changes during active jobs, closing/maintenance/disconnected/local guards. Actual worker-body fixture ensures DeliverHistory sends without settings polling/apply and History never sends. History fixture verifies absent/stable/partial/completed CDR hints. Check-CallerIdParser -SelfTest compiles exact decoder; manual one-call report stores only decoder hash, timing and boolean detection outcomes. Read-only Collect-VentaCallerIdSettings whitelist rejects dialled/caller numbers and credentials; it does not establish actual active init when only template candidates are found.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 CallHistoryTest covers administrator listing/idempotent ingestion of abandoned/null-target, missed and empty-message failures; no fake recording is required. Timezone fixture uses UTC storage versus Tehran day boundaries. Test-TelephonyHistory reproduces zero-byte recorder failure before fix, and verifies malformed audio cannot block later calls while valid consented WAV remains attachable. Do not equate this reproduction with evidence all observed missing calls hit that error.

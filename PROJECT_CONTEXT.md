@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+Call-history upload should start after PBX completion facts are flushed, independent of slower settings polling. A call-list delivery delay must be distinguished from actual remote-hangup detection and page refresh. Existing system currently disables user-initiated live-call transfer; no capability should be advertised as available until configured and tested.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 An incoming call remains a call when the caller leaves during the greeting, ringing or voicemail offer. Main administrator must see these in all calls without a recording; mailbox view continues to contain playable messages only. Display and selected dates use the telephone business timezone, independent of database timezone.

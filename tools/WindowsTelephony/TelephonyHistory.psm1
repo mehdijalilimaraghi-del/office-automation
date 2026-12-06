@@ -118,6 +118,15 @@ function Import-TelephonyCallHistory {
  }
  return [pscustomobject]@{imported=$processed;rejected=$rejected}
 }
+function Get-TelephonyHistoryStamp([string]$LabRoot){
+ if(-not $LabRoot){$LabRoot=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/PbxLab'}
+ try{
+  $path=Join-Path $LabRoot 'log/cdr-csv/Master.csv';Assert-TelephonyHistoryPath $path
+  if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return ''}
+  $file=Get-Item -LiteralPath $path
+  return ('{0}:{1}:{2}' -f $file.CreationTimeUtc.Ticks,$file.LastWriteTimeUtc.Ticks,$file.Length)
+ }catch{return ''} # An unavailable optional hint never interrupts telephone reception; periodic sync still retries.
+}
 function Get-TelephonyCallHistory {
  [CmdletBinding()]param([string]$LabRoot,[ValidateRange(1,500)][int]$Limit=100)
  $directory=Resolve-TelephonyHistoryRoot $LabRoot
@@ -209,4 +218,4 @@ function Show-TelephonyCallHistory {
  $script:HistoryUi=@{form=$form;root=$LabRoot;grid=$grid;search=$search;message=$message;listen=$listen;player=$null;stream=$null};$search.Add_TextChanged({Update-TelephonyHistoryView});$grid.Add_SelectionChanged({Update-TelephonyHistorySelection});$form.Add_Shown({Update-TelephonyHistoryView})
  try{[void]$form.ShowDialog($Owner)}finally{if($script:HistoryUi.player){$script:HistoryUi.player.Stop();$script:HistoryUi.player.Dispose();$script:HistoryUi.stream.Dispose()};$script:HistoryUi=$null;$form.Dispose()}
 }
-Export-ModuleMember -Function Show-TelephonyCallHistory,Import-TelephonyCallHistory,Get-TelephonyCallHistory,Sync-TelephonyCallHistory
+Export-ModuleMember -Function Get-TelephonyHistoryStamp,Show-TelephonyCallHistory,Import-TelephonyCallHistory,Get-TelephonyCallHistory,Sync-TelephonyCallHistory

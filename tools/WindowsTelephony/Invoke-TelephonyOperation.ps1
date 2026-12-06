@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','FaxAuthorize','LocalFaxPrepare')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject)
+param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','DeliverHistory','FaxAuthorize','LocalFaxPrepare')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConfiguration.psm1') -DisableNameChecking
@@ -17,7 +17,7 @@ try{
   [pscustomobject]@{success=$true;action=$Action;dispatch=$dispatch;connection=$null;pbx=$null;error_code=$null};return
  }
  $profileRoot=if($LabRoot){$LabRoot}else{Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/PbxLab'}
- if($Action -in @('History','Sync') -and (Test-Path -LiteralPath (Join-Path $profileRoot 'lab-state.json'))){
+ if($Action -in @('History','DeliverHistory','Sync') -and (Test-Path -LiteralPath (Join-Path $profileRoot 'lab-state.json'))){
   Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
   $history=Import-TelephonyCallHistory -LabRoot $LabRoot
   Import-Module (Join-Path $PSScriptRoot 'TelephonyFax.psm1') -DisableNameChecking
@@ -25,6 +25,7 @@ try{
   if($Action -eq 'History'){[pscustomobject]@{success=$true;action=$Action;history=$history;connection=$null;pbx=$null;error_code=$null};return}
   $delivery=Send-TelephonyCallHistory -DataRoot $DataRoot -LabRoot $LabRoot
   $faxDelivery=Send-TelephonyFaxHistory -DataRoot $DataRoot -LabRoot $LabRoot
+  if($Action -eq 'DeliverHistory'){[pscustomobject]@{success=$true;action=$Action;history=$history;delivery=$delivery;connection=$null;pbx=$null;error_code=$null};return}
  }
  if($Action -eq 'LocalApply'){
   $applied=Apply-TelephonyConfiguration -LabRoot $LabRoot -EngineDirectory $EngineDirectory -DataRoot $DataRoot -LocalConfigurationPath $LocalConfigurationPath

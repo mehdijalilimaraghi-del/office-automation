@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+2026-12-06: recent caller-ID reports still show class0/enabled but no CID record. Do not claim RC7.6 acquisition solved physical CID. Single-call Check-CallerIdParser confirmed neither production nor manual observer receives CID in confirmed class0; desk phone and VentaFax show it. No caller content persisted. Active VentaFax Caller ID/AON settings remain needed; do not infer formatter bug from an empty stream. Measured end-to-ack delays3.7/13/15.5s include scheduled delivery, not proof of hangup-detection delay. Keep SIP disable-transfer=true pending explicit controlled transfer design.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 RC7.7: incomplete calls are valid facts without target/bridge/audio. Verify actual *.json.delivered.json receipts before claiming upload loss. Display/filter call times using telephony.timezone, keep app/database storage timezone and raw events unchanged. Empty/invalid voicemail attachment must not block durable call facts or later rows; preserve original recording and strict consent.

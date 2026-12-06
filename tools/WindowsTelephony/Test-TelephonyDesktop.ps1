@@ -29,6 +29,22 @@ $module=Get-Module TelephonyDesktop
  $run=New-Run;$script:Desktop=New-Context $run
  Start-TelephonyDesktopApply -Resume
  if(-not $run.desktopBusy -or -not $run.resumePending -or $script:Desktop.operation.action -ne 'Apply' -or $script:Desktop.start.Enabled){throw 'Idle apply must retain resume intent and disable duplicate starts'}
+ # A flushed CDR schedules delivery independently from the 15-second settings poll.
+ $run=New-Run;$script:Desktop=New-Context $run;$script:Desktop.metadata=@{connected=$true}
+ if(-not(Request-TelephonyDesktopHistory 'cdr-1') -or $script:Desktop.operation.action -ne 'DeliverHistory'){throw 'Changed call facts did not schedule immediate delivery'}
+ $script:Desktop.operation=$null
+ if(Request-TelephonyDesktopHistory 'cdr-1'){throw 'Unchanged facts scheduled repeated delivery'}
+ $script:Desktop.operation=@{action='Sync'}
+ if((Request-TelephonyDesktopHistory 'cdr-2') -or $script:Desktop.historyStamp -ne 'cdr-1'){throw 'Pending history overwrote active operation or consumed its change'}
+ $script:Desktop.operation=$null
+ if(-not(Request-TelephonyDesktopHistory 'cdr-2')){throw 'History arriving during an operation was lost'}
+ $script:Desktop.operation=$null;$run.wantClose=$true
+ if(Request-TelephonyDesktopHistory 'cdr-3'){throw 'Closing desktop scheduled another operation'}
+ $run.wantClose=$false;$run.desktopBusy=$true
+ if(Request-TelephonyDesktopHistory 'cdr-3'){throw 'Configuration maintenance was interrupted'}
+ $run.desktopBusy=$false;$script:Desktop.metadata.connected=$false
+ if(Request-TelephonyDesktopHistory 'cdr-3'){throw 'Unconnected profile attempted upload'}
+ if(-not(Request-TelephonyDesktopHistory 'cdr-3' -Local) -or $script:Desktop.operation.action -ne 'History'){throw 'Standalone history attempted server delivery'}
  $script:Desktop=$null
 }
 Write-Output 'PASS: conversation protection, idle pause, report ordering, PBX busy guard, cleanup guard and resume intent.'

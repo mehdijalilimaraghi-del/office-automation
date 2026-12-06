@@ -1,3 +1,7 @@
+## Prompt history delivery and unresolved caller identity — 2026-12-06
+
+RC7.8: validate/deliver event-triggered history upload; decoder comparison is complete with no input to either observer. Obtain active VentaFax Caller ID/AON settings before another CID change. Internal live-call transfer is not currently enabled; require controlled targets/ownership/security design before enabling REFER. External-incoming forwarding through another telephone number requires available outbound capacity beyond the occupied single analog line, or supported carrier-side transfer.
+
 ## Interrupted-call history and display timezone — 2026-12-05
 
 RC7.7 owner approved server publication: master b6794b6b, artifact 74a287355f522818cf00b3e16132a0d1a8973b83 delivered; server activation remains unverified. Acceptance: update modem client for empty-message import fix, verify all-calls view for no-key/ringing/message abandonment and correct local times. Historical stored timestamps are not rewritten; mailbox tab remains restricted to actual playable messages.

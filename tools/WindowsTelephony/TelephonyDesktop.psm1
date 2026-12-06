@@ -4,6 +4,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyLineRuntime.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
 if(-not ('OfficeAutomation.Telephony.DesktopFont' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'DesktopFont.cs') -ReferencedAssemblies System.Drawing}
@@ -39,6 +40,14 @@ function Start-TelephonyDesktopOperation([string]$Action,[hashtable]$Parameters)
  [void]$pipeline.AddParameter('Action',$Action)
  foreach($key in $Parameters.Keys){if($null -ne $Parameters[$key]){[void]$pipeline.AddParameter($key,$Parameters[$key])}}
  try{$handle=$pipeline.BeginInvoke();return @{pipeline=$pipeline;handle=$handle;action=$Action}}catch{$pipeline.Dispose();throw}
+}
+function Request-TelephonyDesktopHistory([string]$Stamp,[switch]$Local){
+ $desktop=$script:Desktop
+ if(-not $desktop -or -not $Stamp -or $Stamp -eq $desktop.historyStamp -or $desktop.operation -or $desktop.run.wantClose -or $desktop.run.desktopBusy){return $false}
+ if(-not $Local -and -not $desktop.metadata.connected){return $false}
+ $desktop.operation=Start-TelephonyDesktopOperation $(if($Local){'History'}else{'DeliverHistory'}) @{DataRoot=$desktop.data;LabRoot=$desktop.lab}
+ $desktop.historyStamp=$Stamp
+ return $true
 }
 function Receive-TelephonyDesktopOperation($Operation) {
  if(-not $Operation -or -not $Operation.handle.IsCompleted){return $null}
@@ -149,7 +158,7 @@ function Initialize-TelephonyDesktop {
  $timer=[Windows.Forms.Timer]::new();$timer.Interval=500
  if('OfficeAutomation.Telephony.Diagnostics.TelephonyLineArbiter' -as [type]){Initialize-TelephonyLineRuntime $Run $Run.profile}
  $Run.desktopBusy=$false;$Run.resumePending=$false;$Run.pauseForConfiguration=$false;$Run.autoResumeAfterConfig=$false;$Run.lastResult=$null
- $script:Desktop=@{form=$Form;run=$Run;status=$status;connect=$connect;sync=$sync;apply=$apply;start=$Start;stop=$Stop;consent=$Consent;timer=$timer;operation=$null;pbx=$null;blockedRevision=$null;data=$DataRoot;lab=$LabRoot;engine=$EngineDirectory;nextSync=[datetime]::UtcNow;metadata=$null;pairingOpen=$false;retryAt=[datetime]::MinValue;source='local';settings=$settings;ivr=$ivr;destinationLabel=$DestinationLabel}
+ $script:Desktop=@{form=$Form;run=$Run;status=$status;connect=$connect;sync=$sync;apply=$apply;start=$Start;stop=$Stop;consent=$Consent;timer=$timer;operation=$null;pbx=$null;blockedRevision=$null;data=$DataRoot;lab=$LabRoot;engine=$EngineDirectory;nextSync=[datetime]::UtcNow;historyStamp=$null;metadata=$null;pairingOpen=$false;retryAt=[datetime]::MinValue;source='local';settings=$settings;ivr=$ivr;destinationLabel=$DestinationLabel}
  $sourceFile=Join-Path $LabRoot 'desktop-source.txt'
  if((Test-Path -LiteralPath $sourceFile) -and [IO.File]::ReadAllText($sourceFile).Trim() -eq 'automation'){$script:Desktop.source='automation'}
  $standalone=[Windows.Forms.Button]::new();$standalone.Text='حالت مستقل';$standalone.Size=[Drawing.Size]::new(145,40)
@@ -196,7 +205,8 @@ function Initialize-TelephonyDesktop {
  $timer.Add_Tick({
   $desktop=$script:Desktop;if(-not $desktop -or $desktop.pairingOpen){return}
   $run=$desktop.run
-  if(-not $desktop.operation -or $desktop.operation.action -in @('Sync','History','FaxAuthorize')){Update-TelephonyLineRuntime $run $desktop.start}
+  $historyStamp=Get-TelephonyHistoryStamp -LabRoot $desktop.lab
+  if(-not $desktop.operation -or $desktop.operation.action -in @('Sync','History','DeliverHistory','FaxAuthorize')){Update-TelephonyLineRuntime $run $desktop.start}
   foreach($button in @($desktop.sync,$desktop.apply,$desktop.settings,$desktop.ivr,$desktop.standalone)){$button.Visible=($desktop.source -eq 'automation')}
   if($desktop.operation){
    if(-not $desktop.operation.handle.IsCompleted){return}
@@ -226,9 +236,10 @@ function Initialize-TelephonyDesktop {
    if($run.wantClose -and (-not $run.session -or $run.session.Completed)){$desktop.form.Close();return}
   }
   if($desktop.source -eq 'local'){
+   if(Request-TelephonyDesktopHistory -Stamp $historyStamp -Local){return}
    Queue-TelephonyFaxDispatch $run $desktop.start $desktop.data $desktop.lab 'local'
    $desktop.status.Text='حالت مستقل — تنظیمات روی همین کامپیوتر مدیریت می‌شوند.';$desktop.sync.Enabled=$false;$desktop.apply.Enabled=$false
-   if([datetime]::UtcNow -ge $desktop.nextSync -and -not $desktop.operation -and -not $run.wantClose){$desktop.nextSync=[datetime]::UtcNow.AddSeconds(15);$desktop.operation=Start-TelephonyDesktopOperation 'History' @{DataRoot=$desktop.data;LabRoot=$desktop.lab}}
+   if([datetime]::UtcNow -ge $desktop.nextSync -and -not $desktop.operation -and -not $run.wantClose){$desktop.nextSync=[datetime]::UtcNow.AddSeconds(15);$desktop.historyStamp=$historyStamp;$desktop.operation=Start-TelephonyDesktopOperation 'History' @{DataRoot=$desktop.data;LabRoot=$desktop.lab}}
    return
   }
   if($run.desktopBusy){return}
@@ -246,9 +257,11 @@ function Initialize-TelephonyDesktop {
   if($metadata.state.pending_revision -and $metadata.state.pending_revision -ne $desktop.blockedRevision -and [datetime]::UtcNow -ge $desktop.retryAt -and -not $run.wantClose -and -not $desktop.operation){
    if(-not $run.session -or $run.session.Completed -or $run.session.Progress -eq 'waiting_ring'){Request-TelephonyDesktopApply;if($run.desktopBusy -or $run.pauseForConfiguration){return}}
   }
+  if(Request-TelephonyDesktopHistory -Stamp $historyStamp){return}
   if([datetime]::UtcNow -ge $desktop.nextSync -and -not $desktop.operation -and -not $run.wantClose){
    $runtime=if($run.session -and -not $run.session.Completed){if($run.session.Progress -eq 'waiting_ring'){'ready'}else{'busy'}}else{'stopped'}
    $desktop.nextSync=[datetime]::UtcNow.AddSeconds(15);$desktop.connect.Enabled=$false;$desktop.sync.Enabled=$false
+   $desktop.historyStamp=$historyStamp
    $desktop.operation=Start-TelephonyDesktopOperation 'Sync' @{DataRoot=$desktop.data;LabRoot=$desktop.lab;EngineDirectory=$desktop.engine;RuntimeState=$runtime}
   }
  })
