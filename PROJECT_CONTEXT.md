@@ -1,3 +1,7 @@
+## تلفن سازمانی: نمایش نسخه و انتقال تماس در نسخهٔ بعد — ۲۰۲۶/۱۲/۰۶
+
+نیازمندی‌های تأییدشدهٔ مالک: نمایش شمارهٔ ایران با صفر ابتدایی به‌جای ۹۸، نمایش نسخهٔ کامل واقعی در بالای برنامه، انتقال مکالمه توسط داخلی به داخلی دیگر، و مقصد بیرونی قابل تنظیم در صورت بی‌پاسخ‌ماندن داخلی. جزئیات پذیرش در ابتدای ROADMAP ثبت شده‌اند. تغییر نمایش شماره نباید مقدار خام یا شماره‌های خارجی را بازنویسی کند. انتقال بیرونی باید محدودیت ظرفیت خط و مجوز خروجی را رعایت کند. این موارد برای نسخهٔ بعد هستند، نه قابلیت‌های فعلی تحویل‌شده.
+
 ## RC7.3 caller-reception compatibility restored — 2026-12-06
 
 Owner requires caller number and call-history delivery to work together. Sequential real-version comparison supersedes the earlier inference that a rollback cannot help. Preserve both features when restoring modem compatibility.
