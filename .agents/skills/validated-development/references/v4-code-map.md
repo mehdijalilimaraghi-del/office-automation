@@ -1,3 +1,7 @@
+## RC7.3 caller-reception compatibility restored — 2026-12-06
+
+RC7.9: VoiceDiagnostics.Run restored from7f2de753 plus CallerIdReceptionClass telemetry; CallerIdentity.Tests models voice-class initialization. Native identity checks cover SIP presentation plus CDR importer; RC7.8 history workers are retained.
+
 ## Prompt history delivery and unresolved caller identity — 2026-12-06
 
 RC7.8: TelephonyHistory.Get-TelephonyHistoryStamp -> TelephonyDesktop.Request-TelephonyDesktopHistory -> Invoke-TelephonyOperation DeliverHistory. Test-TelephonyDesktop/HistoryDeliveryOperation/TelephonyHistory cover scheduling, worker isolation and durable facts. Check-CallerIdParser.ps1/cmd is standalone manual diagnostic with derived VoiceDiagnostics decoder artifact; no duplicate source tracked.

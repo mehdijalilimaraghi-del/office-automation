@@ -10,14 +10,14 @@ public sealed class CallerIdFakePort:IVoicePort,IVoiceFlowControlPort {
  public int DelayMilliseconds;readonly System.Diagnostics.Stopwatch reportWatch=new System.Diagnostics.Stopwatch();bool configured,reported,delayedSent;
  public void Open(){Inner.Open();}
  public int Available{get{
-  if(replies.Count==0&&Inner.Available==0&&configured&&!reported&&!SuppressRing){reported=true;reportWatch.Start();Enqueue("\r\nRING\r\n"+(DelayMilliseconds==0&&Class=="0"?Report:""));}
-  if(reported&&DelayMilliseconds>0&&!delayedSent&&reportWatch.ElapsedMilliseconds>=DelayMilliseconds){delayedSent=true;if(Class=="0")Enqueue(Report);}return replies.Count>0?replies.Count:Inner.Available;
+  if(replies.Count==0&&Inner.Available==0&&configured&&!reported&&!SuppressRing){reported=true;reportWatch.Start();Enqueue("\r\nRING\r\n"+(DelayMilliseconds==0&&Class=="8"?Report:""));}
+  if(reported&&DelayMilliseconds>0&&!delayedSent&&reportWatch.ElapsedMilliseconds>=DelayMilliseconds){delayedSent=true;if(Class=="8")Enqueue(Report);}return replies.Count>0?replies.Count:Inner.Available;
  }}
  void Enqueue(string value){foreach(byte b in Encoding.ASCII.GetBytes(value))replies.Enqueue(b);}
  public int Read(byte[] bytes,int offset,int count){if(replies.Count==0)return Inner.Read(bytes,offset,count);int n=0;while(n<count&&replies.Count>0)bytes[offset+n++]=replies.Dequeue();return n;}
  public void Write(byte[] bytes,int offset,int count){
   string command=Encoding.ASCII.GetString(bytes,offset,count).Trim();
-  if(command=="AT+FCLASS=0"||command=="AT+FCLASS=8"){Class=command.EndsWith("=0")?"0":"8";if(Class=="0")configured=true;}
+  if(command=="AT+FCLASS=0"||command=="AT+FCLASS=8"){Class=command.EndsWith("=0")?"0":"8";configured=(Class=="0");}
   if(command=="AT+VCID?"){Enqueue(Unsupported?"\r\nERROR\r\n":"\r\n+VCID: "+Mode+"\r\nOK\r\n");return;}
   if(command=="AT+VCID=?"){Enqueue("\r\n"+Capabilities+"\r\nOK\r\n");return;}
   if(command=="AT+VCID=1"||command=="AT+VCID=0"||command=="AT+VCID=2"){
@@ -50,7 +50,7 @@ public static class CallerIdentityChecks {
    var watch=System.Diagnostics.Stopwatch.StartNew();while(!session.Completed&&watch.ElapsedMilliseconds<12000)Thread.Sleep(5);
    if(!session.Completed){session.Cancel();throw new Exception("Caller-ID fixture timed out");}
    Check(session.Result.Status==(scenario=="restore_failure"?"failed":"bridged")&&session.Result.DuplexStarted,"Caller-ID prevented a valid voice call: "+scenario+"/"+session.Result.ErrorCode);
-   Check(session.Result.CallerIdReceptionClass=="0"&&port.Class=="0","Caller reception/restore class changed");
+   Check(session.Result.CallerIdReceptionClass=="8"&&port.Class==(scenario=="restore_failure"?"8":"0"),"Caller reception/restore class changed: "+scenario);
    Check(endpoint.Number==((scenario=="normal"||scenario=="range"||scenario=="delayed"||scenario=="already_enabled"||scenario=="original_two"||scenario=="restore_failure")?"02112345678":null),"Wrong caller identity on endpoint");
    if(scenario=="delayed")Check(session.Result.CallerIdNumberDetected&&session.Result.CallerIdWaitMilliseconds>=3300,"Caller-ID was answered before its between-ring report");if(scenario=="restore_failure")Check(!session.Result.CleanupConfirmed,"Unrestored caller-ID mode was claimed clean");
    else Check(session.Result.CleanupConfirmed&&port.Mode==(scenario=="already_enabled"?"1":scenario=="original_two"?"2":"0"),"Caller-ID setting was not restored");
@@ -61,10 +61,10 @@ public static class CallerIdentityChecks {
   foreach(string pause in new[]{"cancel","configuration","outgoing"}){
    var port=new CallerIdFakePort{SuppressRing=true};var endpoint=new CallerIdFakeEndpoint();var session=VoiceSession.ForIncomingCalls(port,"unused",endpoint,new LifecycleDuplexProcessor(port.Inner));session.Start();
    var watch=System.Diagnostics.Stopwatch.StartNew();while(session.Progress!="waiting_ring"&&!session.Completed&&watch.ElapsedMilliseconds<3000)Thread.Sleep(5);
-   Check(session.Progress=="waiting_ring","Receiver did not reach data-class waiting");if(pause=="cancel")session.Cancel();else session.RequestIdlePause(pause);
+   Check(session.Progress=="waiting_ring","Receiver did not reach initialized voice-class waiting");if(pause=="cancel")session.Cancel();else session.RequestIdlePause(pause);
    while(!session.Completed&&watch.ElapsedMilliseconds<5000)Thread.Sleep(5);
-   Check(session.Completed&&session.Result.CleanupConfirmed&&port.Mode=="0"&&port.Class=="0"&&!session.Result.Answered,"Idle data-class pause did not restore settings");
-   Check(!port.Inner.Commands.Contains("AT+FCLASS=8"),"Idle receiver entered voice before a call");
+   Check(session.Completed&&session.Result.CleanupConfirmed&&port.Mode=="0"&&port.Class=="0"&&!session.Result.Answered,"Idle voice-class pause did not restore settings");
+   Check(port.Inner.Commands.Contains("AT+FCLASS=8")&&port.Inner.Commands.Contains("AT+VSM=4,8000"),"Receiver did not retain RC7.3 voice initialization before waiting");
    Check(pause=="cancel"?session.Result.Cancelled:pause=="outgoing"?session.Result.PausedForOutgoing:session.Result.PausedForConfiguration,"Idle pause reason was lost");
   }
   return "PASS: formatted/withheld/invalid caller parsing, capability fallback, actual session propagation, preserved voice streaming, confirmed setting restore and trace privacy; no modem or network.";

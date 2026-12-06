@@ -1,3 +1,7 @@
+## RC7.3 caller-reception compatibility restored — 2026-12-06
+
+Owner sequential version A/B is material regression evidence. Do not dismiss it from one intermittent success in another run. RC7.3 initialization compatibility is current baseline; earlier class0-only mandate is superseded. Keep history delivery fixes while validating captured number and CDR together.
+
 ## Prompt history delivery and unresolved caller identity — 2026-12-06
 
 Do not infer analog disconnect latency from CDR-end-to-upload delay. Keep delivery off GUI thread, single-operation guards and periodic retry. Do not reduce settings poll interval globally to hide delivery latency. Physical CID remains unconfirmed despite class0; compare exact decoder before changing parsing. Keep current disabled SIP REFER policy until owner approves a controlled implementation; do not silently enable profile-wide transfer.

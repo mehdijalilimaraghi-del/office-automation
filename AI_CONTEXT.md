@@ -1,3 +1,7 @@
+## RC7.3 caller-reception compatibility restored — 2026-12-06
+
+Owner sequential A/B on Dec6 reports RC7.3 displays number and RC7.8 does not. Owner also confirms RC7.6 displayed numbers; RC7.6/7.8 VoiceDiagnostics is identical, so class ordering alone is not a proven complete cause. Use verified RC7.3 as a controlled compatibility baseline; previous class0-only mandate is superseded. RC7.9 restores RC7.3 VoiceSession sequence, retaining caller telemetry and all history/name/normalization fixes. No more VentaFax settings request is required for this fix.
+
 ## Prompt history delivery and unresolved caller identity — 2026-12-06
 
 2026-12-06: recent caller-ID reports still show class0/enabled but no CID record. Do not claim RC7.6 acquisition solved physical CID. Single-call Check-CallerIdParser confirmed neither production nor manual observer receives CID in confirmed class0; desk phone and VentaFax show it. No caller content persisted. Active VentaFax Caller ID/AON settings remain needed; do not infer formatter bug from an empty stream. Measured end-to-ack delays3.7/13/15.5s include scheduled delivery, not proof of hangup-detection delay. Keep SIP disable-transfer=true pending explicit controlled transfer design.

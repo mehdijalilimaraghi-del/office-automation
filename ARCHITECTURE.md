@@ -1,3 +1,7 @@
+## RC7.3 caller-reception compatibility restored — 2026-12-06
+
+RC7.9 restores RC7.3 setup: enter voice class8, snapshot/configure audio and formatted CID, then wait for ring/CID before opening SIP. Cleanup preserves original settings. Number/name normalization and independent background durable-history upload remain unchanged; no schema/API/policy change.
+
 ## Prompt history delivery and unresolved caller identity — 2026-12-06
 
 Get-TelephonyHistoryStamp reads only local active CDR metadata under existing path guards. Desktop samples the stamp, queues one background DeliverHistory on change and keeps pending changes while other operations run. Invoke-TelephonyOperation imports and delivers call/fax facts then returns before configuration sync; local History never uploads. Existing15s retry/config sync and media coordinator remain active. No public API/schema changes.

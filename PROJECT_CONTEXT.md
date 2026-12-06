@@ -1,3 +1,7 @@
+## RC7.3 caller-reception compatibility restored — 2026-12-06
+
+Owner requires caller number and call-history delivery to work together. Sequential real-version comparison supersedes the earlier inference that a rollback cannot help. Preserve both features when restoring modem compatibility.
+
 ## Prompt history delivery and unresolved caller identity — 2026-12-06
 
 Call-history upload should start after PBX completion facts are flushed, independent of slower settings polling. A call-list delivery delay must be distinguished from actual remote-hangup detection and page refresh. Existing system currently disables user-initiated live-call transfer; no capability should be advertised as available until configured and tested.

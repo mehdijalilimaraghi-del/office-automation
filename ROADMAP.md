@@ -1,3 +1,7 @@
+## RC7.3 caller-reception compatibility restored — 2026-12-06
+
+RC7.9 compatibility fix: validate restored RC7.3 incoming initialization with current history delivery; deliver modem package and verify both number display and server call receipt together. Physical acceptance required; do not mark caller identity resolved from synthetic tests.
+
 ## Prompt history delivery and unresolved caller identity — 2026-12-06
 
 RC7.8: validate/deliver event-triggered history upload; decoder comparison is complete with no input to either observer. Obtain active VentaFax Caller ID/AON settings before another CID change. Internal live-call transfer is not currently enabled; require controlled targets/ownership/security design before enabling REFER. External-incoming forwarding through another telephone number requires available outbound capacity beyond the occupied single analog line, or supported carrier-side transfer.
