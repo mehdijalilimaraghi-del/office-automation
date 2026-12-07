@@ -14,6 +14,11 @@ class CallRecord extends Model
 
     protected $hidden = ['voicemail_path', 'voicemail_sha256', 'payload_hash'];
 
+    public function participants(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CallParticipant::class);
+    }
+
     protected function casts(): array
     {
         return ['started_at' => 'immutable_datetime', 'ended_at' => 'immutable_datetime', 'duration_seconds' => 'integer', 'connected_seconds' => 'integer', 'voicemail_seconds' => 'integer'];

@@ -31,6 +31,8 @@ class StoreCallCompletionRequest extends FormRequest
             'target_extension' => [...$extension, 'required_if:direction,internal', 'required_if:result,voicemail', 'prohibited_if:direction,outgoing'],
             'caller_number' => [...$phone, 'prohibited_unless:direction,incoming'],
             'dialed_number' => [...$phone, 'required_if:direction,outgoing', 'prohibited_unless:direction,outgoing'],
+            'participant_extensions' => ['sometimes', 'array', 'max:10', 'prohibited_if:direction,outgoing'],
+            'participant_extensions.*' => ['required', 'string', 'regex:/\A[1-9][0-9]{2,5}\z/', 'distinct'],
             'started_at' => $timestamp,
             'ended_at' => [...$timestamp, 'after_or_equal:started_at'],
             'connected_seconds' => ['required', 'integer', 'between:0,86400'],

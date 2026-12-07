@@ -27,6 +27,9 @@ class ExternalPartyController extends Controller
             'departments' => $this->service->departments(),
             'contacts' => $this->service->contacts(),
             'canCreate' => Gate::allows('external_parties.create'),
+            'canCreateContacts' => Gate::allows('external_parties.create') && app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayEditExistingContacts(auth()->user()),
+            'canEditContacts' => Gate::allows('external_parties.edit') && app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayEditExistingContacts(auth()->user()),
+            'canDeleteContacts' => Gate::allows('external_parties.delete') && app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayEditExistingContacts(auth()->user()),
             'customFields' => [
                 'organization' => $this->customFieldService->definitions(ExternalOrganization::class),
                 'department' => $this->customFieldService->definitions(ExternalDepartment::class),
@@ -128,6 +131,7 @@ class ExternalPartyController extends Controller
 
     public function storeContact(Request $request): RedirectResponse
     {
+        abort_unless(app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayEditExistingContacts(auth()->user()), 403);
         $data = $request->validate([
             'external_organization_id' => ['required', 'exists:external_organizations,id'],
             'external_department_id' => ['nullable', 'exists:external_departments,id'],
@@ -148,6 +152,7 @@ class ExternalPartyController extends Controller
 
     public function updateContact(Request $request, ExternalContact $contact): RedirectResponse
     {
+        abort_unless(app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayEditExistingContacts(auth()->user()), 403);
         $data = $request->validate([
             'external_organization_id' => ['required', 'exists:external_organizations,id'],
             'external_department_id' => ['nullable', 'exists:external_departments,id'],
@@ -168,6 +173,7 @@ class ExternalPartyController extends Controller
 
     public function destroyContact(ExternalContact $contact): RedirectResponse
     {
+        abort_unless(app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayEditExistingContacts(auth()->user()), 403);
         $this->service->deleteContact($contact);
 
         return back()->with('success', 'مخاطب خارجی حذف شد.');

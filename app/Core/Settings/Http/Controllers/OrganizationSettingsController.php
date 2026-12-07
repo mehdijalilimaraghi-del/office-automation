@@ -61,6 +61,7 @@ class OrganizationSettingsController extends Controller
             OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::PROJECT_MANAGEMENT) => null,
             OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::SECRETARIAT) => null,
             OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::CENTRAL_ARCHIVE) => null,
+            OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::PHONEBOOK) => null,
         ]);
 
         return Inertia::render('Core/Settings/Organization', [
@@ -95,6 +96,7 @@ class OrganizationSettingsController extends Controller
                 'project_management_department_id' => $roleSettings[OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::PROJECT_MANAGEMENT)],
                 'secretariat_department_id' => $roleSettings[OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::SECRETARIAT)],
                 'central_archive_department_id' => $roleSettings[OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::CENTRAL_ARCHIVE)],
+                'phonebook_department_id' => $roleSettings[OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::PHONEBOOK)],
                 'default_response_department_id' => $stored['projects.response_department.default'],
             ],
             'archiveCategoryOptions' => \App\Modules\Documents\Models\DepartmentArchiveSetting::query()->get()->mapWithKeys(
@@ -164,6 +166,9 @@ class OrganizationSettingsController extends Controller
             OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::SECRETARIAT) => $data['secretariat_department_id'] ?? null,
             ...(array_key_exists('central_archive_department_id', $data) ? [
                 OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::CENTRAL_ARCHIVE) => $data['central_archive_department_id'],
+            ] : []),
+            ...(array_key_exists('phonebook_department_id', $data) ? [
+                OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::PHONEBOOK) => $data['phonebook_department_id'],
             ] : []),
             'projects.response_department.default' => $data['default_response_department_id'] ?? null,
         ]);

@@ -79,6 +79,72 @@ class CallHistoryTest extends TestCase
         Device::query()->create(['name' => 'Test line', 'status' => 'linked', 'token_hash' => hash('sha256', $this->token)]);
     }
 
+    public function test_extension_presence_is_authenticated_ephemeral_revocable_and_contains_no_call_details(): void
+    {
+        $owner = $this->user();
+        $this->extension($owner);
+        $revision = $this->revision();
+        $device = Device::query()->firstOrFail();
+        $device->update(['applied_revision' => $revision]);
+        $headers = ['Authorization' => 'Bearer '.$this->token];
+        $body = ['configuration_revision' => $revision, 'extensions' => [['number' => '1001', 'state' => 'ringing']]];
+        $this->postJson(route('telephony.agent.presence'), $body)->assertUnauthorized();
+        $this->postJson(route('telephony.agent.presence'), array_replace($body, ['configuration_revision' => str_repeat('f', 64)]), $headers)->assertUnprocessable();
+        $this->postJson(route('telephony.agent.presence'), ['configuration_revision' => $revision, 'extensions' => [['number' => '9999', 'state' => 'available']]], $headers)->assertUnprocessable();
+        $this->postJson(route('telephony.agent.presence'), ['configuration_revision' => $revision, 'extensions' => [['number' => '1001', 'state' => 'ringing', 'caller_number' => 'private']]], $headers)->assertUnprocessable();
+        $this->postJson(route('telephony.agent.presence'), $body, $headers)->assertOk();
+        $this->actingAs($this->user())->getJson(route('telephony.presence'))->assertForbidden();
+        $response = $this->actingAs($owner)->getJson(route('telephony.presence'))->assertOk()->assertJsonPath('extensions.1001.state', 'ringing');
+        $this->assertSame(['state', 'observed_at'], array_keys($response->json('extensions.1001')));
+        $device->update(['status' => 'revoked']);
+        $this->getJson(route('telephony.presence'))->assertOk()->assertJsonPath('extensions.1001.state', 'unknown');
+        $device->update(['status' => 'linked']);
+        $this->travel(26)->seconds();
+        $this->getJson(route('telephony.presence'))->assertOk()->assertJsonPath('extensions.1001.state', 'unknown');
+        $this->travelBack();
+        config(['telephony.enabled' => false]);
+        $this->getJson(route('telephony.presence'))->assertNotFound();
+    }
+
+    public function test_transfer_participants_keep_history_access_without_receiving_final_mailbox_access(): void
+    {
+        $initial = $this->user(); $final = $this->user(); $outsider = $this->user();
+        $original = $this->extension($initial, '1001');
+        $this->extension($final, '1002'); $this->extension($outsider, '1003');
+        $data = $this->data($this->revision(), ['target_extension' => '1002', 'result' => 'voicemail', 'caller_selected_voicemail' => true, 'participant_extensions' => ['1001', '1002']]);
+        $id = $this->completion($data, $this->wave())->assertOk()->json('record_id');
+        $this->completion(array_replace($data, ['participant_extensions' => ['1002', '1001']]), $this->wave())->assertOk()->assertJsonPath('record_id', $id);
+        $this->assertDatabaseCount('telephony_call_participants', 2);
+        $this->actingAs($initial)->get(route('telephony.calls.index', ['search' => '1001']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 1)->where('records.data.0.audio_url', null)->has('records.data.0.participants', 2)->missing('records.data.0.participants.0.user_id'));
+        $this->get(route('telephony.calls.voicemail', $id))->assertForbidden();
+        $this->actingAs($final)->get(route('telephony.calls.voicemail', $id))->assertOk();
+        $this->actingAs($outsider)->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+        $original->update(['user_id' => $outsider->id]);
+        $this->actingAs($initial)->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 1)->where('records.data.0.audio_url', null));
+        $this->get(route('telephony.calls.voicemail', $id))->assertForbidden();
+        $this->actingAs($outsider);
+        $this->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+        $this->completion(array_replace($data, ['participant_extensions' => ['9999']]), $this->wave())->assertStatus(422);
+        $this->completion(array_replace($data, ['participant_extensions' => ['1002']]), $this->wave())->assertStatus(409);
+        $this->assertDatabaseCount('telephony_call_records', 1);
+    }
+
+    public function test_busy_and_unanswered_have_independent_counts_and_result_filters(): void
+    {
+        $this->extension($this->user());
+        $revision = $this->revision();
+        foreach (['missed', 'busy', 'abandoned', 'answered'] as $result) {
+            $this->completion($this->data($revision, ['result' => $result, 'connected_seconds' => $result === 'answered' ? 10 : 0]))->assertOk();
+        }
+        $this->actingAs($this->administrator())->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('stats.total', 4)->where('stats.missed', 1)->where('stats.busy', 1)->where('stats.abandoned', 1)->where('stats.answered', 1));
+        foreach (['missed', 'busy'] as $result) {
+            $this->get(route('telephony.calls.index', ['result' => $result]))->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)->where('records.data.0.result', $result)->where('filters.result', $result));
+        }
+        $this->getJson(route('telephony.calls.index', ['result' => 'unknown-result']))->assertUnprocessable();
+    }
+
     private function user(): User
     {
         return User::factory()->create(['status' => 'active']);
@@ -229,6 +295,7 @@ class CallHistoryTest extends TestCase
         Notification::assertCount(1);
         $this->actingAs($owner)->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Telephony/Calls')->where('records.total', 1)->where('canManage', false)
+            ->where('records.data.0.caller_number', '+982112345678')->where('records.data.0.caller_display_number', '02112345678')
             ->where('records.data.0.audio_url', route('telephony.calls.voicemail', $first))
             ->missing('records.data.0.voicemail_path')->missing('records.data.0.payload_hash'));
         $this->get(route('telephony.calls.voicemail', $first))->assertOk()->assertHeader('Content-Type', 'audio/wav');
@@ -350,6 +417,13 @@ class CallHistoryTest extends TestCase
         foreach (['09350001234', '989350001234', '+989350001234', '00989350001234', '۰۹۳۵۰۰۰۱۲۳۴'] as $variant) {
             $this->assertSame('+989350001234', $directory->normalize($variant));
         }
+        foreach (['989350001234', '+989350001234', '00989350001234'] as $variant) {
+            $this->assertSame('09350001234', $directory->displayNumber($variant));
+        }
+        foreach (['09350001234', '+442012345678', '98123', '980123456789', 'anonymous'] as $unchanged) {
+            $this->assertSame($unchanged, $directory->displayNumber($unchanged));
+        }
+        $this->assertNull($directory->displayNumber(null));
         $this->assertNull($directory->normalize('private'));
         $this->assertNull($directory->normalize('02112345678 / 02187654321'));
         $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'شرکت پاسخگو', 'phone' => '02112345678', 'status' => 'active']);

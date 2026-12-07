@@ -98,7 +98,8 @@ class DeviceAgentController
             $revision = null;
         }
 
-        return response()->json(['configuration_revision' => $revision, 'configuration_ready' => $revision !== null])
+        return response()->json(['configuration_revision' => $revision, 'configuration_ready' => $revision !== null,
+            'capabilities' => ['call_participants', 'extension_presence']])
             ->header('Cache-Control', 'no-store');
     }
 

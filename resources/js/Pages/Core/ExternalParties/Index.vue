@@ -28,6 +28,9 @@ const props=defineProps<{
     organizations: Organization[];
     departments: Department[];
     contacts: Contact[];
+    canCreateContacts: boolean;
+    canEditContacts: boolean;
+    canDeleteContacts: boolean;
     customFields: {
         organization: CustomField[];
         department: CustomField[];
@@ -273,7 +276,7 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
     </section>
 
     <section v-if="tab==='contacts'" class="grid gap-6 lg:grid-cols-[360px_1fr]">
-      <form @submit.prevent="submit(contactForm,'external-parties.contacts')" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <form v-if="canCreateContacts || (contactForm.id && canEditContacts)" @submit.prevent="submit(contactForm,'external-parties.contacts')" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         <div class="mb-5"><h2 class="font-black text-slate-900">{{contactForm.id?'ویرایش فرد':'فرد جدید'}}</h2></div>
         <div class="space-y-3">
           <label class="block text-sm font-semibold text-slate-700">سازمان</label>
@@ -295,13 +298,14 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
         />
         <div class="mt-5 flex gap-2"><button :disabled="saving" class="flex-1 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{{saving?'در حال ذخیره…':contactForm.id?'ذخیره تغییرات':'ثبت فرد'}}</button><button v-if="contactForm.id" type="button" @click="reset(contactForm)" class="rounded-xl border px-4 py-2.5 text-sm">انصراف</button></div>
       </form>
+      <aside v-else class="self-start rounded-3xl border border-slate-200 bg-white p-6 text-sm leading-8 text-slate-600">ثبت و ویرایش مخاطبان توسط مدیر و مسئول مجاز دفتر تلفن انجام می‌شود. در صورت داشتن مجوز ویرایش، مخاطب موردنظر را از فهرست انتخاب کنید.</aside>
       <div class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
         <div class="border-b p-5"><h2 class="font-black">مخاطبان {{ selectedOrganization?.name }}</h2></div>
         <div v-if="!organizationContacts.length" class="p-12 text-center text-sm text-slate-400">مخاطبی برای این سازمان ثبت نشده است.</div>
         <div v-else class="divide-y divide-slate-100">
           <div v-for="group in contactGroups" :key="group.id ?? 'direct'" class="p-3">
             <h3 class="rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold" :style="{ paddingInlineStart: (12 + Math.min(group.depth, 5) * 16) + 'px' }">{{ group.name }}</h3>
-            <div v-for="c in group.contacts" :key="c.id" class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div class="min-w-0"><h3 class="font-bold text-slate-900">{{c.name}}</h3><p class="mt-1 text-xs text-slate-500">{{c.organization?.name||'—'}}{{c.department?.name?' · '+c.department.name:''}}</p><p class="mt-1 text-xs text-slate-400" dir="ltr">{{c.mobile||c.phone||'بدون شماره'}}{{c.email?' · '+c.email:''}}</p><p class="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">کد سیستمی: {{c.code||'—'}}</p></div><div class="flex gap-2"><button @click="edit(contactForm,c)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button @click="destroy('external-parties.contacts.destroy',c.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div></div>
+            <div v-for="c in group.contacts" :key="c.id" class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div class="min-w-0"><h3 class="font-bold text-slate-900">{{c.name}}</h3><p class="mt-1 text-xs text-slate-500">{{c.organization?.name||'—'}}{{c.department?.name?' · '+c.department.name:''}}</p><p class="mt-1 text-xs text-slate-400" dir="ltr">{{c.mobile||c.phone||'بدون شماره'}}{{c.email?' · '+c.email:''}}</p><p class="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">کد سیستمی: {{c.code||'—'}}</p></div><div class="flex gap-2"><button v-if="canEditContacts" @click="edit(contactForm,c)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button v-if="canDeleteContacts" @click="destroy('external-parties.contacts.destroy',c.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div></div>
           </div>
         </div>
       </div>

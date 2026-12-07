@@ -3,6 +3,9 @@ import { computed, ref, nextTick } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TelephonyNav from '@/Components/TelephonyNav.vue';
+import ExtensionPresenceBadge from '@/Components/ExtensionPresenceBadge.vue';
+import { useExtensionPresence } from '@/lib/useExtensionPresence';
+const presence = useExtensionPresence();
 import { Plus, Download, Search, Phone, X } from '@lucide/vue';
 
 type Extension = { id: number; number: string; label: string; owner_type: 'user' | 'department'; user_id: number | null; department_id: number | null; is_active: boolean; allow_outbound: boolean; ring_strategy: string; ring_members: string[] | null; queue_wait_seconds: number };
@@ -40,6 +43,7 @@ function owner(item: Extension): string {
         <div class="flex items-center gap-4"><span class="rounded-2xl bg-indigo-50 p-3 text-indigo-700"><Phone class="size-6" /></span><div><h2 class="text-lg font-bold">داخلی‌های سازمان</h2><p class="mt-2 text-sm leading-6 text-slate-600">هر داخلی را به یک همکار یا واحد اختصاص دهید.</p></div></div>
         <button class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 font-semibold text-white" @click="open()"><Plus class="size-4" />داخلی جدید</button>
     </section>
+    <p class="rounded-2xl border border-indigo-100 bg-indigo-50 p-5 text-sm leading-8 text-indigo-900">برای انتقال مکالمه به داخلی دیگر، هنگام مکالمه <bdi dir="ltr" class="font-mono font-bold">*2</bdi> را بزنید؛ پس از بوق، شمارهٔ داخلی مقصد و <bdi dir="ltr" class="font-mono font-bold">#</bdi> را وارد کنید. انتقال از این روش فقط به داخلی فعال انجام می‌شود.</p>
     <form class="space-y-4 rounded-2xl border bg-white p-6" @submit.prevent="outgoingForm.post(route('telephony.outgoing.save'), { preserveScroll: true })">
         <div><h3 class="font-bold">تماس با خط بیرونی</h3><p class="mt-2 text-sm leading-7 text-slate-600">فقط داخلی‌های دارای اجازه می‌توانند تماس بیرونی بگیرند. خط مشترک در زمان مکالمه در اختیار همان تماس می‌ماند.</p></div>
         <div class="flex flex-wrap items-end gap-5">
@@ -60,7 +64,7 @@ function owner(item: Extension): string {
         <ul v-else class="divide-y">
             <li v-for="item in filtered" :key="item.id" class="flex flex-wrap items-center justify-between gap-4 p-5">
                 <div class="flex items-center gap-4"><span dir="ltr" class="min-w-20 rounded-xl bg-slate-100 px-3 py-3 text-center font-mono text-lg font-bold">{{ item.number }}</span><div><p class="font-semibold">{{ item.label }}</p><p class="mt-1 text-sm text-slate-500">{{ item.owner_type === 'user' ? 'همکار' : 'واحد' }}: {{ owner(item) }}</p></div></div>
-                <div class="flex items-center gap-4"><span class="rounded-full px-3 py-1 text-xs font-semibold" :class="item.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'">{{ item.is_active ? 'فعال در تنظیمات' : 'غیرفعال' }}</span><button class="min-h-11 rounded-lg border px-4 text-sm font-semibold" @click="open(item)">ویرایش</button></div>
+                <div class="flex items-center gap-4"><ExtensionPresenceBadge :presence="presence[item.number]" :disabled="!item.is_active" /><button class="min-h-11 rounded-lg border px-4 text-sm font-semibold" @click="open(item)">ویرایش</button></div>
             </li>
         </ul>
     </section>

@@ -11,7 +11,14 @@ use App\Modules\Telephony\Http\Middleware\EnsureTelephonyEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware([EnsureTelephonyEnabled::class, 'web', 'auth', 'verified', 'can:telephony.access'])->prefix('telephony')->name('telephony.')->group(function (): void {
+    Route::get('/presence', [\App\Modules\Telephony\Http\Controllers\PresenceController::class, 'index'])->name('presence');
     Route::get('/calls', [CallRecordController::class, 'index'])->name('calls.index');
+    Route::get('/phonebook', [\App\Modules\Telephony\Http\Controllers\PhonebookController::class, 'index'])->name('phonebook.index');
+    Route::get('/phonebook/create', [\App\Modules\Telephony\Http\Controllers\PhonebookController::class, 'create'])->name('phonebook.create');
+    Route::get('/phonebook/{contact}/edit', [\App\Modules\Telephony\Http\Controllers\PhonebookController::class, 'edit'])->whereNumber('contact')->name('phonebook.edit');
+    Route::post('/phonebook', [\App\Modules\Telephony\Http\Controllers\PhonebookController::class, 'store'])->name('phonebook.store');
+    Route::put('/phonebook/responsible', [\App\Modules\Telephony\Http\Controllers\PhonebookController::class, 'assign'])->name('phonebook.assign');
+    Route::put('/phonebook/{contact}', [\App\Modules\Telephony\Http\Controllers\PhonebookController::class, 'update'])->whereNumber('contact')->name('phonebook.update');
     Route::get('/directory', [\App\Modules\Telephony\Http\Controllers\DirectoryController::class, 'index'])->name('directory');
     Route::get('/calls/{record}/voicemail', [CallRecordController::class, 'voicemail'])->whereNumber('record')->name('calls.voicemail');
     Route::get('/unit-settings', [UnitTelephonyController::class, 'index'])->name('unit-settings');
@@ -53,6 +60,7 @@ Route::middleware([EnsureTelephonyEnabled::class, 'throttle:12,1'])
     ->post('/telephony/agent/pair', [DeviceAgentController::class, 'pair'])->name('telephony.agent.pair');
 Route::middleware([EnsureTelephonyEnabled::class, AuthenticateTelephonyDevice::class, 'throttle:120,1'])
     ->prefix('telephony/agent')->name('telephony.agent.')->group(function (): void {
+        Route::post('/presence', [\App\Modules\Telephony\Http\Controllers\PresenceController::class, 'report'])->name('presence');
         Route::post('/heartbeat', [DeviceAgentController::class, 'heartbeat'])->name('heartbeat');
         Route::get('/caller-directory', [DeviceAgentController::class, 'callerDirectory'])->name('caller-directory');
         Route::post('/completions', [DeviceAgentController::class, 'completion'])->name('completions');

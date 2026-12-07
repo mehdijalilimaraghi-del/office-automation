@@ -117,9 +117,11 @@ final class PbxConfigurationService
             }
         }
 
+        $callerNames = app(ExtensionIdentityService::class)->names($extensions);
+
         return [
             'schema_version' => 1, 'type' => 'office_telephony_configuration',
-            'extensions' => $extensions->map(fn (Extension $extension) => $extension->only(['number', 'label', 'owner_type', 'user_id', 'department_id', 'allow_outbound', 'ring_strategy', 'ring_members', 'queue_wait_seconds']))->all(),
+            'extensions' => $extensions->map(fn (Extension $extension) => $extension->only(['number', 'label', 'owner_type', 'user_id', 'department_id', 'allow_outbound', 'ring_strategy', 'ring_members', 'queue_wait_seconds']) + ['caller_display_name' => $callerNames[$extension->number]])->all(),
             'outgoing' => $this->outgoing(),
             'call_flow' => app(CallFlowService::class)->manifest(),
             'fax' => app(FaxConfigurationService::class)->settings(),

@@ -29,6 +29,33 @@ class PbxConfigurationTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_internal_caller_name_uses_person_and_active_primary_unit_without_private_data(): void
+    {
+        $user = User::factory()->create(['status' => 'active', 'name' => 'همکار نمونه']);
+        $unit = \App\Core\Departments\Models\Department::query()->create(['name' => 'مالی', 'is_active' => true]);
+        $other = \App\Core\Departments\Models\Department::query()->create(['name' => 'فنی', 'is_active' => true]);
+        $user->departments()->attach($other, ['is_primary' => false]);
+        $user->departments()->attach($unit, ['is_primary' => true]);
+        $personal = Extension::query()->create($this->extension($user));
+        $shared = Extension::query()->create(['number' => '1002', 'label' => 'عنوان قدیمی', 'owner_type' => 'department', 'department_id' => $unit->id, 'is_active' => true]);
+        $configuration = app(PbxConfigurationService::class);
+        $this->assertSame('همکار نمونه — مالی', $configuration->manifest()['extensions'][0]['caller_display_name']);
+        $this->assertSame('مالی', $configuration->manifest()['extensions'][1]['caller_display_name']);
+        $unit->update(['is_active' => false]);
+        $names = app(\App\Modules\Telephony\Services\ExtensionIdentityService::class)->names(collect([$personal, $shared]));
+        $this->assertSame('همکار نمونه — فنی', $names['1001']);
+        $this->assertSame('عنوان قدیمی', $names['1002']);
+        $user->departments()->detach();
+        $unit->update(['is_active' => true, 'manager_id' => $user->id]);
+        $this->assertSame('همکار نمونه — مالی', app(\App\Modules\Telephony\Services\ExtensionIdentityService::class)->names(collect([$personal]))['1001']);
+        $user->update(['name' => 'کاربر ${injected}'."\r\nHeader: value"]);
+        $name = app(\App\Modules\Telephony\Services\ExtensionIdentityService::class)->names(collect([$personal]))['1001'];
+        $this->assertStringNotContainsString("\r", $name);
+        $this->assertStringNotContainsString("\n", $name);
+        $this->assertStringNotContainsString('$', $name);
+        $this->assertStringNotContainsString('{', $name);
+    }
+
     private function manager(): User
     {
         $role = Role::query()->create(['name' => 'PBX '.Str::random(8), 'code' => 'pbx-'.Str::random(10), 'is_active' => true, 'is_system' => false]);

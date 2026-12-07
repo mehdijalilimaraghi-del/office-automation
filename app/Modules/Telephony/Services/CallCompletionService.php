@@ -42,6 +42,18 @@ final class CallCompletionService
             && (! ($revision->manifest['outgoing']['enabled'] ?? false) || ! ($extensions->get($data['source_extension'])['allow_outbound'] ?? false))) {
             throw ValidationException::withMessages(['source_extension' => 'تماس خروجی در این نسخه برای داخلی مجاز نبوده است.']);
         }
+        $participants = [];
+        $participantNumbers = $data['participant_extensions'] ?? [];
+        sort($participantNumbers, SORT_STRING);
+        foreach ($participantNumbers as $number) {
+            $owner = $extensions->get($number);
+            if ($owner === null) {
+                throw ValidationException::withMessages(['participant_extensions' => 'داخلی مشارکت‌کننده در نسخهٔ تنظیمات زمان تماس وجود ندارد.']);
+            }
+            $participants[] = ['extension' => $number, 'label' => mb_substr($owner['caller_display_name'] ?? $owner['label'], 0, 160),
+                'user_id' => $owner['owner_type'] === 'user' ? $owner['user_id'] : null,
+                'department_id' => $owner['owner_type'] === 'department' ? $owner['department_id'] : null];
+        }
         $start = CarbonImmutable::parse($data['started_at']);
         $end = CarbonImmutable::parse($data['ended_at']);
         $duration = (int) floor($start->diffInSeconds($end));
@@ -70,6 +82,10 @@ final class CallCompletionService
             'started_at' => $start->utc()->format('Y-m-d\TH:i:s.u\Z'), 'ended_at' => $end->utc()->format('Y-m-d\TH:i:s.u\Z'),
             'connected_seconds' => (int) $data['connected_seconds'], 'audio_hash' => $audioHash,
         ];
+        // Omit empty participants to preserve legacy completion replay hashes.
+        if ($participantNumbers !== []) {
+            $canonical['participant_extensions'] = $participantNumbers;
+        }
         $hash = hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR));
         $existing = CallRecord::query()->where('external_id', $canonical['external_id'])->first();
         if ($existing) {
@@ -80,7 +96,7 @@ final class CallCompletionService
             throw new \RuntimeException('Voicemail storage failed');
         }
         try {
-            return DB::transaction(function () use ($device, $revision, $data, $owners, $start, $end, $duration, $seconds, $audioHash, $hash, $canonical, $path): CallRecord {
+            return DB::transaction(function () use ($device, $revision, $data, $owners, $start, $end, $duration, $seconds, $audioHash, $hash, $canonical, $path, $participants): CallRecord {
                 $record = CallRecord::query()->create([
                     'external_id' => $canonical['external_id'], 'device_id' => $device->id, 'configuration_revision_id' => $revision->id,
                     'direction' => $data['direction'], 'result' => $data['result'], ...$owners,
@@ -91,6 +107,9 @@ final class CallCompletionService
                     'voicemail_path' => $path ?: null, 'voicemail_sha256' => $audioHash,
                     'voicemail_seconds' => $seconds, 'payload_hash' => $hash,
                 ]);
+                if ($participants !== []) {
+                    $record->participants()->createMany($participants);
+                }
                 if ($path) {
                     $this->notifyMailbox($record);
                 }

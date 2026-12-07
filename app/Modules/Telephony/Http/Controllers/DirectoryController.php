@@ -18,7 +18,8 @@ class DirectoryController
         $data = $request->validate(['search' => ['nullable', 'string', 'max:80']]);
         $search = $directory->digits(trim($data['search'] ?? ''));
         $pattern = '%'.str_replace(['[', '%', '_'], ['[[]', '[%]', '[_]'], $search).'%';
-        $external = $request->user()->hasPermission('external_parties.view');
+        $canEdit = app(\App\Core\ExternalParties\Services\PhonebookAccessService::class)->mayManage($request->user());
+        $external = $canEdit || $request->user()->hasPermission('external_parties.view');
 
         return Inertia::render('Telephony/Directory', [
             'search' => $search,
@@ -27,6 +28,7 @@ class DirectoryController
                 ->orderBy('number')->limit(50)->get(['number', 'label', 'owner_type']),
             'contacts' => $external ? $directory->search($search) : [],
             'canViewExternal' => $external,
+            'canEditPhonebook' => $canEdit,
             'canManage' => $access->administers($request->user()),
             'canAssign' => $request->user()->managedDepartments()->where('is_active', true)->exists(),
         ]);

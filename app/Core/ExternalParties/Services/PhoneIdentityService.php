@@ -18,6 +18,16 @@ final class PhoneIdentityService
         ));
     }
 
+    /** Display only: keep stored caller facts and directory matching unchanged. */
+    public function displayNumber(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return preg_replace('/\A(?:\+|00)?98([1-9][0-9]{9})\z/', '0$1', $value);
+    }
+
     public function normalize(?string $value): ?string
     {
         $value = $this->digits(trim($value ?? ''));
@@ -49,7 +59,7 @@ final class PhoneIdentityService
                     'phone' => $organization->phone, 'normalized' => $number, 'extension' => null];
             }
         }
-        $contacts = ExternalContact::query()->where('status', 'active')->whereHas('organization', fn ($query) => $query->where('status', 'active'))
+        $contacts = ExternalContact::query()->where('status', 'active')->where(fn ($query) => $query->whereNull('external_organization_id')->orWhereHas('organization', fn ($query) => $query->where('status', 'active')))
             ->where(fn ($query) => $query->whereNull('external_department_id')->orWhereHas('department', fn ($query) => $query->where('status', 'active')))
             ->with(['organization:id,name', 'department:id,name'])->orderBy('id')->lazyById(200);
         foreach ($contacts as $contact) {
@@ -58,7 +68,7 @@ final class PhoneIdentityService
                 $number = $this->normalize($phone);
                 if ($number && ! isset($seen[$number])) {
                     $seen[$number] = true;
-                    yield ['kind' => 'contact', 'id' => $contact->id, 'name' => $contact->name, 'organization' => $contact->organization->name, 'department' => $contact->department?->name, 'position' => $contact->position,
+                    yield ['kind' => 'contact', 'id' => $contact->id, 'name' => $contact->name, 'organization' => $contact->organization?->name, 'department' => $contact->department?->name, 'position' => $contact->position,
                         'phone' => $phone, 'normalized' => $number, 'extension' => $contact->extension];
                 }
             }

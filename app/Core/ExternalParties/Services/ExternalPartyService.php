@@ -36,7 +36,7 @@ class ExternalPartyService implements ExternalPartyServiceInterface
 
     public function contacts(): Collection
     {
-        return ExternalContact::query()
+        return ExternalContact::query()->whereNotNull('external_organization_id')
             ->select([
                 'id',
                 'external_organization_id',
@@ -238,6 +238,23 @@ class ExternalPartyService implements ExternalPartyServiceInterface
         });
 
     }
+    /** Shared phonebook edits cannot reassign an identity already used in business records. */
+    public function updatePhonebookContact(ExternalContact $contact, array $data): ExternalContact
+    {
+        return DB::transaction(function () use ($contact, $data): ExternalContact {
+            $contact = ExternalContact::query()->lockForUpdate()->findOrFail($contact->id);
+            $moving = (int) $contact->external_organization_id !== (int) $data['external_organization_id']
+                || (int) $contact->external_department_id !== (int) $data['external_department_id'];
+            if ($moving && ($contact->is_default
+                || DB::table('task_external_contacts')->where('external_contact_id', $contact->id)->exists()
+                || Correspondence::query()->where('external_contact_id', $contact->id)->exists())) {
+                throw ValidationException::withMessages(['external_organization_id' => 'این مخاطب به سوابق سازمانی وابسته است؛ تغییر انتساب او از دفتر تلفن مجاز نیست.']);
+            }
+
+            return $this->updateContact($contact, $data);
+        });
+    }
+
     public function deleteContact(ExternalContact $contact): void
     {
         if (DB::table('task_external_contacts')->where('external_contact_id', $contact->id)->exists()
@@ -289,6 +306,13 @@ class ExternalPartyService implements ExternalPartyServiceInterface
 
     private function syncDefaultContact(ExternalContact $contact): void
     {
+        if ($contact->external_organization_id === null) {
+            if ($contact->is_default) {
+                $contact->forceFill(['is_default' => false])->save();
+            }
+
+            return;
+        }
         if ($contact->status !== 'active' && $contact->is_default) {
             $contact->forceFill(['is_default' => false])->save();
             return;

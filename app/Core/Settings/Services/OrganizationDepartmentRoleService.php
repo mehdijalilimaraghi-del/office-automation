@@ -15,12 +15,14 @@ class OrganizationDepartmentRoleService
     public const PROJECT_MANAGEMENT = 'project_management';
     public const SECRETARIAT = 'secretariat';
     public const CENTRAL_ARCHIVE = 'central_archive';
+    public const PHONEBOOK = 'phonebook';
 
     public const ROLES = [
         self::MANAGEMENT,
         self::PROJECT_MANAGEMENT,
         self::SECRETARIAT,
         self::CENTRAL_ARCHIVE,
+        self::PHONEBOOK,
     ];
 
     public function departmentId(string $role): ?int
@@ -108,6 +110,7 @@ class OrganizationDepartmentRoleService
             self::PROJECT_MANAGEMENT => 'واحد مدیریت پروژه‌ها',
             self::SECRETARIAT => 'دبیرخانه',
             self::CENTRAL_ARCHIVE => 'بایگانی مرکزی',
+            self::PHONEBOOK => 'دفتر تلفن',
         ];
     }
 

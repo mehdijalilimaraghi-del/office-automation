@@ -22,6 +22,7 @@ class CallRecordController
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:50'],
             'direction' => ['nullable', 'in:incoming,outgoing,internal'],
+            'result' => ['nullable', 'in:answered,missed,busy,cancelled,failed,abandoned,dialed,voicemail'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')],
             'mailbox' => ['nullable', 'boolean'],
@@ -39,19 +40,26 @@ class CallRecordController
                     foreach (['source_extension', 'target_extension', 'caller_number', 'dialed_number', 'caller_name'] as $field) {
                         $query->orWhere($field, 'like', $pattern);
                     }
+                    $query->orWhereHas('participants', fn ($query) => $query->where('extension', 'like', $pattern)->orWhere('label', 'like', $pattern));
                 });
             });
+        $query->when($filters['result'] ?? null, fn (Builder $query, string $result) => $query->where('result', $result));
         $stats = [
             'total' => (clone $query)->count(),
-            'missed' => (clone $query)->whereIn('result', ['missed', 'busy', 'abandoned'])->count(),
+            'missed' => (clone $query)->where('result', 'missed')->count(),
+            'busy' => (clone $query)->where('result', 'busy')->count(),
+            'abandoned' => (clone $query)->where('result', 'abandoned')->count(),
             'answered' => (clone $query)->where('result', 'answered')->count(),
         ];
         $records = $query->orderByDesc('started_at')->orderByDesc('id')->paginate(25)->withQueryString();
         $audioIds = $access->scope(CallRecord::query()->whereIn('id', $records->pluck('id'))->whereNotNull('voicemail_path'), $request->user(), true)->pluck('id')->all();
+        $records->getCollection()->load('participants');
         $records->through(fn (CallRecord $record) => [
             'id' => $record->id, 'direction' => $record->direction, 'result' => $record->result,
             'source_extension' => $record->source_extension, 'target_extension' => $record->target_extension,
             'caller_number' => $record->caller_number, 'dialed_number' => $record->dialed_number,
+            'caller_display_number' => app(\App\Core\ExternalParties\Services\PhoneIdentityService::class)->displayNumber($record->caller_number),
+            'participants' => $record->participants->map(fn ($participant) => $participant->only(['extension', 'label']))->values(),
             'caller_name' => $record->caller_name, 'started_at' => $record->started_at->toIso8601String(),
             'duration_seconds' => $record->duration_seconds, 'connected_seconds' => $record->connected_seconds,
             'voicemail_seconds' => in_array($record->id, $audioIds) ? $record->voicemail_seconds : null,
