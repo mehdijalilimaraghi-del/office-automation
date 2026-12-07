@@ -40,7 +40,7 @@ Two new migrations require production review/backup/approval in the normal deplo
 1. `2026_12_07_090000_allow_independent_phonebook_contacts`: organization relation becomes nullable while retaining its FK/cascade. Rollback refuses while independent contacts exist; no data deletion.
 2. `2026_12_07_100000_create_telephony_call_participants`: adds indexed historical participant ownership. Rollback refuses while participant history exists; no data deletion.
 
-Update the server before RC8 client use to support participant completions; otherwise transferred history stays durable locally. SCM install, actual service-account COM access, real reboot-before-login, physical calls/fax and browser acceptance remain owner acceptance. No master merge or server deploy is authorized by this increment. External-number forwarding is deferred. Unrelated owner package/OCR/scanner/root-file changes are excluded from development commits.
+Update the server before RC8 client use to support participant completions; otherwise transferred history stays durable locally. SCM install, actual service-account COM access, real reboot-before-login, physical calls/fax and browser acceptance remain owner acceptance. The owner subsequently authorized master/server publication on2026-12-07; see V4_RC8_PUBLICATION_20261207.md. Activation remains separately verified. External-number forwarding is deferred. Unrelated owner package/OCR/scanner/root-file changes are excluded from development commits.
 
 ## Acceptance on modem host
 

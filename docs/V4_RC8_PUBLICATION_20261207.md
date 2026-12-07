@@ -1,0 +1,11 @@
+# RC8 publication — 2026-12-07
+
+The owner explicitly approved moving the completed increment to master and sending it to the server. Reviewed code tip:49026e4593d2d67702210caf75b1c11bfc06f3d3; previous origin/master:b6794b6bf687990c22e43c8a7278367eb373a964. The latter is an ancestor; no divergent master work exists. Seven development commits cover the accepted RC7.3 reception restoration, prompt history, mobile notes and verified RC8 work. No dependency manifest/lock changes are included. Owner local manifests and generated files remain untouched.
+
+Verification:605 SQL Server tests/4371 assertions; TypeScript/Vite including isolated committed-lock build; RC8 native and isolated installer lifecycle evidence in V4_COMPLETION_20261207.md. No source changes since those checks; this publication adds documentation only.
+
+New migrations:2026_12_07_090000_allow_independent_phonebook_contacts (nullable organization FK, no contact deletion),2026_12_07_100000_create_telephony_call_participants (new indexed historical ownership table). SQL Server compatibility was exercised in tests. Production must use the existing exact-commit/hash approval, database backup and RESTORE VERIFYONLY gate. Never use rollback that deletes contacts/participant history; the new down methods refuse destructive rollback while data exists. Application fallback to the previous release preserves additive schema; database restore is a separately reviewed recovery action after quiescing writes.
+
+Publication uses the existing development-PC deploy.ps1, building origin/master in isolation and pushing release-a65fa1c-build2 to the server Git share. The dedicated artifact checkout was clean before execution; the script must not discard owner source changes. No production database operation is performed by that build script. Server activation, verified backup, login/HTTP health, logs and scheduler must be observed separately. A successful artifact push does not establish activation.
+
+Client:OfficeAutomation-Telephony-Setup-RC8.exe; SHA25616F25DDD7FDD74F37AD82E26958F43E821B2BDD9D17B1343B536F9445A056F77 in the existing consolidated share. Update server first, client second. Reboot-before-login/COM permissions and real calls/fax remain physical acceptance. No Windows password/autologon is used.
