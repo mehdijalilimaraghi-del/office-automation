@@ -1,3 +1,11 @@
+## V4 active implementation — 2026-12-07
+
+Latest implementation and evidence: [V4 completion checkpoint](docs/V4_COMPLETION_20261207.md). Domestic display, trusted internal names, Core phonebook responsibility/independent contacts, ephemeral presence and internal-only transfer are implemented in source. Pre-login service/installer source and RC8 candidate are implemented;605 SQL Server tests/4371 assertions, TypeScript/Vite and native/isolated lifecycle checks pass. Distinguish code verification from actual pre-login/physical acceptance; see the checkpoint for final package evidence. Latest authorization excludes external-number forwarding and does not authorize master/server publication.
+
+## پاسخ‌گویی تلفن پیش از ورود به ویندوز — ۲۰۲۶/۱۲/۰۶
+
+تلفن سازمانی باید پس از راه‌اندازی مجدد کامپیوتر مودم، بدون ورود کاربر به ویندوز آمادهٔ پاسخ‌گویی شود. ورود خودکار به ویندوز یا ذخیرهٔ رمز حساب ویندوز راه‌حل این نیازمندی نیست. بسته‌شدن پنجرهٔ مدیریت نباید پاسخ‌گویی سرویس را متوقف کند. رمز داخلی‌ها، اتصال اتوماسیون و سوابق هنگام ارتقا حفظ شوند. این نیازمندی هنوز پیاده‌سازی نشده است.
+
 ## تلفن سازمانی: نمایش نسخه و انتقال تماس در نسخهٔ بعد — ۲۰۲۶/۱۲/۰۶
 
 نیازمندی‌های تأییدشدهٔ مالک: نمایش شمارهٔ ایران با صفر ابتدایی به‌جای ۹۸، نمایش نسخهٔ کامل واقعی در بالای برنامه، انتقال مکالمه توسط داخلی به داخلی دیگر، و مقصد بیرونی قابل تنظیم در صورت بی‌پاسخ‌ماندن داخلی. جزئیات پذیرش در ابتدای ROADMAP ثبت شده‌اند. تغییر نمایش شماره نباید مقدار خام یا شماره‌های خارجی را بازنویسی کند. انتقال بیرونی باید محدودیت ظرفیت خط و مجوز خروجی را رعایت کند. این موارد برای نسخهٔ بعد هستند، نه قابلیت‌های فعلی تحویل‌شده.

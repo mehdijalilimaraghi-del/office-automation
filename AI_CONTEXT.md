@@ -1,3 +1,11 @@
+## V4 active implementation — 2026-12-07
+
+Latest implementation and evidence: [V4 completion checkpoint](docs/V4_COMPLETION_20261207.md). Domestic display, trusted internal names, Core phonebook responsibility/independent contacts, ephemeral presence and internal-only transfer are implemented in source. Pre-login service/installer source and RC8 candidate are implemented;605 SQL Server tests/4371 assertions, TypeScript/Vite and native/isolated lifecycle checks pass. Distinguish code verification from actual pre-login/physical acceptance; see the checkpoint for final package evidence. Latest authorization excludes external-number forwarding and does not authorize master/server publication.
+
+## Boot-time telephony requirement — 2026-12-06
+
+Owner requires telephone reception after reboot before Windows sign-in. Existing HKCU Run startup is login-only. Implement a headless Windows service without autologon or storing Windows passwords; preserve extension credentials and pairing and prevent duplicate receivers. Pending, not delivered.
+
 ## RC7.3 caller-reception compatibility restored — 2026-12-06
 
 Owner sequential A/B on Dec6 reports RC7.3 displays number and RC7.8 does not. Owner also confirms RC7.6 displayed numbers; RC7.6/7.8 VoiceDiagnostics is identical, so class ordering alone is not a proven complete cause. Use verified RC7.3 as a controlled compatibility baseline; previous class0-only mandate is superseded. RC7.9 restores RC7.3 VoiceSession sequence, retaining caller telemetry and all history/name/normalization fixes. No more VentaFax settings request is required for this fix.

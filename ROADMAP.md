@@ -1,3 +1,11 @@
+## V4 active implementation — 2026-12-07
+
+Latest implementation and evidence: [V4 completion checkpoint](docs/V4_COMPLETION_20261207.md). Domestic display, trusted internal names, Core phonebook responsibility/independent contacts, ephemeral presence and internal-only transfer are implemented in source. Pre-login service/installer source and RC8 candidate are implemented;605 SQL Server tests/4371 assertions, TypeScript/Vite and native/isolated lifecycle checks pass. Distinguish code verification from actual pre-login/physical acceptance; see the checkpoint for final package evidence. Latest authorization excludes external-number forwarding and does not authorize master/server publication.
+
+## Telephony completion scope clarified — 2026-12-06
+
+Current scope: domestic caller-number display, complete visible app version, controlled internal transfer, responsible phonebook department, contacts without an organization, and reception before Windows sign-in. External-number transfer is explicitly deferred. Boot-time reception requires a Windows service with protected state migration, exclusive receiver ownership, startup retry and installer lifecycle tests. Do not close V4 on the basis of login-only startup or unperformed physical acceptance.
+
 ## نیازمندی‌های نسخهٔ بعد تلفن سازمانی — ۲۰۲۶/۱۲/۰۶
 
 این موارد به درخواست مالک محصول برای نسخهٔ بعد ثبت شدند؛ هنوز پیاده‌سازی نشده‌اند و شمارهٔ نسخهٔ بعد تعیین نشده است.

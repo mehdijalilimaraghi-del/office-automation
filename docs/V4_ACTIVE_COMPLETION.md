@@ -1,3 +1,11 @@
+## Active source and validation — 2026-12-07
+
+The current continuation is tracked in [V4_COMPLETION_20261207.md](V4_COMPLETION_20261207.md). Historical release handoffs below do not close this increment.
+
+## Current owner additions — 2026-12-06
+
+Historical release handoff below predates the latest owner additions. Current scope is at the top of ROADMAP.md and CURRENT_STATUS.md. Pre-login reception is requested and not implemented; HKCU Run is insufficient. External-number transfer is deferred. Prior completion statements do not establish acceptance of these additions.
+
 ## Release handoff — 2026-11-30 (authoritative)
 
 Server commit9b30cad7 and Windows commit9e6272e5 implement the agreed V4 scope. Final tests pass584/3990 and TypeScript/Vite pass; native final batch, extracted installer editor/silence, integrity/upgrade/state preservation and desktop visual checks pass. Details, eleven additive migrations, package installation and acceptance/rollback boundaries are recorded in V4_RELEASE_20261130.md. The default128MB artisan test wrapper exhausted fixture memory; explicit512MB PHPUnit passed. Graphify refreshed6361 nodes/325 communities. Historical notes below are retained as prior evidence, not current unfinished scope. Owner explicitly authorized master/server transfer. Deployment outcome must be recorded after execution.

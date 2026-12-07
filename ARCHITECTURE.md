@@ -1,3 +1,11 @@
+## V4 active implementation — 2026-12-07
+
+Latest implementation and evidence: [V4 completion checkpoint](docs/V4_COMPLETION_20261207.md). Domestic display, trusted internal names, Core phonebook responsibility/independent contacts, ephemeral presence and internal-only transfer are implemented in source. Pre-login service/installer source and RC8 candidate are implemented;605 SQL Server tests/4371 assertions, TypeScript/Vite and native/isolated lifecycle checks pass. Distinguish code verification from actual pre-login/physical acceptance; see the checkpoint for final package evidence. Latest authorization excludes external-number forwarding and does not authorize master/server publication.
+
+## Pre-login telephony runtime boundary — 2026-12-06
+
+Current lifecycle uses Start-ModemBridge.ps1/TelephonyDesktop.psm1 and user-session WinForms timers. Planned headless service must reuse line arbitration, accepted modem/audio behavior, history retry and idle-only configuration application. A service identity cannot directly decrypt existing CurrentUser DPAPI pairing: protected migration must preserve originals and restrict state access. Desktop becomes a management/status client; ownership must span Windows sessions. Proposed work, not implemented architecture.
+
 ## RC7.3 caller-reception compatibility restored — 2026-12-06
 
 RC7.9 restores RC7.3 setup: enter voice class8, snapshot/configure audio and formatted CID, then wait for ring/CID before opening SIP. Cleanup preserves original settings. Number/name normalization and independent background durable-history upload remain unchanged; no schema/API/policy change.

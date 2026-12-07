@@ -1,3 +1,11 @@
+## V4 active implementation — 2026-12-07
+
+Latest implementation and evidence: [V4 completion checkpoint](docs/V4_COMPLETION_20261207.md). Domestic display, trusted internal names, Core phonebook responsibility/independent contacts, ephemeral presence and internal-only transfer are implemented in source. Pre-login service/installer source and RC8 candidate are implemented;605 SQL Server tests/4371 assertions, TypeScript/Vite and native/isolated lifecycle checks pass. Distinguish code verification from actual pre-login/physical acceptance; see the checkpoint for final package evidence. Latest authorization excludes external-number forwarding and does not authorize master/server publication.
+
+## Pre-login startup requested; not implemented — 2026-12-06
+
+Source review: Setup/WindowsInstall.cs registers only HKCU Run; Launcher.cs launches the desktop. Pairing uses CurrentUser DPAPI in TelephonyConnection.psm1. Changing only the startup trigger or launching the GUI as SYSTEM is insufficient. Headless coordination, protected state migration, installer lifecycle and actual reboot-before-login acceptance remain pending. No runtime or installed-machine settings changed at this checkpoint.
+
 ## Aria background reception accepted after manual launch and TCP — 2026-12-06
 
 Phone is Android10 / EMUI12, Aria Telecom com.ariatelecom.ariasipphone1.0.3, LinphoneSDK5.4.125-pre.2. Android battery exemption exists, background app-ops default allow, Wi-Fi sleep policy2. With USB power, screen-off3-minute test rang. Without USB after5minutes owner reports no ring; PBX records missed/zero connected seconds and routes unavailable prompt, not phone auto-answer. After reconnect, same process and foreground keep-alive service remained alive; limited event-log search found no kill/crash. Do not equate this with application termination.

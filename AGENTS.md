@@ -1,3 +1,11 @@
+## V4 active implementation — 2026-12-07
+
+Latest implementation and evidence: [V4 completion checkpoint](docs/V4_COMPLETION_20261207.md). Domestic display, trusted internal names, Core phonebook responsibility/independent contacts, ephemeral presence and internal-only transfer are implemented in source. Pre-login service/installer source and RC8 candidate are implemented;605 SQL Server tests/4371 assertions, TypeScript/Vite and native/isolated lifecycle checks pass. Distinguish code verification from actual pre-login/physical acceptance; see the checkpoint for final package evidence. Latest authorization excludes external-number forwarding and does not authorize master/server publication.
+
+## Windows service startup requirement — 2026-12-06
+
+Owner requires pre-login telephone startup. Do not enable Windows autologon, store Windows passwords, silently run the GUI as SYSTEM, or destroy CurrentUser DPAPI pairing. Preserve approved modem/audio behavior and private state; coordinate one receiver across service and desktop sessions. Keep reboot-before-login acceptance pending until actually tested.
+
 ## RC7.3 caller-reception compatibility restored — 2026-12-06
 
 Owner sequential version A/B is material regression evidence. Do not dismiss it from one intermittent success in another run. RC7.3 initialization compatibility is current baseline; earlier class0-only mandate is superseded. Keep history delivery fixes while validating captured number and CDR together.
