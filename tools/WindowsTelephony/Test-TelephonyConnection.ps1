@@ -81,6 +81,16 @@ try {
  $delivered=Send-TelephonyCallHistory -DataRoot $dataRoot -LabRoot $lab
  if($delivered.delivered -ne 1 -or $delivered.failed -ne 0){throw 'Authenticated call completion delivery failed'}
  if((Send-TelephonyCallHistory -DataRoot $dataRoot -LabRoot $lab).delivered -ne 0 -or @(Get-TelephonyCallHistory -LabRoot $lab).Count -ne 1){throw 'Acknowledgement duplicated or deleted the call'}
+ # A transferred call must remain durable until this server supports participant ownership.
+ $transferId=[guid]::NewGuid().ToString('D');$parts[0]=$transferId
+ [IO.File]::AppendAllText((Join-Path $logs 'Master.csv'),((@($parts)+@('1001;1002') -join '|')+"`n"),[Text.Encoding]::ASCII)
+ if((Import-TelephonyCallHistory -LabRoot $lab).imported -ne 1){throw 'Transferred call capture failed'}
+ $beforeRequests=& $module {$script:Requests}
+ $held=Send-TelephonyCallHistory -DataRoot $dataRoot -LabRoot $lab
+ if($held.failed -ne 1 -or $held.delivered -ne 0 -or (& $module {$script:Requests}) -ne $beforeRequests){throw 'Old server received incomplete transferred-call ownership'}
+ & $module {param($Root) $state=Read-TelephonySyncState $Root;$state|Add-Member -NotePropertyName server_capabilities -NotePropertyValue @('call_participants') -Force;Write-TelephonyPrivateJson (Join-Path $Root 'sync-state.json') $state} $dataRoot
+ $sent=Send-TelephonyCallHistory -DataRoot $dataRoot -LabRoot $lab
+ if($sent.delivered -ne 1 -or $sent.failed -ne 0 -or (Send-TelephonyCallHistory -DataRoot $dataRoot -LabRoot $lab).delivered -ne 0){throw 'Transferred call did not release exactly once after server upgrade'}
  foreach($url in @('ftp://automation.example.test','https://user:secret@automation.example.test','https://automation.example.test/?token=secret')){
   $rejected=$false;try{Connect-TelephonyAutomation -ServerUrl $url -PairingCode ('c'*64) -DataRoot $dataRoot|Out-Null}catch{$rejected=$true};if(-not $rejected){throw 'Unsafe server URL accepted'}
  }

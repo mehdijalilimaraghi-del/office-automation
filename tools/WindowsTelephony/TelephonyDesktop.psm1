@@ -1,5 +1,6 @@
 ﻿#requires -Version 5.1
 $ErrorActionPreference='Stop'
+Import-Module (Join-Path $PSScriptRoot 'TelephonyOperations.psm1') -DisableNameChecking
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -34,13 +35,6 @@ function Get-TelephonyDesktopMessage([string]$Code) {
  if($messages.ContainsKey($Code)){return $messages[$Code]}
  return 'عملیات کامل نشد؛ اتصال سامانه و وضعیت مرکز تلفن را بررسی کنید.'
 }
-function Start-TelephonyDesktopOperation([string]$Action,[hashtable]$Parameters) {
- $pipeline=[PowerShell]::Create()
- [void]$pipeline.AddCommand((Join-Path $PSScriptRoot 'Invoke-TelephonyOperation.ps1'))
- [void]$pipeline.AddParameter('Action',$Action)
- foreach($key in $Parameters.Keys){if($null -ne $Parameters[$key]){[void]$pipeline.AddParameter($key,$Parameters[$key])}}
- try{$handle=$pipeline.BeginInvoke();return @{pipeline=$pipeline;handle=$handle;action=$Action}}catch{$pipeline.Dispose();throw}
-}
 function Request-TelephonyDesktopHistory([string]$Stamp,[switch]$Local){
  $desktop=$script:Desktop
  if(-not $desktop -or -not $Stamp -or $Stamp -eq $desktop.historyStamp -or $desktop.operation -or $desktop.run.wantClose -or $desktop.run.desktopBusy){return $false}
@@ -48,15 +42,6 @@ function Request-TelephonyDesktopHistory([string]$Stamp,[switch]$Local){
  $desktop.operation=Start-TelephonyDesktopOperation $(if($Local){'History'}else{'DeliverHistory'}) @{DataRoot=$desktop.data;LabRoot=$desktop.lab}
  $desktop.historyStamp=$Stamp
  return $true
-}
-function Receive-TelephonyDesktopOperation($Operation) {
- if(-not $Operation -or -not $Operation.handle.IsCompleted){return $null}
- try{
-  $output=@($Operation.pipeline.EndInvoke($Operation.handle));$result=@($output|Where-Object {'success' -in $_.PSObject.Properties.Name})|Select-Object -Last 1
-  if(-not $result){return [pscustomobject]@{success=$false;paired=$false;error_code='connection_failed';connection=$null;pbx=$null}}
-  return $result
- }catch{return [pscustomobject]@{success=$false;paired=$false;error_code='connection_failed';connection=$null;pbx=$null}}
- finally{$Operation.pipeline.Dispose()}
 }
 function Show-TelephonyConnectionDialog {
  [CmdletBinding()]param([Windows.Forms.Form]$Owner,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[switch]$Initialize)
@@ -158,7 +143,7 @@ function Initialize-TelephonyDesktop {
  $timer=[Windows.Forms.Timer]::new();$timer.Interval=500
  if('OfficeAutomation.Telephony.Diagnostics.TelephonyLineArbiter' -as [type]){Initialize-TelephonyLineRuntime $Run $Run.profile}
  $Run.desktopBusy=$false;$Run.resumePending=$false;$Run.pauseForConfiguration=$false;$Run.autoResumeAfterConfig=$false;$Run.lastResult=$null
- $script:Desktop=@{form=$Form;run=$Run;status=$status;connect=$connect;sync=$sync;apply=$apply;start=$Start;stop=$Stop;consent=$Consent;timer=$timer;operation=$null;pbx=$null;blockedRevision=$null;data=$DataRoot;lab=$LabRoot;engine=$EngineDirectory;nextSync=[datetime]::UtcNow;historyStamp=$null;metadata=$null;pairingOpen=$false;retryAt=[datetime]::MinValue;source='local';settings=$settings;ivr=$ivr;destinationLabel=$DestinationLabel}
+ $script:Desktop=@{form=$Form;run=$Run;status=$status;connect=$connect;sync=$sync;apply=$apply;start=$Start;stop=$Stop;consent=$Consent;timer=$timer;operation=$null;presenceOperation=$null;presenceAt=[datetime]::MinValue;pbx=$null;blockedRevision=$null;data=$DataRoot;lab=$LabRoot;engine=$EngineDirectory;nextSync=[datetime]::UtcNow;historyStamp=$null;metadata=$null;pairingOpen=$false;retryAt=[datetime]::MinValue;source='local';settings=$settings;ivr=$ivr;destinationLabel=$DestinationLabel}
  $sourceFile=Join-Path $LabRoot 'desktop-source.txt'
  if((Test-Path -LiteralPath $sourceFile) -and [IO.File]::ReadAllText($sourceFile).Trim() -eq 'automation'){$script:Desktop.source='automation'}
  $standalone=[Windows.Forms.Button]::new();$standalone.Text='حالت مستقل';$standalone.Size=[Drawing.Size]::new(145,40)
@@ -205,6 +190,8 @@ function Initialize-TelephonyDesktop {
  $timer.Add_Tick({
   $desktop=$script:Desktop;if(-not $desktop -or $desktop.pairingOpen){return}
   $run=$desktop.run
+  if($desktop.presenceOperation -and $desktop.presenceOperation.handle.IsCompleted){$null=Receive-TelephonyDesktopOperation $desktop.presenceOperation;$desktop.presenceOperation=$null}
+  if(-not $desktop.presenceOperation -and -not $run.wantClose -and -not $run.desktopBusy -and (-not $desktop.operation -or $desktop.operation.action -in @('History','DeliverHistory','Sync')) -and $desktop.source -eq 'automation' -and $desktop.metadata.connected -and [datetime]::UtcNow -ge $desktop.presenceAt){$desktop.presenceAt=[datetime]::UtcNow.AddSeconds(5);$desktop.presenceOperation=Start-TelephonyDesktopOperation 'Presence' @{DataRoot=$desktop.data;LabRoot=$desktop.lab}}
   $historyStamp=Get-TelephonyHistoryStamp -LabRoot $desktop.lab
   if(-not $desktop.operation -or $desktop.operation.action -in @('Sync','History','DeliverHistory','FaxAuthorize')){Update-TelephonyLineRuntime $run $desktop.start}
   foreach($button in @($desktop.sync,$desktop.apply,$desktop.settings,$desktop.ivr,$desktop.standalone)){$button.Visible=($desktop.source -eq 'automation')}
@@ -269,7 +256,7 @@ function Initialize-TelephonyDesktop {
   param($sender,$event)
   $desktop=$script:Desktop;if($desktop -and $desktop.operation){$event.Cancel=$true;$desktop.run.wantClose=$true;$desktop.run.stopping=$true;$desktop.run.autoResumeAfterConfig=$false;$desktop.run.nextStart=$null;$desktop.status.Text='در حال پایان عملیات و حفظ تنظیمات؛ لطفاً صبر کنید.'}
  })
- $Form.Add_FormClosed({if($script:Desktop){Close-TelephonyLineRuntime $script:Desktop.run;$script:Desktop.timer.Stop();$script:Desktop.timer.Dispose();$script:Desktop=$null}})
+ $Form.Add_FormClosed({if($script:Desktop){if($script:Desktop.presenceOperation){$script:Desktop.presenceOperation.pipeline.Stop();$script:Desktop.presenceOperation.pipeline.Dispose()};Close-TelephonyLineRuntime $script:Desktop.run;$script:Desktop.timer.Stop();$script:Desktop.timer.Dispose();$script:Desktop=$null}})
  $timer.Start()
 }
 function Set-TelephonyIncomingIdentity($Sip){

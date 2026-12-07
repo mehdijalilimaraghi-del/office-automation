@@ -36,6 +36,8 @@ public sealed class CallerIdFakeEndpoint:IVoiceAudioEndpoint,ICallerIdentityEndp
 public static class CallerIdentityChecks {
  static void Check(bool value,string message){if(!value)throw new Exception(message);}
  public static string Run(){
+  foreach(string number in new[]{"989121234567","+989121234567","00989121234567"})Check(OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint.DisplayCallerNumber(number)=="09121234567","Domestic caller display mismatch");
+  foreach(string number in new[]{"1001","09121234567","+442012345678","98123","980123456789","anonymous"})Check(OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint.DisplayCallerNumber(number)==number,"Non-domestic/raw identity rewritten");
   foreach(string value in new[]{"NMBR = 02112345678\r\n","NMBR=+982112345678\r\n","NUMBER: 02112345678\n"}){var parser=new CallerIdDetector();foreach(byte b in Encoding.ASCII.GetBytes(value))parser.Feed(b);Check(parser.Complete&&parser.Number!=null,"Formatted caller number was lost");}
   foreach(string value in new[]{"NMBR=P\r\n","NMBR=O\r\n","NMBR=123;ATZ\r\n","NMBR=123456789012345678901\r\n"}){var parser=new CallerIdDetector();foreach(byte b in Encoding.ASCII.GetBytes(value))parser.Feed(b);Check(parser.Complete&&parser.Number==null,"Invalid/private caller was fabricated as a number");}
   foreach(string value in new[]{"+VCID:(0-2)","+VCID: (0-1)","0,1,2","(1-2)"})Check(CallerIdDetector.SupportsFormatted("\r\n"+value+"\r\nOK\r\n"),"Valid formatted caller capability rejected");

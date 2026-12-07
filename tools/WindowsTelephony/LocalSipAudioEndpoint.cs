@@ -150,6 +150,9 @@ namespace OfficeAutomation.Telephony.Bridge
             foreach(var entry in entries){if(!Regex.IsMatch(entry.Key??"",@"\A\+?[0-9]{7,15}\z"))throw new ArgumentException("Invalid directory number");string name=Regex.Replace(entry.Value??"",@"[^\p{L}\p{M}\p{N} \u200c._()-]","").Trim();if(name.Length>100)name=name.Substring(0,100);string canonical=CallerLookupNumber(entry.Key,countryCode);if(!seen.Add(canonical))ambiguous.Add(canonical);if(name.Length>0)names[canonical]=name;}
             foreach(string number in ambiguous)names.Remove(number);lock(callerSync){callerNames=names;callerCountry=countryCode;callerExpiry=expiresAt;}
         }
+        public static string DisplayCallerNumber(string number) {
+            return number==null ? null : Regex.Replace(number,@"\A(?:\+|00)?98([1-9][0-9]{9})\z","0$1");
+        }
         private static string CallerLookupNumber(string number,string country) {
             if(number.StartsWith("00",StringComparison.Ordinal))return "+"+number.Substring(2);
             if(number.StartsWith("0",StringComparison.Ordinal))return "+"+country+number.Substring(1);
@@ -316,7 +319,7 @@ namespace OfficeAutomation.Telephony.Bridge
             inviteBranch = Branch(); invitePending = true;
             // Some SIP clients show only the display name; retain the numeric URI separately.
             string knownCallerName=CallerName;
-            if(knownCallerName.Length>0 && callerNumber.Length>0)knownCallerName+=" ("+callerNumber+")";
+            if(knownCallerName.Length>0 && callerNumber.Length>0)knownCallerName+=" ("+DisplayCallerNumber(callerNumber)+")";
             string gatewayHeaders=(deferGreeting ? "X-Office-Modem-Greeting: local-v1\r\n" : "")+(outgoingGateway ? "X-Office-Outgoing-Gateway: v1\r\n" : "")+(callerNumber.Length>0?"X-Office-Caller-Number: "+callerNumber+"\r\n":"")+(knownCallerName.Length>0?"X-Office-Caller-Name: "+knownCallerName+"\r\n":"");
             var first = Exchange(Request("INVITE", Target, 1, InitialTo, gatewayHeaders, Sdp(), inviteBranch), cancellation);
             if (first.Code != 401 && first.Code != 407)

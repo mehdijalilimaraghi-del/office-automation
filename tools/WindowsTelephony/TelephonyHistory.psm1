@@ -21,7 +21,12 @@ function Write-TelephonyHistoryJson([string]$Path,$Value){
 function ConvertFrom-TelephonyCdr([string]$Line){
  if($Line.Length -gt 2048){throw 'history_row_invalid'}
  $parts=$Line.TrimEnd([char]13).Split('|')
- $binding=''
+ $binding='';$participants=@();$bridgeCause=''
+ if($parts.Count -eq 21){$bridgeCause=$parts[20];if($bridgeCause -and $bridgeCause -notmatch '\A[A-Z_]{1,64}\z'){throw 'history_row_invalid'};$parts=$parts[0..19]}
+ if($parts.Count -eq 20){
+  if($parts[19]){if($parts[19] -notmatch '\A[1-9][0-9]{2,5}(?:;[1-9][0-9]{2,5}){0,9}\z'){throw 'history_row_invalid'};$participants=@($parts[19].Split(';')|Select-Object -Unique)}
+  $parts=$parts[0..18]
+ }
  if($parts.Count -eq 19){
   $binding=$parts[18];if($binding -and $binding -notmatch '\A[a-f0-9]{64}\z'){throw 'history_row_invalid'}
   if($parts[13]){return $null};$parts=$parts[0..12]
@@ -46,8 +51,12 @@ function ConvertFrom-TelephonyCdr([string]$Line){
  $direction=if($parts[2] -eq 'office_modem'){'incoming'}elseif($parts[9] -eq 'true'){'outgoing'}else{'internal'}
  if($direction -eq 'outgoing' -and $parts[4] -notmatch '\A[0-9]{3,20}\z'){throw 'history_row_invalid'}
  if($direction -eq 'internal' -and -not $parts[3]){return $null} # Echo/menu tests are not organizational calls.
- $result=if($parts[8] -in @('USER_BUSY','CALL_REJECTED')){'busy'}elseif($parts[8] -in @('ORIGINATOR_CANCEL','LOSE_RACE')){'cancelled'}elseif($direction -eq 'outgoing'){if($parts[10] -eq 'true'){'dialed'}else{'failed'}}elseif($bridge -gt 0){'answered'}elseif(-not $parts[3]){'abandoned'}else{'missed'}
- return [ordered]@{external_id=$id.ToString('D');configuration_revision=$parts[1];device_binding=$binding;direction=$direction;result=$result;source_extension=if($direction -ne 'incoming'){$parts[2]}else{$null};target_extension=if($direction -ne 'outgoing'){$parts[3]}else{$null};caller_number=if($direction -eq 'incoming' -and $parts[4]){$parts[4]}else{$null};dialed_number=if($direction -eq 'outgoing'){$parts[4]}else{$null};started_at=$start.ToString('o');ended_at=$end.ToString('o');connected_seconds=if($bridge -gt 0){[long]$parts[6]-$bridge}else{0};voicemail_selected=($parts[12] -eq 'true')}
+ # A later announcement/hangup must not overwrite the actual extension attempt's cause.
+ $cause=if($bridgeCause){$bridgeCause}else{$parts[8]}
+ $result=if($direction -ne 'outgoing' -and $bridge -gt 0){'answered'}elseif($cause -eq 'USER_BUSY'){'busy'}elseif($cause -in @('ORIGINATOR_CANCEL','LOSE_RACE')){'cancelled'}elseif($direction -eq 'outgoing'){if($parts[10] -eq 'true'){'dialed'}else{'failed'}}elseif($cause -eq 'CALL_REJECTED'){'failed'}elseif(-not $parts[3]){'abandoned'}else{'missed'}
+ $fact=[ordered]@{external_id=$id.ToString('D');configuration_revision=$parts[1];device_binding=$binding;direction=$direction;result=$result;source_extension=if($direction -ne 'incoming'){$parts[2]}else{$null};target_extension=if($direction -ne 'outgoing'){$parts[3]}else{$null};caller_number=if($direction -eq 'incoming' -and $parts[4]){$parts[4]}else{$null};dialed_number=if($direction -eq 'outgoing'){$parts[4]}else{$null};started_at=$start.ToString('o');ended_at=$end.ToString('o');connected_seconds=if($bridge -gt 0){[long]$parts[6]-$bridge}else{0};voicemail_selected=($parts[12] -eq 'true')}
+ if($participants.Count -gt 1 -and $direction -ne 'outgoing'){$fact.participant_extensions=$participants}
+ return $fact
 }
 function Get-TelephonyMessageSeconds([byte[]]$Bytes){
  if($Bytes.Length -lt 44 -or $Bytes.Length -gt 4MB -or [Text.Encoding]::ASCII.GetString($Bytes,0,4) -ne 'RIFF' -or [Text.Encoding]::ASCII.GetString($Bytes,8,4) -ne 'WAVE'){throw 'history_audio_invalid'}
@@ -168,9 +177,9 @@ function Update-TelephonyHistoryView {
  try{
   $null=Import-TelephonyCallHistory -LabRoot $ui.root;$records=@(Get-TelephonyCallHistory -LabRoot $ui.root -Limit 500)
   $ui.grid.Rows.Clear();$calendar=[Globalization.PersianCalendar]::new()
-  $labels=@{answered='پاسخ داده شد';missed='بدون پاسخ';busy='اشغال';cancelled='لغو شد';failed='ناموفق';abandoned='پایان بدون مکالمه';dialed='شماره‌گیری شد';voicemail='پیام صوتی'}
+  $labels=@{answered='پاسخ داده شد';missed='پاسخ نداد';busy='اشغال بود';cancelled='لغو شد';failed='ناموفق';abandoned='پایان بدون مکالمه';dialed='شماره‌گیری شد';voicemail='پیام صوتی'}
   foreach($record in $records){
-   $source=if($record.direction -eq 'incoming'){if($record.caller_number){$record.caller_number}else{'شماره نامشخص'}}else{$record.source_extension};$target=if($record.direction -eq 'outgoing'){$record.dialed_number}else{$record.target_extension}
+   $source=if($record.direction -eq 'incoming'){if($record.caller_number){[regex]::Replace([string]$record.caller_number,'\A(?:\+|00)?98([1-9][0-9]{9})\z','0$1')}else{'شماره نامشخص'}}else{$record.source_extension};$target=if($record.direction -eq 'outgoing'){$record.dialed_number}else{$record.target_extension}
    if($ui.search.Text -and ($source+' '+$target) -notlike ('*'+[Management.Automation.WildcardPattern]::Escape($ui.search.Text)+'*')){continue}
    $date=[DateTimeOffset]::Parse($record.started_at).LocalDateTime;$formatted='{0:0000}/{1:00}/{2:00}  {3:00}:{4:00}' -f $calendar.GetYear($date),$calendar.GetMonth($date),$calendar.GetDayOfMonth($date),$date.Hour,$date.Minute
    $delivered=Test-Path -LiteralPath (Join-Path (Resolve-TelephonyHistoryRoot $ui.root) ($record.external_id+'.json.delivered.json'))

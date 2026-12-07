@@ -2,10 +2,10 @@
 $ErrorActionPreference='Stop'
 function New-LabSecret { $rng=[Security.Cryptography.RandomNumberGenerator]::Create();try{$data=New-Object byte[] 24;$rng.GetBytes($data);return ([BitConverter]::ToString($data)).Replace('-','').ToLowerInvariant()}finally{$rng.Dispose()} }
 function Read-PbxLabState([string]$Root){$state=Get-Content -LiteralPath (Join-Path $Root 'lab-state.json') -Raw -Encoding UTF8|ConvertFrom-Json;if($state.report_type -ne 'office_pbx_lab' -or $state.schema_version -ne 1){throw 'Not an Office Automation lab profile'};return $state}
-function Write-LabConfiguration([string]$Root,$LabState){
+function Write-LabConfiguration([string]$Root,$LabState,[switch]$ConfigurationOnly){
     $template=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'freeswitch.template.xml'))
     $users=New-Object Text.StringBuilder
-    foreach($account in $LabState.accounts){[void]$users.Append(('<user id="'+$account.extension+'"><params><param name="password" value="'+$account.password+'"/></params><variables><variable name="user_context" value="office_lab"/><variable name="effective_caller_id_number" value="'+$account.extension+'"/><variable name="effective_caller_id_name" value="Extension '+$account.extension+'"/></variables></user>'))}
+    foreach($account in $LabState.accounts){$callerName=if($account.caller_display_name){[string]$account.caller_display_name}elseif($account.label){[string]$account.label}else{'Extension '+$account.extension};$callerName=[Security.SecurityElement]::Escape((([regex]::Replace($callerName,'[^\p{L}\p{M}\p{N} \u200c._()—-]','')).Trim()+' ('+$account.extension+')'));[void]$users.Append(('<user id="'+$account.extension+'"><params><param name="password" value="'+$account.password+'"/></params><variables><variable name="user_context" value="office_lab"/><variable name="effective_caller_id_number" value="'+$account.extension+'"/><variable name="effective_caller_id_name" value="'+$callerName+'"/></variables></user>'))}
     $xml=$template.Replace('__IP__',$LabState.bind_address).Replace('__SIP_PORT__',[string]$LabState.sip_port).Replace('__ESL_PORT__',[string]$LabState.esl_port).Replace('__ESL_SECRET__',$LabState.esl_secret).Replace('__EXTENSIONS__',(($LabState.accounts|ForEach-Object {$_.extension})-join '|')).Replace('__USERS__',$users.ToString())
     $validation=New-Object Xml.XmlDocument;$validation.XmlResolver=$null;$validation.PreserveWhitespace=$true;$validation.LoadXml($xml)
     $zones=[Xml.XmlDocument]::new();$zones.XmlResolver=$null;$zones.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'))
@@ -93,8 +93,10 @@ function Write-LabConfiguration([string]$Root,$LabState){
     Add-PbxFaxConfiguration $validation $LabState $Root
     Add-PbxCallerIdentity $validation $LabState
     Add-PbxFarewellRouting $validation $LabState
+    Add-PbxInternalTransferRouting $validation $LabState
     $xml=$validation.OuterXml
     [IO.File]::WriteAllText((Join-Path $Root 'conf\freeswitch.xml'),$xml,[Text.UTF8Encoding]::new($false))
+    if($ConfigurationOnly){return}
     [IO.File]::WriteAllText((Join-Path $Root 'lab-state.json'),($LabState|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
     $rows=($LabState.accounts|ForEach-Object {'<tr><td>'+ $_.extension+'</td><td>'+ $_.extension+'</td><td><code>'+ $_.password+'</code></td></tr>'})-join ''
     $html='<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>اطلاعات اتصال داخلی‌ها</title><style>body{font-family:Tahoma,sans-serif;max-width:950px;margin:40px auto;padding:24px;line-height:2;background:#f8fafc;color:#172554}table{border-collapse:collapse;width:100%;background:white}td,th{padding:12px;border:1px solid #cbd5e1}code,bdi{direction:ltr;unicode-bidi:embed;user-select:all}h1{font-size:24px}</style><h1>حساب‌های تلفن سازمانی</h1><p>آدرس سرور: <bdi>'+ $LabState.bind_address+':'+$LabState.sip_port+'</bdi> — SIP Proxy: <bdi>'+ $LabState.bind_address+':'+$LabState.sip_port+'</bdi> — دامنه: <bdi>'+$LabState.bind_address+'</bdi> — پروتکل: UDP</p><table><tr><th>داخلی</th><th>نام کاربری و شناسه ورود</th><th>رمز اختصاصی</th></tr>'+$rows+'</table><p>هر حساب را در یک نرم‌افزار تلفن SIP روی یک کامپیوتر تنظیم کنید؛ سپس شماره داخلی دیگر را بگیرید. برای تست صدای همان حساب، 9196 را بگیرید.</p><p>این صفحه شامل رمزهاست؛ آن را برای بررسی یا در گزارش ارسال نکنید. حساب هر داخلی را فقط روی دستگاه مجازِ همان شخص یا واحد استفاده کنید.</p></html>'
@@ -104,7 +106,7 @@ function Add-PbxCallerIdentity([Xml.XmlDocument]$Xml,$State){
     if(-not $State.modem_gateway){return}
     $context=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]');if(-not $context){throw 'Modem gateway context is missing'}
     if($context.SelectSingleNode('extension[@name="modem_caller_identity"]')){return}
-    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="modem_caller_identity" continue="true"><condition field="${sip_h_X-Office-Caller-Number}" expression="^(\+?[0-9]{3,20})$"><action application="set" data="effective_caller_id_number=$1" inline="true"/><action application="set" data="effective_caller_id_name=$1" inline="true"/><action application="set" data="office_external_number=$1" inline="true"/></condition></extension><extension name="modem_caller_name" continue="true"><condition field="${sip_h_X-Office-Caller-Number}" expression="^\+?[0-9]{3,20}$"/><condition field="${sip_h_X-Office-Caller-Name}" expression="^(.{1,400})$"><action application="set" data="effective_caller_id_name=$1" inline="true"/></condition></extension>'
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="modem_caller_identity" continue="true"><condition field="${sip_h_X-Office-Caller-Number}" expression="^(\+?[0-9]{3,20})$"><action application="set" data="effective_caller_id_number=$1" inline="true"/><action application="set" data="effective_caller_id_name=$1" inline="true"/><action application="set" data="office_external_number=$1" inline="true"/></condition></extension><extension name="modem_caller_name" continue="true"><condition field="${sip_h_X-Office-Caller-Number}" expression="^\+?[0-9]{3,20}$"/><condition field="${sip_h_X-Office-Caller-Name}" expression="^(.{1,400})$"><action application="set" data="effective_caller_id_name=$1" inline="true"/></condition></extension><extension name="modem_domestic_caller_display" continue="true"><condition field="${office_external_number}" expression="^(?:\+|00)?98([1-9][0-9]{9})$"><action application="set" data="effective_caller_id_number=0$1" inline="true"/></condition></extension>'
     [void]$context.PrependChild($fragment)
     $number=$Xml.SelectSingleNode('/document/section[@name="directory"]/domain/groups/group/users/user[@id="office_modem"]/variables/variable[@name="effective_caller_id_number"]')
     if($number -and $number.GetAttribute('value') -eq 'office_modem'){$number.SetAttribute('value','anonymous')}
@@ -114,7 +116,7 @@ function Add-PbxHistoryConfiguration([Xml.XmlDocument]$validation,$LabState){
     $fragment=$validation.CreateDocumentFragment();$fragment.InnerXml='<load module="mod_cdr_csv"/>'
     [void]$validation.SelectSingleNode('/document/section/configuration[@name="modules.conf"]/modules').AppendChild($fragment)
     $cdr=$validation.CreateElement('configuration');$cdr.SetAttribute('name','cdr_csv.conf')
-    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}&#10;</template></templates>'
+    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}|${office_transfer_chain}|${bridge_hangup_cause}&#10;</template></templates>'
     [void]$validation.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($cdr)
     $revision=[string]$LabState.configuration_revision
     if($revision -and $revision -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call ownership revision'}
@@ -134,6 +136,8 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
     $xml=[Xml.XmlDocument]::new();$xml.XmlResolver=$null;$xml.PreserveWhitespace=$true;$xml.Load($path)
     $history=$xml.SelectSingleNode('/document/section/configuration[@name="cdr_csv.conf"]')
     $zones=$xml.SelectSingleNode('/document/section/configuration[@name="timezones.conf"]')
+    $causeTemplate=if($history){$history.SelectSingleNode('templates/template[@name="office"]')}else{$null}
+    $causeCurrent=$causeTemplate -and $causeTemplate.InnerText.Contains('${office_transfer_chain}|${bridge_hangup_cause}')
     $identity= -not $state.modem_gateway -or $xml.SelectSingleNode('//context[@name="office_modem_inbound"]/extension[@name="modem_caller_identity"]')
     $waitingRoutes=@($xml.SelectNodes('/document/section[@name="dialplan"]/context/extension[@name="known_extensions" or starts-with(@name,"ring_group_")]/condition'))
     $waitingCurrent=$true
@@ -147,11 +151,19 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
         }
     }
     $farewellCurrent= -not $state.call_flow -or -not $state.call_flow.audio.farewell -or $xml.SelectSingleNode('//context[@name="office_post_call"]')
-    if($history -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
+    if($history -and $causeCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
     if(-not $history){Add-PbxHistoryConfiguration $xml $state}
+    elseif(-not $causeCurrent){
+        if(-not $causeTemplate){throw 'Existing CDR template needs review before upgrade'}
+        $fields=$causeTemplate.InnerText.TrimEnd([char]10,[char]13).Split('|')
+        if($fields.Count -eq 19 -and $fields[18] -eq '${office_device_binding}'){$fields+=@('${office_transfer_chain}','${bridge_hangup_cause}')}
+        elseif($fields.Count -eq 20 -and $fields[19] -eq '${office_transfer_chain}'){$fields+=@('${bridge_hangup_cause}')}
+        else{throw 'Existing custom CDR template needs review before upgrade'}
+        $causeTemplate.InnerText=($fields -join '|')+[char]10
+    }
     if(-not $zones){$data=[Xml.XmlDocument]::new();$data.XmlResolver=$null;$data.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'));[void]$xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($xml.ImportNode($data.DocumentElement,$true))}
     Add-PbxCallerIdentity $xml $state
     if(-not $farewellCurrent){Add-PbxFarewellRouting $xml $state}
@@ -273,6 +285,18 @@ function Add-PbxConfiguredWaitingMedia([Xml.XmlDocument]$Xml,$Condition,$Flow){
         $action.SetAttribute('data',($name+'='+$value))
     }
 }
+# Controlled internal feature code: keep SIP REFER disabled, including off-box attended REFER.
+function Add-PbxInternalTransferRouting([Xml.XmlDocument]$Xml,$State){
+ $numbers=(@($State.accounts.extension)|ForEach-Object {[regex]::Escape([string]$_)}) -join '|'
+ if(-not $numbers){return}
+ $context=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]')
+ $fragment=$Xml.CreateDocumentFragment()
+ $fragment.InnerXml='<extension name="internal_transfer_seed" continue="true"><condition field="destination_number" expression="^('+$numbers+')$"/><condition field="${office_transfer_chain}" expression="^$"><action application="set" data="office_transfer_chain=${destination_number}" inline="true"/></condition></extension><extension name="internal_transfer_binding" continue="true"><condition field="destination_number" expression="^('+$numbers+')$"/><condition field="${office_authenticated_extension}" expression="^('+$numbers+')$"><action application="export" data="office_transfer_chain=${office_transfer_chain}"/><action application="bind_meta_app" data="2 ab s execute_extension::office_transfer_collect XML office_transfer_features"/><anti-action application="export" data="office_transfer_chain=${office_transfer_chain}"/><anti-action application="bind_meta_app" data="2 b s execute_extension::office_transfer_collect XML office_transfer_features"/></condition></extension>'
+ [void]$context.PrependChild($fragment)
+ $fragment=$Xml.CreateDocumentFragment()
+ $fragment.InnerXml='<context name="office_transfer_features"><extension name="collect"><condition field="destination_number" expression="^office_transfer_collect$"><action application="set" data="office_transfer_target="/><action application="read" data="3 6 tone_stream://%(300,0,350,440) office_transfer_target 8000 #"/><action application="execute_extension" data="office_transfer_validate XML office_transfer_features"/></condition></extension><extension name="validate"><condition field="destination_number" expression="^office_transfer_validate$"/><condition field="${bridge_uuid}" expression="^[a-f0-9-]{36}$"/><condition field="${office_transfer_chain}" expression="^[1-9][0-9]{2,5}(;[1-9][0-9]{2,5}){0,8}$"/><condition field="${office_transfer_target}" expression="^('+$numbers+')$"><action application="set" data="office_transfer_saved=${uuid_setvar(${bridge_uuid} office_transfer_chain ${office_transfer_chain};${office_transfer_target})}"/><action application="transfer" data="-bleg ${office_transfer_target} XML office_internal_transfer"/><anti-action application="playback" data="tone_stream://%(150,100,480,620);loops=2"/></condition></extension></context><context name="office_internal_transfer"><extension name="allowed"><condition field="destination_number" expression="^('+$numbers+')$"><action application="transfer" data="${destination_number} XML office_lab"/></condition></extension><extension name="reject"><condition><action application="hangup" data="CALL_REJECTED"/></condition></extension></context>'
+ [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+}
 function Add-PbxFarewellRouting([Xml.XmlDocument]$Xml,$State){
     if(-not $State.call_flow -or -not $State.call_flow.audio.farewell -or $Xml.SelectSingleNode('//context[@name="office_post_call"]')){return}
     $prompt=[Security.SecurityElement]::Escape([string]$State.call_flow.audio.farewell)
@@ -351,7 +375,7 @@ function Read-EslFrame($Stream){
     return @{headers=$headers;body=[Text.Encoding]::UTF8.GetString($body)}
 }
 function Invoke-PbxLabCommand($LabState,[string]$Command){
-    if($Command -notin @('status','sofia status profile office_lab','sofia status profile office_lab reg','show calls as json','shutdown','fsctl shutdown elegant')){throw 'Command is not allowed by the lab controller'}
+    if($Command -notin @('status','sofia status profile office_lab','sofia status profile office_lab reg','show calls as json','show channels as json','show registrations as json','shutdown','fsctl shutdown elegant')){throw 'Command is not allowed by the lab controller'}
     $client=New-Object Net.Sockets.TcpClient
     try{$pending=$client.BeginConnect('127.0.0.1',[int]$LabState.esl_port,$null,$null);try{if(-not $pending.AsyncWaitHandle.WaitOne(2000)){throw 'ESL connect timeout'};$client.EndConnect($pending)}finally{$pending.AsyncWaitHandle.Close()};$stream=$client.GetStream();$stream.ReadTimeout=3000;$stream.WriteTimeout=3000
         $frame=Read-EslFrame $stream;if($frame.headers['content-type'] -ne 'auth/request'){throw 'Unexpected ESL greeting'}
@@ -444,7 +468,7 @@ function Import-PbxOfficeConfiguration([string]$Root,$Configuration,[string]$Sou
         if(Test-Path -LiteralPath (Join-Path $Root 'lab-state.json')){$state=Read-PbxLabState $Root}else{$state=New-PbxLabProfile -Root $Root -BindAddress (Get-PbxLabLocalAddress) -Extensions $extensions.number;$created=$true}
         $backup=Join-Path $Root ('backup-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($backup)
         foreach($name in @('lab-state.json','accounts.html','conf/freeswitch.xml')){Copy-Item -LiteralPath (Join-Path $Root $name) -Destination (Join-Path $backup ([IO.Path]::GetFileName($name)))}
-        $accounts=@();foreach($extension in $extensions){$existing=@($state.accounts|Where-Object extension -eq $extension.number);$password=if($existing.Count){$existing[0].password}else{New-LabSecret};$accounts+=[pscustomobject]@{extension=$extension.number;label=[string]$extension.label;allow_outbound=($extension.allow_outbound -eq $true);password=$password;ring_strategy=$(if($extension.ring_strategy){[string]$extension.ring_strategy}else{'single'});ring_members=@($extension.ring_members|Where-Object {$_});queue_wait_seconds=$(if($null -ne $extension.queue_wait_seconds){[int]$extension.queue_wait_seconds}else{120})}}
+        $accounts=@();foreach($extension in $extensions){$existing=@($state.accounts|Where-Object extension -eq $extension.number);$password=if($existing.Count){$existing[0].password}else{New-LabSecret};$accounts+=[pscustomobject]@{extension=$extension.number;label=[string]$extension.label;caller_display_name=[string]$extension.caller_display_name;allow_outbound=($extension.allow_outbound -eq $true);password=$password;ring_strategy=$(if($extension.ring_strategy){[string]$extension.ring_strategy}else{'single'});ring_members=@($extension.ring_members|Where-Object {$_});queue_wait_seconds=$(if($null -ne $extension.queue_wait_seconds){[int]$extension.queue_wait_seconds}else{120})}}
         $state.accounts=$accounts
         $state|Add-Member -NotePropertyName configuration_revision -NotePropertyValue $Revision -Force
         $state|Add-Member -NotePropertyName device_binding -NotePropertyValue $DeviceBinding -Force

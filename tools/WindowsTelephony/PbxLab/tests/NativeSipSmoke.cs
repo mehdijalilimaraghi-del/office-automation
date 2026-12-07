@@ -70,6 +70,41 @@ public static class NativeSipSmoke {
    }
   });
  }
+ public static string RunInternalTransfer(int sipPort,string caller,string callerPassword,string passwordB,string passwordC,bool testExternalCaller){
+  using(var a=new Phone(caller,callerPassword,sipPort))using(var b=new Phone("1002",passwordB,sipPort))using(var c=new Phone("1003",passwordC,sipPort)){
+   a.Register();b.Register();c.Register();
+   string id=Guid.NewGuid().ToString("N"),from="<"+a.Address+">;tag="+id,to="<sip:1002@127.0.0.1>",uri="sip:1002@127.0.0.1:"+sipPort,branch=Branch();
+   a.Send(a.Request("INVITE",uri,id,1,from,to,"",a.Sdp(),branch));var challenge=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);
+   if(challenge.Code!=401&&challenge.Code!=407)throw new Exception("Transfer source did not authenticate");
+   a.Send(a.Request("ACK",uri,id,1,from,challenge.Header("To"),"","",branch));
+   a.Send(a.Request("INVITE",uri,id,2,from,to,Authorization(challenge,caller,callerPassword,"INVITE",uri),a.Sdp(),Branch()));
+   var incoming=b.Wait(m=>m.First.StartsWith("INVITE "));string tagB=Guid.NewGuid().ToString("N");b.Reply(incoming,200,"OK",tagB,b.Sdp());
+   var answer=a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);if(answer.Code!=200)throw new Exception("Initial transfer call did not answer");
+   string contact=ContactUri(answer);a.Send(a.Request("ACK",contact,id,2,from,answer.Header("To"),"","",Branch()));b.Wait(m=>m.First.StartsWith("ACK "));
+   var targetA=MediaTarget(answer.Body);var targetB=MediaTarget(incoming.Body);int frameA=0,frameB=0;
+   var watch=Stopwatch.StartNew();while(watch.ElapsedMilliseconds<800){if(watch.ElapsedMilliseconds>=frameA*20){SendRtp(a,targetA,frameA++,440);SendRtp(b,targetB,frameB++,660);}Drain(a);Drain(b);Thread.Sleep(2);}
+   if(testExternalCaller){
+    SendMailboxDigit(a,targetA,ref frameA,10);SendMailboxDigit(a,targetA,ref frameA,2);Thread.Sleep(400);
+    foreach(byte key in new byte[]{1,0,0,3,11}){SendMailboxDigit(a,targetA,ref frameA,key);Thread.Sleep(100);}Thread.Sleep(700);
+    while(c.Signal.Available>0){IPEndPoint source=null;var packet=Message.Parse(c.Signal.Receive(ref source));if(packet.First.StartsWith("INVITE "))throw new Exception("External caller activated an internal transfer feature");if(packet.First.StartsWith("OPTIONS "))c.Reply(packet,200,"OK","probe","");}
+   }
+   // Invalid target must leave the established conversation intact.
+   SendMailboxDigit(b,targetB,ref frameB,10);SendMailboxDigit(b,targetB,ref frameB,2);Thread.Sleep(500);
+   foreach(byte key in new byte[]{9,9,9,9,11}){SendMailboxDigit(b,targetB,ref frameB,key);Thread.Sleep(100);}Thread.Sleep(700);
+   while(c.Signal.Available>0){IPEndPoint source=null;var packet=Message.Parse(c.Signal.Receive(ref source));if(packet.First.StartsWith("INVITE "))throw new Exception("Invalid transfer dialled a target");if(packet.First.StartsWith("OPTIONS "))c.Reply(packet,200,"OK","probe","");}
+   SendMailboxDigit(b,targetB,ref frameB,10);SendMailboxDigit(b,targetB,ref frameB,2);Thread.Sleep(500);
+   foreach(byte key in new byte[]{1,0,0,3,11}){SendMailboxDigit(b,targetB,ref frameB,key);Thread.Sleep(100);}
+   var transferred=c.Wait(m=>m.First.StartsWith("INVITE "),12000);
+   string expected=testExternalCaller?"anonymous":"1001";if(!transferred.Header("From").Contains("sip:"+expected+"@"))throw new Exception("Transfer replaced the original caller identity");
+   string tagC=Guid.NewGuid().ToString("N");c.Reply(transferred,180,"Ringing",tagC,"");c.Reply(transferred,200,"OK",tagC,c.Sdp());c.Wait(m=>m.First.StartsWith("ACK "));
+   var targetC=MediaTarget(transferred.Body);int frameC=0,packetsA=0,packetsC=0;watch.Restart();
+   while(watch.ElapsedMilliseconds<1600){if(watch.ElapsedMilliseconds>=frameC*20){SendRtp(a,targetA,frameA++,440);SendRtp(c,targetC,frameC++,880);}packetsA+=Drain(a);packetsC+=Drain(c);if(b.Signal.Available>0){IPEndPoint source=null;var message=Message.Parse(b.Signal.Receive(ref source));if(message.First.StartsWith("BYE ")||message.First.StartsWith("OPTIONS "))b.Reply(message,200,"OK",tagB,"");}Thread.Sleep(2);}
+   if(packetsA<5||packetsC<5)throw new Exception("Transferred parties have no two-way RTP");
+   a.Send(a.Request("BYE",contact,id,3,from,answer.Header("To"),"","",Branch()));a.Wait(m=>m.Code>=200&&m.Header("Call-ID")==id);
+   var bye=c.Wait(m=>m.First.StartsWith("BYE "));c.Reply(bye,200,"OK",tagC,"");
+   return "PASS: internal transfer feature, invalid-target refusal, original identity and two-way RTP"+(testExternalCaller?"; external caller feature attempt rejected":"");
+  }
+ }
  public static NativeSipSmokeResult Run(int sipPort,string userA,string passwordA,string userB,string passwordB,string destination){
   var result=new NativeSipSmokeResult();using(var a=new Phone(userA,passwordA,sipPort))using(var b=new Phone(userB,passwordB,sipPort)){
    a.Register();b.Register();result.RegisteredEndpoints=2;

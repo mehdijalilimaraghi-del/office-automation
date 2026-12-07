@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 Import-Module (Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1') -Force -DisableNameChecking
@@ -10,7 +10,7 @@ try{$bitmap.Save((Join-Path $root ('storage/fax-'+$id+'.tif')),[Drawing.Imaging.
 Copy-Item -LiteralPath (Join-Path $root ('storage/fax-'+$id+'.tif')) -Destination (Join-Path $root ('storage/fax-'+$foreign+'.tif'))
 $logs=Join-Path $root 'log/cdr-csv';[void][IO.Directory]::CreateDirectory($logs)
 $rows=[Collections.Generic.List[string]]::new()
-foreach($entry in @(@($id,$binding),@($foreign,('c'*64)))){$parts=@($entry[0],('a'*64),'office_modem','','',($now-20),$now,'0','NORMAL_CLEARING','','','','','incoming','1','0','1','',$entry[1]);$rows.Add(($parts -join '|'))}
+foreach($entry in @(@($id,$binding),@($foreign,('c'*64)))){$parts=@($entry[0],('a'*64),'office_modem','','',($now-20),$now,'0','NORMAL_CLEARING','','','','','incoming','1','0','1','',$entry[1]);$rows.Add(($parts -join '|')+$(if($entry[0] -eq $id){'||NO_ANSWER'}else{''}))}
 [IO.File]::WriteAllText((Join-Path $logs 'Master.csv'),(($rows -join "`n")+"`n"),[Text.Encoding]::ASCII)
 $imported=Import-TelephonyFaxHistory -LabRoot $root;if($imported.imported -ne 2){throw 'Fax completion rows were not imported'}
 $records=@(Get-TelephonyFaxHistory -LabRoot $root);if($records.Count -ne 2 -or $records[0].document_pages -ne 1){throw 'Durable fax facts or PDF pages missing'}

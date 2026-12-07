@@ -67,9 +67,10 @@ function Apply-TelephonyConfiguration {
   $state=Read-PbxLabState $LabRoot
   if(-not $destination){$destination=if($state.modem_gateway){[string]$state.modem_gateway.destination}elseif($state.ivr -and $state.ivr.enabled){'9197'}else{[string]$state.accounts[0].extension}}
   Set-PbxModemGateway -Root $LabRoot -Destination $destination
-  & (Join-Path $pbxFolder 'Start-PbxLab.ps1') -LabRoot $LabRoot -EngineDirectory $EngineDirectory -NoBrowser -HideConsole|Out-Null
+  $leaveStopped=$LocalConfigurationPath -and $DataRoot -and (Test-Path -LiteralPath (Join-Path $DataRoot '.service-token-scope.json'))
+  if(-not $leaveStopped){& (Join-Path $pbxFolder 'Start-PbxLab.ps1') -LabRoot $LabRoot -EngineDirectory $EngineDirectory -NoBrowser -HideConsole|Out-Null}
   $ready=Get-TelephonyOwnedPbxStatus -LabRoot $LabRoot
-  if(-not $ready.running){throw 'configuration_pbx_start_failed'}
+  if(-not $leaveStopped -and -not $ready.running){throw 'configuration_pbx_start_failed'}
   $metadata=if($LocalConfigurationPath){Reset-TelephonyAppliedRevision -DataRoot $DataRoot;Get-TelephonyConnection -DataRoot $DataRoot}else{Complete-TelephonyConfiguration -Revision $pending.revision -DataRoot $DataRoot}
   return [pscustomobject]@{connection=$metadata;profile_id=$ready.profile.profile_id;bind_address=$ready.profile.bind_address;sip_port=$ready.profile.sip_port;destination=$ready.profile.modem_gateway.destination;configuration_applied=$true}
  }catch{

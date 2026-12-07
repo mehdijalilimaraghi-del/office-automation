@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 [assembly: AssemblyProduct("Office Automation Telephony")]
 [assembly: AssemblyVersion("4.0.0.0")]
 [assembly: AssemblyFileVersion("4.0.0.0")]
-[assembly: AssemblyInformationalVersion("4.0.0-rc.7.9")]
+[assembly: AssemblyInformationalVersion("4.0.0-rc.8")]
 namespace OfficeAutomation.Telephony.Setup {
  internal static class Program {
   static string BaseDirectory {get{return OfficeAutomation.Telephony.WindowsInstall.DefaultRoot;}}
@@ -44,7 +44,7 @@ namespace OfficeAutomation.Telephony.Setup {
     if(System.Threading.Mutex.TryOpenExisting(@"Local\OfficeAutomation.Telephony.Desktop",out receiver)){
      receiver.Dispose();throw new IOException("Close the Office Automation telephony application before installing.");
     }
-    string installationRoot=root.TrimEnd(Path.DirectorySeparatorChar);OfficeAutomation.Telephony.WindowsInstall.CheckRoot(installationRoot);OfficeAutomation.Telephony.WindowsInstall.EnsureRuntimeStopped(installationRoot);
+    string installationRoot=root.TrimEnd(Path.DirectorySeparatorChar);OfficeAutomation.Telephony.WindowsInstall.CheckRoot(installationRoot);string registeredRoot=OfficeAutomation.Telephony.WindowsInstall.RegisteredRoot;if(!OfficeAutomation.Telephony.WindowsInstall.IsTest(installationRoot)&&!String.IsNullOrEmpty(registeredRoot)&&!String.Equals(Path.GetFullPath(registeredRoot).TrimEnd(Path.DirectorySeparatorChar),Path.GetFullPath(OfficeAutomation.Telephony.WindowsInstall.UserProgramsRoot).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)&&!String.Equals(Path.GetFullPath(registeredRoot).TrimEnd(Path.DirectorySeparatorChar),installationRoot,StringComparison.OrdinalIgnoreCase))throw new IOException("Uninstall the existing application before choosing a different installation directory. Private data is retained.");OfficeAutomation.Telephony.WindowsInstall.ServiceAction(installationRoot,"StopForUpdate");OfficeAutomation.Telephony.WindowsInstall.EnsureRuntimeStopped(installationRoot);
     string staged=installationRoot+".install-new-"+Guid.NewGuid().ToString("N"),old=installationRoot+".install-old";
     if(!Directory.Exists(installationRoot)&&Directory.Exists(old))Directory.Move(old,installationRoot);
     bool replaced=false,activated=false;
@@ -56,12 +56,13 @@ namespace OfficeAutomation.Telephony.Setup {
       foreach(string file in OfficeAutomation.Telephony.WindowsInstall.Files(installationRoot)){string relative=file.Substring(installationRoot.Length+1);if(owned.Contains(relative)||hashes.ContainsKey(relative.Replace(Path.DirectorySeparatorChar,'/')))continue;string preserve=Path.Combine(staged,relative);Directory.CreateDirectory(Path.GetDirectoryName(preserve));if(!File.Exists(preserve))File.Copy(file,preserve);}
      }
      SetupTrace.Mark("remove_previous_backup",old);if(Directory.Exists(old))OfficeAutomation.Telephony.WindowsInstall.DeleteTree(old,installationRoot+".install-old");
-     SetupTrace.Mark("backup_installed_directory",installationRoot);if(Directory.Exists(installationRoot)){Directory.Move(installationRoot,old);replaced=true;}
+     OfficeAutomation.Telephony.WindowsInstall.EnsureRuntimeStopped(installationRoot);SetupTrace.Mark("backup_installed_directory",installationRoot);if(Directory.Exists(installationRoot)){Directory.Move(installationRoot,old);replaced=true;}
      if(failActivation){if(!OfficeAutomation.Telephony.WindowsInstall.IsTest(installationRoot))throw new IOException("Invalid test path");throw new IOException("Simulated activation failure");}
-     SetupTrace.Mark("activate_staged_directory",staged);Directory.Move(staged,installationRoot);activated=true;SetupTrace.Mark("register_application",installationRoot);OfficeAutomation.Telephony.WindowsInstall.Register(installationRoot);
-    }catch(Exception original){SetupTrace.Failure(original);try{if(activated&&Directory.Exists(installationRoot))OfficeAutomation.Telephony.WindowsInstall.DeleteTree(installationRoot,installationRoot);if(replaced&&Directory.Exists(old)){Directory.Move(old,installationRoot);OfficeAutomation.Telephony.WindowsInstall.Register(installationRoot);}else if(activated)OfficeAutomation.Telephony.WindowsInstall.RemoveRegistration(installationRoot);}catch(Exception rollback){SetupTrace.Write("ROLLBACK FAILED "+rollback);throw new AggregateException("Installation failed and rollback requires review.",original,rollback);}throw;}
+     SetupTrace.Mark("activate_staged_directory",staged);Directory.Move(staged,installationRoot);activated=true;SetupTrace.Mark("register_application",installationRoot);OfficeAutomation.Telephony.WindowsInstall.Register(installationRoot);OfficeAutomation.Telephony.WindowsInstall.ServiceAction(installationRoot,"Install");
+    }catch(Exception original){SetupTrace.Failure(original);try{if(activated&&Directory.Exists(installationRoot))OfficeAutomation.Telephony.WindowsInstall.DeleteTree(installationRoot,installationRoot);if(replaced&&Directory.Exists(old)){Directory.Move(old,installationRoot);OfficeAutomation.Telephony.WindowsInstall.Register(installationRoot);OfficeAutomation.Telephony.WindowsInstall.ServiceAction(installationRoot,"Resume");}else if(activated)OfficeAutomation.Telephony.WindowsInstall.RemoveRegistration(installationRoot);else OfficeAutomation.Telephony.WindowsInstall.ServiceAction(installationRoot,"Resume");}catch(Exception rollback){SetupTrace.Write("ROLLBACK FAILED "+rollback);throw new AggregateException("Installation failed and rollback requires review.",original,rollback);}throw;}
     finally{try{if(Directory.Exists(staged))OfficeAutomation.Telephony.WindowsInstall.DeleteTree(staged,staged);}catch(Exception cleanup){SetupTrace.CleanupWarning(cleanup);}}
     if(Directory.Exists(old)){try{OfficeAutomation.Telephony.WindowsInstall.DeleteTree(old,installationRoot+".install-old");}catch{}}
+    OfficeAutomation.Telephony.WindowsInstall.ServiceAction(installationRoot,"Resume");
     SetupTrace.Write("SUCCESS");return installationRoot;
    }
   }

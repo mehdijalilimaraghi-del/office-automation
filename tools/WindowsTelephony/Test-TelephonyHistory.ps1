@@ -15,8 +15,23 @@ try{
  $updated=[IO.File]::ReadAllText($configurationPath)
  Assert ($updated.Contains('cdr_csv.conf') -and $updated.Contains('preserve-existing-media-and-routes') -and ((Read-PbxLabState $root).accounts.password -join ',') -eq $passwords) 'Existing-profile upgrade changed credentials or replaced custom configuration'
  $before=(Get-FileHash $configurationPath).Hash;Initialize-PbxHistoryConfiguration $root;Assert ((Get-FileHash $configurationPath).Hash -eq $before) 'Existing-profile upgrade is not idempotent'
+ foreach($legacyFields in @(19,20)){
+  $legacy=[Xml.XmlDocument]::new();$legacy.Load($configurationPath);$template=$legacy.SelectSingleNode('//configuration[@name="cdr_csv.conf"]/templates/template[@name="office"]')
+  $template.InnerText=(($template.InnerText.TrimEnd([char]10,[char]13).Split('|')[0..($legacyFields-1)]) -join '|')+[char]10;$legacy.Save($configurationPath)
+  Initialize-PbxHistoryConfiguration $root
+  $updated=[IO.File]::ReadAllText($configurationPath)
+  Assert ($updated.Contains('${office_transfer_chain}|${bridge_hangup_cause}') -and $updated.Contains('preserve-existing-media-and-routes')) 'Known previous CDR shape did not upgrade without losing custom routes'
+ }
  $directory=Join-Path $root 'log/cdr-csv';[void][IO.Directory]::CreateDirectory($directory);$path=Join-Path $directory 'Master.csv'
  $id=[guid]::NewGuid().ToString('D');$now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();$revision='a'*64
+ foreach($case in @(@('USER_BUSY','busy'),@('NO_ANSWER','missed'),@('NO_USER_RESPONSE','missed'),@('ALLOTTED_TIMEOUT','missed'),@('CALL_REJECTED','failed'))){
+  $row=[string[]]::new(21);$row[0]=[guid]::NewGuid().ToString('D');$row[1]=$revision;$row[2]='office_modem';$row[3]='1002';$row[5]=[string]($now-30);$row[6]=[string]$now;$row[8]='NORMAL_CLEARING';$row[20]=$case[0]
+  $fact=& (Get-Module TelephonyHistory) {param($line) ConvertFrom-TelephonyCdr $line} ($row -join '|')
+  Assert ($fact.result -eq $case[1] -and $fact.connected_seconds -eq 0) ('Bridge attempt cause lost after announcement: '+$case[0])
+ }
+ $row[7]=[string]($now-20);$row[20]='USER_BUSY'
+ $fact=& (Get-Module TelephonyHistory) {param($line) ConvertFrom-TelephonyCdr $line} ($row -join '|')
+ Assert ($fact.result -eq 'answered') 'An established conversation was reclassified by a later busy cause'
  $line="$id|$revision|1001|1002||$($now-30)|$now|$($now-20)|NORMAL_CLEARING|||"
  Assert (-not(Get-TelephonyHistoryStamp $root)) 'Absent CDR file produced a change hint'
  [IO.File]::WriteAllText($path,$line,[Text.Encoding]::ASCII)

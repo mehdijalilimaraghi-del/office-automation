@@ -9,7 +9,7 @@ try{
   $fixture=[MultipartUploadFixture]::new($id,$redirect,$(if($status -ge 400){$status}else{0}))
   try{
    $connection=[pscustomobject]@{server=[uri]('http://127.0.0.1:'+$fixture.Port+'/');token=('a'*64)}
-   $payload=@{external_id=$id;caller_selected_voicemail=$true;result='voicemail'};$rejected=$false
+   $payload=@{external_id=$id;caller_selected_voicemail=$true;result='voicemail';participant_extensions=@('1001','1002')};$rejected=$false
    try{$ack=& (Get-Module TelephonyConnection) {param($Connection,$Payload,$Path) Send-TelephonyPrivateAudio $Connection $Payload $Path} $connection $payload $path}catch{if($status -eq 200){throw};if($_.Exception.Message -ne ('history_delivery_http_'+$status)){throw 'HTTP status was lost'};$rejected=$true}
    if(-not $fixture.Result.Wait(5000) -or -not $fixture.Result.Result){throw 'Multipart loopback server did not validate the upload'}
    if($status -ne 200){if(-not $rejected){throw 'Redirect accepted for private audio'}}elseif($ack.external_id -ne $id -or -not $ack.delivered){throw 'Upload acknowledgement was not parsed'}

@@ -23,6 +23,7 @@ public sealed class MultipartUploadFixture:IDisposable {
    byte[] body=new byte[length];int offset=0;while(offset<length){int count=stream.Read(body,offset,length-offset);if(count<=0)throw new EndOfStreamException();offset+=count;}
    string fields=Encoding.UTF8.GetString(body);
    if(!fields.Contains(id)||!fields.Contains("caller_selected_voicemail")||!System.Text.RegularExpressions.Regex.IsMatch(fields,@"name=""?caller_selected_voicemail""?[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n1\r\n")||!fields.Contains("audio/wav")||!fields.Contains("RIFF")||!fields.Contains("message.wav"))throw new InvalidDataException("Multipart field or audio missing");
+   for(int i=0;i<2;i++)if(!System.Text.RegularExpressions.Regex.IsMatch(fields,@"name=""?participant_extensions\["+i+@"\]""?[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n"+(1001+i)+@"\r\n"))throw new InvalidDataException("Transferred-call participants were not encoded as form arrays");
    string json="{\"external_id\":\""+id+"\",\"record_id\":42,\"delivered\":true}";
    byte[] reply=Encoding.UTF8.GetBytes(failureStatus>=400?"HTTP/1.1 "+failureStatus+" Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n":redirect?"HTTP/1.1 302 Found\r\nLocation: http://invalid.example.test/never\r\nContent-Length: 0\r\nConnection: close\r\n\r\n":"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+Encoding.UTF8.GetByteCount(json)+"\r\nConnection: close\r\n\r\n"+json);stream.Write(reply,0,reply.Length);return true;
   }

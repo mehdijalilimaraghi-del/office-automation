@@ -4,6 +4,12 @@ param([string]$LabRoot,[string]$EngineDirectory,[switch]$NominalTransmitVolume,[
 $ErrorActionPreference='Stop'
 $desktopMutex=$null
 try {
+ if($DesktopMode -and (Test-Path -LiteralPath 'HKLM:\SOFTWARE\OfficeAutomation\Telephony')){
+ if($Startup){return}
+ Import-Module (Join-Path $PSScriptRoot 'TelephonyServiceConsole.psm1') -Force -DisableNameChecking
+ Show-TelephonyServiceConsole -Startup:$Startup
+ return
+}
  if($DesktopMode){
   Import-Module (Join-Path $PSScriptRoot 'TelephonyDesktop.psm1') -Force -DisableNameChecking
   $desktopMutex=[Threading.Mutex]::new($false,'Local\OfficeAutomation.Telephony.Desktop')
@@ -87,7 +93,7 @@ try {
 
    if($ReceiveCalls){
     if(-not $run.mutex){
-     $run.mutex=[Threading.Mutex]::new($false,('Local\OfficeAutomation.ModemReceiver.'+[string]$portChoice.SelectedItem))
+     $run.mutex=[Threading.Mutex]::new($false,('Global\OfficeAutomation.ModemReceiver.'+[string]$portChoice.SelectedItem))
      $acquired=$false;try{$acquired=$run.mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$acquired=$true}
      if(-not $acquired){$run.mutex.Dispose();$run.mutex=$null;throw 'Incoming reception is already running for this modem'}
     }
@@ -183,15 +189,19 @@ try {
   $status.Padding=[Windows.Forms.Padding]::new(16);$status.ForeColor=[Drawing.Color]::FromArgb(15,23,42)
   foreach($button in @($start,$stop)){$button.FlatStyle='Flat';$button.FlatAppearance.BorderSize=0;$button.Height=46;$button.Cursor='Hand'}
   $start.BackColor=[Drawing.Color]::FromArgb(67,56,202);$start.ForeColor=[Drawing.Color]::White;$stop.BackColor=[Drawing.Color]::FromArgb(226,232,240)
-  $notice.Text='تلفن سازمانی'+[Environment]::NewLine+'مدیریت تماس ورودی، داخلی‌ها و راهنمای صوتی — مستقل یا متصل به اتوماسیون'
+  $versionFile=Join-Path $PSScriptRoot 'OfficeAutomation.Telephony.exe'
+  $displayVersion=if(Test-Path -LiteralPath $versionFile){[Diagnostics.FileVersionInfo]::GetVersionInfo($versionFile).ProductVersion}else{'نسخهٔ توسعه'}
+  $form.Text='تلفن سازمانی — '+$displayVersion
+  $notice.Text=('تلفن سازمانی — '+$displayVersion)+[Environment]::NewLine+'مدیریت تماس ورودی، داخلی‌ها و راهنمای صوتی — مستقل یا متصل به اتوماسیون'
   $status.Text=if($ports.Count){'برای دریافت تماس، درگاه مودم را انتخاب و «شروع پاسخ‌گویی» را بزنید.'}else{'درگاه مودم پیدا نشد؛ اتصال دستگاه و درایور را بررسی کنید.'}
  }
  try{[void]$form.ShowDialog()}finally{$timer.Stop();$timer.Dispose();$form.Dispose();Release-ReceiverLock}
  Write-Host ('Test finished. Report: '+$run.report)
 } catch {
- if($DesktopMode){[void][Windows.Forms.MessageBox]::Show('شروع تلفن سازمانی کامل نشد. گزارش modem-bridge-error.txt در پوشه برنامه ذخیره می‌شود.','تلفن سازمانی',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error)}
  $message='ERROR: '+$_.Exception.Message;Write-Host $message -ForegroundColor Red
- try{[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'modem-bridge-error.txt'),$message,[Text.UTF8Encoding]::new($false))}catch{}
+ $errorFile=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/Diagnostics/modem-bridge-error.txt'
+ try{[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($errorFile));[IO.File]::WriteAllText($errorFile,$message,[Text.UTF8Encoding]::new($false))}catch{}
+ if($DesktopMode){[void][Windows.Forms.MessageBox]::Show(('شروع تلفن سازمانی کامل نشد. مسیر گزارش:'+ [Environment]::NewLine+$errorFile),'تلفن سازمانی',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error)}
  exit 1
 }
 

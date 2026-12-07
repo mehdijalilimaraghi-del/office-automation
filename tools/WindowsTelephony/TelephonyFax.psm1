@@ -9,7 +9,7 @@ function Resolve-TelephonyFaxRoot([string]$LabRoot){
 }
 function ConvertFrom-TelephonyFaxCdr([string]$Line){
  if($Line.Length -gt 2048){throw 'history_row_invalid'}
- $parts=$Line.TrimEnd([char]13).Split('|');if($parts.Count -ne 19 -or -not $parts[13]){return $null}
+ $parts=$Line.TrimEnd([char]13).Split('|');if($parts.Count -in @(20,21)){$parts=$parts[0..18]};if($parts.Count -ne 19 -or -not $parts[13]){return $null}
  if($parts[0] -notmatch '\A[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z' -or $parts[13] -notin @('incoming','outgoing') -or ($parts[1] -and $parts[1] -notmatch '\A[a-f0-9]{64}\z') -or ($parts[18] -and $parts[18] -notmatch '\A[a-f0-9]{64}\z')){throw 'history_row_invalid'}
  if($parts[6] -notmatch '\A[0-9]{9,11}\z' -or ($parts[14] -and $parts[14] -notin @('0','1')) -or ($parts[15] -and $parts[15] -notmatch '\A[0-9]{1,4}\z') -or ($parts[16] -and $parts[16] -notmatch '\A[0-9]{1,3}\z') -or ($parts[17] -and $parts[17] -notmatch '\A[a-f0-9-]{36}\z')){throw 'history_row_invalid'}
  if($parts[13] -eq 'outgoing' -and $parts[4] -notmatch '\A[0-9]{3,20}\z'){throw 'history_row_invalid'}

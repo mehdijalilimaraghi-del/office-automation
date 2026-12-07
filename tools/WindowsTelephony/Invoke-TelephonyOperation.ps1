@@ -1,11 +1,18 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','DeliverHistory','FaxAuthorize','LocalFaxPrepare')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject)
+param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','DeliverHistory','FaxAuthorize','LocalFaxPrepare','Presence','LocalPresence')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConfiguration.psm1') -DisableNameChecking
 $paired=$false;$metadata=$null;$status=$null
 try{
+ if($Action -in @('Presence','LocalPresence')){
+  Import-Module (Join-Path $PSScriptRoot 'TelephonyPresence.psm1') -DisableNameChecking
+  $snapshot=Get-TelephonyPresence -LabRoot $LabRoot
+  if($Action -eq 'LocalPresence'){[pscustomobject]@{success=$true;action=$Action;presence=$snapshot;connection=$null;pbx=$null;error_code=$null};return}
+  & (Get-Module TelephonyConnection) {param($root,$snapshot) $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $root);$null=Invoke-TelephonyHttp $connection 'presence' 'POST' $snapshot $null} $DataRoot $snapshot
+  [pscustomobject]@{success=$true;action=$Action;connection=$null;pbx=$null;error_code=$null};return
+ }
  if($Action -eq 'LocalFaxPrepare'){
   Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
   $dispatch=New-TelephonyLocalFaxDispatch -LabRoot $LabRoot -Source $FaxSource -Number $FaxNumber -Subject $FaxSubject
@@ -55,6 +62,7 @@ try{
  $status=Get-TelephonyPbxStatus -LabRoot $LabRoot
  [pscustomobject]@{success=(-not $metadata.state.error_code);paired=$paired;action=$Action;connection=$metadata;pbx=$status;error_code=$metadata.state.error_code}
 }catch{
+ if($Action -in @('Presence','LocalPresence')){[pscustomobject]@{success=$false;action=$Action;connection=$null;pbx=$null;error_code='presence_unavailable'};return}
  $errorCode=[string]$_.Exception.Message
  if($errorCode -notmatch '\A(configuration_[a-z_]+|connection_[a-z_]+|invalid_[a-z_]+)\z'){
   if($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -in @(401,403)){$errorCode=if($Action -eq 'Connect'){'pairing_rejected'}else{'connection_revoked'}}

@@ -24,13 +24,26 @@ function Resolve-TelephonyServer([string]$ServerUrl) {
  if(-not [uri]::TryCreate($ServerUrl,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment){throw 'invalid_server_url'}
  return [uri]($uri.AbsoluteUri.TrimEnd('/')+'/')
 }
+function Get-TelephonyTokenScope([string]$Root) {
+ $marker=Join-Path $Root '.service-token-scope.json'
+ if(-not (Test-Path -LiteralPath $marker)){return [Security.Cryptography.DataProtectionScope]::CurrentUser}
+ if(([IO.File]::GetAttributes($marker) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'connection_storage_redirected'}
+ $scope=[IO.File]::ReadAllText($marker)|ConvertFrom-Json
+ if($scope.kind -ne 'office_telephony_service' -or $scope.owner_sid -notmatch '^S-1-5-21-[0-9-]+$' -or $scope.service_sid -notmatch '^S-1-5-(80|21)-[0-9-]+$'){throw 'invalid_connection_scope'}
+ $allowed=@($scope.owner_sid,$scope.service_sid,'S-1-5-18','S-1-5-32-544')
+ $acl=Get-Acl -LiteralPath $Root
+ if(-not $acl.AreAccessRulesProtected){throw 'connection_storage_permissions'}
+ foreach($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){if($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference.Value -notin $allowed){throw 'connection_storage_permissions'}}
+ return [Security.Cryptography.DataProtectionScope]::LocalMachine
+}
 function Read-TelephonyPrivateConnection([string]$Root) {
  $path=Join-Path $Root 'connection.json'
  if(-not (Test-Path -LiteralPath $path)){throw 'connection_missing'}
  if(([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'connection_storage_redirected'}
  $value=[IO.File]::ReadAllText($path)|ConvertFrom-Json
  $entropy=[Text.Encoding]::UTF8.GetBytes('OfficeAutomation.Telephony.Connection.v1')
- $bytes=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($value.protected_token),$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+ $scope=if($value.protection_scope -eq 'LocalMachine'){if((Get-TelephonyTokenScope $Root) -ne [Security.Cryptography.DataProtectionScope]::LocalMachine){throw 'invalid_connection_scope'};[Security.Cryptography.DataProtectionScope]::LocalMachine}elseif(-not $value.protection_scope -or $value.protection_scope -eq 'CurrentUser'){[Security.Cryptography.DataProtectionScope]::CurrentUser}else{throw 'invalid_connection_scope'}
+ $bytes=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($value.protected_token),$entropy,$scope)
  try{$token=[Text.Encoding]::ASCII.GetString($bytes)}finally{[Array]::Clear($bytes,0,$bytes.Length)}
  if($token -notmatch '\A[a-f0-9]{64}\z' -or [long]$value.device_id -le 0){throw 'invalid_connection_record'}
  return [pscustomobject]@{server=(Resolve-TelephonyServer $value.server_url);device_id=[long]$value.device_id;name=[string]$value.name;token=$token}
@@ -81,8 +94,9 @@ function Connect-TelephonyAutomation {
  $value=$response.Content|ConvertFrom-Json
  if([string]$value.token -notmatch '\A[a-f0-9]{64}\z' -or [long]$value.device_id -le 0){throw 'invalid_pairing_response'}
  $entropy=[Text.Encoding]::UTF8.GetBytes('OfficeAutomation.Telephony.Connection.v1');$bytes=[Text.Encoding]::ASCII.GetBytes([string]$value.token)
- try{$protected=[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($bytes,$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser))}finally{[Array]::Clear($bytes,0,$bytes.Length)}
- Write-TelephonyPrivateJson (Join-Path $root 'connection.json') @{server_url=$connection.server.AbsoluteUri;device_id=[long]$value.device_id;name=[string]$value.name;protected_token=$protected}
+ $scope=Get-TelephonyTokenScope $root
+ try{$protected=[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($bytes,$entropy,$scope))}finally{[Array]::Clear($bytes,0,$bytes.Length)}
+ Write-TelephonyPrivateJson (Join-Path $root 'connection.json') @{server_url=$connection.server.AbsoluteUri;device_id=[long]$value.device_id;name=[string]$value.name;protected_token=$protected;protection_scope=$scope.ToString()}
  Write-TelephonyPrivateJson (Join-Path $root 'sync-state.json') ([pscustomobject]@{applied_revision=$null;configuration_revision=$null;pending_revision=$null;pending_path=$null;error_code=$null;last_contact_at=$null})
  return Get-TelephonyConnection -DataRoot $root
 }
@@ -127,7 +141,7 @@ function Sync-TelephonyAutomation {
  try{
   $connection=Read-TelephonyPrivateConnection $root
   $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code;agent_protocol=3} $null
-  $heartbeat=$response.Content|ConvertFrom-Json;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
+  $heartbeat=$response.Content|ConvertFrom-Json;$state|Add-Member -NotePropertyName server_capabilities -NotePropertyValue @($heartbeat.capabilities|Where-Object {$_ -in @('call_participants','extension_presence')}) -Force;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_revision_invalid'}
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -ne $state.applied_revision -and ($state.pending_revision -ne $heartbeat.configuration_revision -or -not $state.pending_path -or -not (Test-Path -LiteralPath (Join-Path $state.pending_path 'office-telephony.json')))){
    $pending=Save-TelephonyPendingPackage $connection $root;$state.pending_revision=$pending.revision;$state.pending_path=$pending.path
@@ -181,9 +195,11 @@ function Send-TelephonyCallHistory {
  [CmdletBinding()]param([string]$DataRoot,[string]$LabRoot)
  Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
  $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
+ $serverCapabilities=@((Read-TelephonySyncState (Resolve-TelephonyConnectionRoot $DataRoot)).server_capabilities)
  Sync-TelephonyCallHistory -LabRoot $LabRoot -ExpectedBinding (Get-TelephonyConnectionBinding -DataRoot $DataRoot) -Deliver {param($event,$AudioPath)
+  if($event.participant_extensions -and 'call_participants' -notin $serverCapabilities){throw 'history_server_upgrade_required'}
   $payload=[ordered]@{}
-  foreach($key in @('external_id','configuration_revision','direction','result','source_extension','target_extension','caller_number','dialed_number','started_at','ended_at','connected_seconds','caller_selected_voicemail')){if($event.PSObject.Properties.Name -contains $key -and $null -ne $event.$key){$payload[$key]=$event.$key}}
+  foreach($key in @('external_id','configuration_revision','direction','result','source_extension','target_extension','caller_number','dialed_number','started_at','ended_at','connected_seconds','caller_selected_voicemail','participant_extensions')){if($event.PSObject.Properties.Name -contains $key -and $null -ne $event.$key){$payload[$key]=$event.$key}}
   if($AudioPath){return Send-TelephonyPrivateAudio $connection $payload $AudioPath}
   $response=Invoke-TelephonyHttp $connection 'completions' 'POST' $payload $null
   return $response.Content|ConvertFrom-Json
@@ -255,7 +271,10 @@ function Send-TelephonyPrivateMultipart($Connection,$Payload,[hashtable]$Files,[
   [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
   $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Connection.token)
   $client.DefaultRequestHeaders.Accept.ParseAdd('application/json')
-  foreach($key in $Payload.Keys){$value=if($Payload[$key] -is [bool]){if($Payload[$key]){'1'}else{'0'}}else{[Convert]::ToString($Payload[$key],[Globalization.CultureInfo]::InvariantCulture)};$multipart.Add([Net.Http.StringContent]::new($value),$key)}
+  foreach($key in $Payload.Keys){
+   if($key -eq 'participant_extensions'){$index=0;foreach($number in @($Payload[$key])){if([string]$number -notmatch '\A[1-9][0-9]{2,5}\z' -or $index -ge 10){throw 'history_participants_invalid'};$multipart.Add([Net.Http.StringContent]::new([string]$number),($key+'['+$index+']'));$index++};continue}
+   $value=if($Payload[$key] -is [bool]){if($Payload[$key]){'1'}else{'0'}}else{[Convert]::ToString($Payload[$key],[Globalization.CultureInfo]::InvariantCulture)};$multipart.Add([Net.Http.StringContent]::new($value),$key)
+  }
   foreach($kind in $Files.Keys){
    if($kind -notin @('audio','original','document')){throw 'private_upload_field_invalid'}
    $maximum=if($kind -eq 'audio'){4MB}else{20MB};if((Get-Item -LiteralPath $Files[$kind]).Length -gt $maximum){throw 'private_upload_too_large'}
