@@ -1,6 +1,10 @@
 ﻿#requires -Version 5.1
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+$pbxModulePath=Join-Path $PSScriptRoot 'PbxLab.psm1'
+if(-not (Test-Path -LiteralPath $pbxModulePath)){$pbxModulePath=Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1'}
+Import-Module $pbxModulePath -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyOperations.psm1') -DisableNameChecking
 $script:LocalUi=$null
 
 function Show-TelephonyExtensionEditor {
@@ -291,7 +295,7 @@ function Show-TelephonyLocalSettings {
   $ui=$script:LocalUi;if(-not $ui.operation -or -not $ui.operation.handle.IsCompleted){return}
   $result=Receive-TelephonyDesktopOperation $ui.operation;$ui.operation=$null;$ui.timer.Stop();$ui.save.Enabled=$true;$ui.grid.Enabled=$true
   if($result.success){$ui.success=$true;$ui.message.Text='تنظیمات مستقل ذخیره و روی مرکز تلفن اعمال شد.'}
-  else{$ui.message.Text=Get-TelephonyDesktopMessage $result.error_code}
+  else{$ui.message.Text=& (Get-Module -All -Name TelephonyDesktop|Select-Object -First 1) {param($code) Get-TelephonyDesktopMessage $code} $result.error_code}
  })
  $form.Add_FormClosing({param($sender,$event)if($script:LocalUi.operation){$event.Cancel=$true;$script:LocalUi.message.Text='در حال پایان عملیات؛ لطفاً صبر کنید.'}})
  try{[void]$form.ShowDialog($Owner);return $script:LocalUi.success}

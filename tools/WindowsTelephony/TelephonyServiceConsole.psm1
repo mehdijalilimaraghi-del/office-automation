@@ -1,6 +1,13 @@
 ﻿#requires -Version 5.1
 $ErrorActionPreference='Stop'
+$pbxModulePath=Join-Path $PSScriptRoot 'PbxLab.psm1'
+if(-not (Test-Path -LiteralPath $pbxModulePath)){$pbxModulePath=Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1'}
+Import-Module $pbxModulePath -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyDesktop.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyLocalSettings.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyServiceData.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConfiguration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyMaintenance.psm1') -DisableNameChecking

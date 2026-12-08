@@ -9,12 +9,13 @@ $LabRoot=Join-Path $root 'PbxLab';$ConnectionRoot=Join-Path $root 'Connection';$
 $state=New-PbxLabProfile -Root $LabRoot -BindAddress '127.0.0.1';Set-PbxModemGateway -Root $LabRoot -Destination '1002';$state=Read-PbxLabState $LabRoot
 $run=@{profile=$state;session=$null;endpoint=$null;echo=$null;mutex=$null;stopping=$false;nextStart=$null;wantClose=$false;finished=$false}
 $ReceiveCalls=$true;$DesktopMode=$true;$CompareGreetingModes=$false;$LineEchoCancellation=$true;$ports=@('COM_TEST')
+$fixtureSourceRoot=$PSScriptRoot
 $source=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Start-ModemBridge.ps1'));$begin=$source.IndexOf(' $form=New-Object Windows.Forms.Form');$end=$source.IndexOf(' $timer=New-Object Windows.Forms.Timer',$begin)
-. ([scriptblock]::Create($source.Substring($begin,$end-$begin)))
+. ([scriptblock]::Create($source.Substring($begin,$end-$begin).Replace('$PSScriptRoot','$fixtureSourceRoot')))
 $errors=$null;$ast=[Management.Automation.Language.Parser]::ParseInput($source,[ref]$null,[ref]$errors);if($errors.Count){throw $errors[0]}
 $node=$ast.Find({param($item)$item -is [Management.Automation.Language.IfStatementAst] -and $item.Extent.Text.StartsWith('if($DesktopMode){') -and $item.Extent.Text.Contains('Initialize-TelephonyDesktop ')},$true)
 if(-not $node){throw 'Main UI initialization block missing'}
-. ([scriptblock]::Create($node.Clauses[0].Item2.Extent.Text.Trim().Substring(1).TrimEnd('}')))
+. ([scriptblock]::Create($node.Clauses[0].Item2.Extent.Text.Trim().Substring(1).TrimEnd('}').Replace('$PSScriptRoot','$fixtureSourceRoot')))
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 $form.ShowInTaskbar=$false;$form.Opacity=0;$form.Show();[Windows.Forms.Application]::DoEvents()
 if($form.Font.FontFamily.Name -ne 'Vazirmatn'){throw 'Main window did not use bundled Persian font'}

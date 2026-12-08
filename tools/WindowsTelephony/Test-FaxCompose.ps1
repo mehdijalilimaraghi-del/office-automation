@@ -6,8 +6,10 @@ Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -Force -Disa
 $root=Join-Path $env:TEMP ('office-fax-compose-'+[guid]::NewGuid().ToString('N'));$null=New-PbxLabProfile -Root $root -BindAddress '127.0.0.1'
 $source=Join-Path $root 'test.pdf';[IO.File]::WriteAllText($source,'%PDF-1.4 test fixture')
 $global:FaxComposeTest=@{phase=0;calls=0;errors=@();source=$source;root=$root;ticks=0;parameters=$null}
-function global:Start-TelephonyDesktopOperation($Action,$Parameters){if($Action -ne 'LocalFaxPrepare'){throw 'Wrong fax operation'};$global:FaxComposeTest.calls++;$global:FaxComposeTest.parameters=$Parameters;return @{action=$Action;handle=[pscustomobject]@{IsCompleted=$true}}}
-function global:Receive-TelephonyDesktopOperation($Operation){return [pscustomobject]@{success=$true}}
+& (Get-Module TelephonyFaxDispatch) {
+function script:Start-TelephonyDesktopOperation($Action,$Parameters){if($Action -ne 'LocalFaxPrepare'){throw 'Wrong fax operation'};$global:FaxComposeTest.calls++;$global:FaxComposeTest.parameters=$Parameters;return @{action=$Action;handle=[pscustomobject]@{IsCompleted=$true}}}
+function script:Receive-TelephonyDesktopOperation($Operation){return [pscustomobject]@{success=$true}}
+}
 $owner=[Windows.Forms.Form]::new();$owner.ShowInTaskbar=$false;$owner.Opacity=0;$owner.Show();$driver=[Windows.Forms.Timer]::new();$driver.Interval=200
 $driver.Add_Tick({
  & (Get-Module TelephonyFaxDispatch) {

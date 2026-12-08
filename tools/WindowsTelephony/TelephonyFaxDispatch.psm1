@@ -1,5 +1,6 @@
 ﻿#requires -Version 5.1
 $ErrorActionPreference='Stop'
+Import-Module (Join-Path $PSScriptRoot 'TelephonyOperations.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'FaxPreparation.psm1') -DisableNameChecking
 function Resolve-TelephonyDispatchRoot([string]$LabRoot){

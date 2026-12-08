@@ -6,6 +6,9 @@ $serviceName='OfficeAutomationTelephony';$key='HKLM:\SOFTWARE\OfficeAutomation\T
 $AppRoot=[IO.Path]::GetFullPath($AppRoot).TrimEnd('\')
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent();$owner=$identity.User.Value
 if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Administrator permission is required for the Windows service.'}
+$pbxModulePath=Join-Path $PSScriptRoot 'PbxLab.psm1'
+if(-not (Test-Path -LiteralPath $pbxModulePath)){$pbxModulePath=Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1'}
+Import-Module $pbxModulePath -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyServiceData.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConfiguration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking

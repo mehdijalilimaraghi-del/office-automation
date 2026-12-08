@@ -1,3 +1,7 @@
+## RC8.1 module scopes — 2026-12-08
+
+Install-TelephonyService imports PbxLab directly in installer scope. ServiceConsole directly imports connection/history/local-settings/fax; local-settings and fax-dispatch import their async operation dependencies. Test-ServiceModuleScopes executes actual caller import blocks in fresh runspaces for both source and flat payload. Do not mask missing module dependencies with globally preloaded fixture functions; mock in the real consumer scope. See docs/V4_RC81_INSTALLER_FIX_20261208.md.
+
 ## Current completion increment — 2026-12-07
 
 - Domestic display: PhoneIdentityService::displayNumber, CallRecordController projection, Calls.vue, LocalSipAudioEndpoint::DisplayCallerNumber and trusted modem context Add-PbxCallerIdentity. Preserve raw office_external_number/CDR and directory normalization. Native identity checks must assert domestic SIP delivery and raw history together.
