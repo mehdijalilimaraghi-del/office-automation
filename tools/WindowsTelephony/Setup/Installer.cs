@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Drawing;
@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 [assembly: AssemblyProduct("Office Automation Telephony")]
 [assembly: AssemblyVersion("4.0.0.0")]
 [assembly: AssemblyFileVersion("4.0.0.0")]
-[assembly: AssemblyInformationalVersion("4.0.0-rc.8.1")]
+[assembly: AssemblyInformationalVersion("4.0.0-rc.8.2")]
 namespace OfficeAutomation.Telephony.Setup {
  internal static class Program {
   static string BaseDirectory {get{return OfficeAutomation.Telephony.WindowsInstall.DefaultRoot;}}

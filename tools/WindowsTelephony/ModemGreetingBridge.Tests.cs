@@ -69,6 +69,16 @@ public static class ModemGreetingChecks {
     Check(control.Keys==(scenario==1?"1002":"2")&&endpoint.RelayedDigitCount==(scenario==1?4:1),"Keys dropped, reordered or duplicated");
     if(scenario==0)Check(endpoint.BargeInRequested&&endpoint.GreetingSamples<32000,"Mid-message key failed to interrupt greeting");
    }
+   // Server and normalizer accept up to ten minutes; playback must use the same contract.
+   VoiceCodec.SaveWave(path,Enumerable.Repeat((byte)128,31*8000).ToArray());
+   using(var longGreeting=new ModemGreetingBridge(new GreetingAudioFixture(),new GreetingControlFixture(),path,"fixture","fixture")){Check(longGreeting.PromptSamples==31*8000,"Previously accepted greeting over thirty seconds failed at runtime");}
+   using(var sip=new LocalSipAudioEndpoint("127.0.0.1",15660,"office_modem",new string('a',48),"9197",true))
+   using(var closedGreeting=new ModemGreetingBridge(sip,new GreetingControlFixture(),path,path)){Check(closedGreeting.PromptSamples==31*8000,"Closed-hours prompt retained a hidden thirty-second bound");}
+   VoiceCodec.SaveWave(path,new byte[600*8000]);
+   Check(new GreetingPrompt(path,GreetingPrompt.MaximumConfiguredSeconds).Audio.Length==600*8000,"Ten-minute inclusive boundary rejected");
+   VoiceCodec.SaveWave(path,new byte[600*8000+1]);bool tooLong=false;
+   try{new GreetingPrompt(path,GreetingPrompt.MaximumConfiguredSeconds);}catch(InvalidDataException){tooLong=true;}
+   Check(tooLong,"Unbounded prompt accepted beyond the server contract");
   }finally{if(File.Exists(path))File.Delete(path);}
   var keys=new StringBuilder();var parser=new VoiceDigitDetector(d=>keys.Append(d));
   parser.Feed(new byte[]{16,16,50,16},4);
@@ -80,7 +90,7 @@ public static class ModemGreetingChecks {
   timing.SampleWindows.RemoveAll(w=>w.Milliseconds>16000);
   Check(!timing.BridgeTimingReady,"Insufficient post-greeting timing was accepted");
   CheckControlProtocol(false);CheckControlProtocol(true);
-  return "PASS: mid-message interruption, stop-gap 1002, early duplex key, held-key dedup, split/escaped events, exact greeting, delayed menu, duplex audio, cancellation/auth cleanup and dialog binding. No physical modem.";
+  return "PASS: configured31/600-second prompts, over-limit rejection, mid-message interruption, stop-gap 1002, early duplex key, held-key dedup, split/escaped events, exact greeting, delayed menu, duplex audio, cancellation/auth cleanup and dialog binding. No physical modem.";
  }
  static void CheckControlProtocol(bool mismatch){
   var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();int port=((IPEndPoint)listener.LocalEndpoint).Port;

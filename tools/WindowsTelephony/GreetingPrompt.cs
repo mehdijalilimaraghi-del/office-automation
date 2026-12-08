@@ -5,9 +5,11 @@ using System.Security.Cryptography;
 using OfficeAutomation.Telephony.Diagnostics;
 namespace OfficeAutomation.Telephony.Bridge {
  public sealed class GreetingPrompt {
+  public const int MaximumConfiguredSeconds=600;
   public byte[] Audio { get; private set; }
   public string Sha256 { get; private set; }
   public GreetingPrompt(string path,int maxSeconds) {
+   if(maxSeconds<1||maxSeconds>MaximumConfiguredSeconds)throw new ArgumentOutOfRangeException("maxSeconds");
    long length=new FileInfo(path).Length;
    if(length<46 || length>44+maxSeconds*16000)throw new InvalidDataException("Configured greeting exceeds the bounded duration");
    byte[] file=File.ReadAllBytes(path);

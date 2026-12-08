@@ -1,3 +1,7 @@
+## RC8.2 accepted prompt duration — 2026-12-08
+
+WavePromptValidator/Normalize-Prompt600sec -> GreetingPrompt.MaximumConfiguredSeconds -> ModemGreetingBridge initial/closed construction -> TelephonyServiceRuntime. Bridge had a hidden30sec limit; use the bounded600sec contract, retain over-limit rejection and codecs. Tests:ModemGreetingBridge.Tests and long-prompt service-factory case. External update wrapper/Stop-TelephonyForUpdate handle only fresh matched greeting failure with zero active calls; never kill orphan engine. See docs/V4_RC82_GREETING_LIMIT_20261208.md.
+
 ## RC8.1 module scopes — 2026-12-08
 
 Install-TelephonyService imports PbxLab directly in installer scope. ServiceConsole directly imports connection/history/local-settings/fax; local-settings and fax-dispatch import their async operation dependencies. Test-ServiceModuleScopes executes actual caller import blocks in fresh runspaces for both source and flat payload. Do not mask missing module dependencies with globally preloaded fixture functions; mock in the real consumer scope. See docs/V4_RC81_INSTALLER_FIX_20261208.md.

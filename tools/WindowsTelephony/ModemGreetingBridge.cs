@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Net.Sockets;
 using System.Collections.Generic;
@@ -99,11 +99,11 @@ namespace OfficeAutomation.Telephony.Bridge {
   public bool NeedsDuplex {get{return !duplex&&(pendingDigits.Length>0||position>=8000+((prompt.Audio.Length+159)/160)*160+8000);}}
   public bool Ended {get{return disposed||audio.Ended;}}
   public ModemGreetingBridge(LocalSipAudioEndpoint sip,IGreetingCallControl control,string path):this(sip,control,path,sip.GreetingChannel,sip.DialogCallId){this.sip=sip;}
-  public ModemGreetingBridge(LocalSipAudioEndpoint sip,IGreetingCallControl control,string path,string closedPath):this(sip,control,path){if(!string.IsNullOrEmpty(closedPath))closedPrompt=new GreetingPrompt(closedPath,30);}
+  public ModemGreetingBridge(LocalSipAudioEndpoint sip,IGreetingCallControl control,string path,string closedPath):this(sip,control,path){if(!string.IsNullOrEmpty(closedPath))closedPrompt=new GreetingPrompt(closedPath,GreetingPrompt.MaximumConfiguredSeconds);}
   // The identifiers are read after Open; the overload permits deterministic audio/control fixtures.
   readonly string fixtureChannel,fixtureCallId;
   public ModemGreetingBridge(IVoiceAudioEndpoint audio,IGreetingCallControl control,string path,string channel,string callId) {
-   if(audio==null||control==null)throw new ArgumentNullException();this.audio=audio;this.control=control;prompt=new GreetingPrompt(path,30);GreetingPlaybackAudio=new AudioLevelMeter();fixtureChannel=channel;fixtureCallId=callId;
+   if(audio==null||control==null)throw new ArgumentNullException();this.audio=audio;this.control=control;prompt=new GreetingPrompt(path,GreetingPrompt.MaximumConfiguredSeconds);GreetingPlaybackAudio=new AudioLevelMeter();fixtureChannel=channel;fixtureCallId=callId;
   }
   public void Open(CancellationToken cancellation) {
    if(opened||disposed)throw new InvalidOperationException("Invalid greeting bridge lifecycle");

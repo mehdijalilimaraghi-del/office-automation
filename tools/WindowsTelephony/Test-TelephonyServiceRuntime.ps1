@@ -34,6 +34,12 @@ try{
    $null=$receiver.Result
   }finally{$ready.Dispose();$seen.Dispose()}
  }
+ # Reproduce the owner's pre-ring failure through the actual service session factory.
+ $longPrompt=Join-Path $root 'accepted-long-greeting.wav'
+ [OfficeAutomation.Telephony.Diagnostics.VoiceCodec]::SaveWave($longPrompt,[byte[]]::new(31*8000))
+ $run.profile.modem_gateway.destination='9197'
+ $run.profile|Add-Member -NotePropertyName ivr -NotePropertyValue ([pscustomobject]@{enabled=$true;prompt_path=$longPrompt}) -Force
+ $run.profile|Add-Member -NotePropertyName call_flow -NotePropertyValue ([pscustomobject]@{audio=[pscustomobject]@{closed=$longPrompt}}) -Force
  $global:ServiceTrialIdle=$true;$run.nextStart=$null;$run.session=$null
  Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $false
  $watch=[Diagnostics.Stopwatch]::StartNew();while($run.session.Progress -ne 'waiting_ring' -and -not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 8000){Start-Sleep -Milliseconds 10}
@@ -66,7 +72,7 @@ try{
  Complete-TelephonyServiceSession $run $root $signal
  if($run.nextStart){throw 'Stopped service rearmed'}
  if(@($global:ServiceTrialPorts|Where-Object {-not $_.Disposed}).Count){throw 'Headless runtime retained a modem port'}
- Write-Output 'PASS: headless runtime, two sequential real SIP calls with simulated modem and pinned DSP, durable single completion, rearm, active-call maintenance refusal, confirmed idle pause, expiry/instance protection and safe idle stop; no Windows service or physical line used.'
+ Write-Output 'PASS: headless runtime including accepted31-second initial/closed prompts, two sequential real SIP calls with simulated modem and pinned DSP, durable single completion, rearm, active-call maintenance refusal, confirmed idle pause, expiry/instance protection and safe idle stop; no Windows service or physical line used.'
 }finally{
  if($run){if($run.session -and -not $run.session.Completed){$run.session.Cancel();Start-Sleep -Milliseconds 200};Close-TelephonyLineRuntime $run}
  if(Test-Path -LiteralPath (Join-Path $root 'lab-session.json')){& (Join-Path $PSScriptRoot 'PbxLab/Stop-PbxLab.ps1') -LabRoot $root}
