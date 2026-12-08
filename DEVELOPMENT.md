@@ -1,6 +1,6 @@
 ## RC8.1 installer module-scope correction — 2026-12-08
 
-Follow-up:owner reports the installed service stops with generic service_runtime_failed after receiver context initialization. Exact cause remains unconfirmed; private redacted worker diagnostics and the guarded same-folder startup collector are prepared. See the follow-up in docs/V4_RC81_INSTALLER_FIX_20261208.md; do not infer a modem/network fault from this generic code.
+Follow-up:owner reports the installed service stops with generic service_runtime_failed after receiver context initialization. Exact cause remains unconfirmed. The first collector refused patching because service was not Stopped; the same collector now reads status/errors safely in that state as well. Private redacted worker diagnostics remain prepared. See the follow-up in docs/V4_RC81_INSTALLER_FIX_20261208.md; do not infer a modem/network fault from this generic code.
 
 Owner RC8 install failed before service registration because PBX commands were only nested imports. Direct consumer dependencies and fresh-runspace/package checks are corrected in RC8.1; see [installer fix evidence](docs/V4_RC81_INSTALLER_FIX_20261208.md). Preserve service private data and original user state; no server or database change is needed for this installer-only fix. Actual modem-host installation/reboot acceptance remains separate.
 

@@ -7,6 +7,16 @@ if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Securi
  $child=Start-Process -FilePath (Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe') -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'" -Elevated') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
  exit $child.ExitCode
 }
+function Read-ServiceDiagnostics([string]$Root,$Report){
+ foreach($entry in @(@('service-status.json','service_status'),@('service-last-error.json','failure'))){
+  $path=Join-Path $Root $entry[0]
+  if((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -le 64KB -and (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -eq 0)){$Report[$entry[1]]=[IO.File]::ReadAllText($path)|ConvertFrom-Json}
+ }
+ $Report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
+ $path=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/Diagnostics/modem-bridge-error.txt'
+ if((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -le 64KB){$text=[IO.File]::ReadAllText($path);$text=[regex]::Replace($text,'(?i)Bearer\s+\S+','Bearer [redacted]');$Report.ui_error=[regex]::Replace($text,'[A-Za-z0-9+/=_-]{40,}','[redacted]')}
+}
+$reportRootsValidated=$false
 $report=[ordered]@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');patched=$false;error=$null;service_status=$null;failure=$null}
 try{
  $registration=Get-ItemProperty 'HKLM:\SOFTWARE\OfficeAutomation\Telephony' -ErrorAction Stop
@@ -16,6 +26,7 @@ try{
  $expected=Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'OfficeAutomation/Telephony/Service'
  if($state.TrimEnd('\') -ne [IO.Path]::GetFullPath($expected).TrimEnd('\')){throw 'Unexpected service state root.'}
  foreach($path in @($app,$state)){for($part=$path;$part;$part=[IO.Path]::GetDirectoryName($part)){if((Test-Path -LiteralPath $part) -and (([IO.File]::GetAttributes($part) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'Redirected application/state path refused.'}}}
+ $reportRootsValidated=$true
  $version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app 'OfficeAutomation.Telephony.exe')).ProductVersion
  if($version -ne '4.0.0-rc.8.1'){throw 'This diagnostic patch is only for RC8.1.'}
  $service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
@@ -41,14 +52,7 @@ try{
  $statusPath=Join-Path $state 'service-status.json';if(Test-Path -LiteralPath $statusPath){$report.service_status=[IO.File]::ReadAllText($statusPath)|ConvertFrom-Json}
  $report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
 }catch{$report.error=$_.Exception.Message}
-if($report.patched -and $state){
- try{
-  $statusPath=Join-Path $state 'service-status.json';if(Test-Path -LiteralPath $statusPath){$report.service_status=[IO.File]::ReadAllText($statusPath)|ConvertFrom-Json}
-  $errorPath=Join-Path $state 'service-last-error.json'
-  if($started -and (Test-Path -LiteralPath $errorPath) -and (Get-Item -LiteralPath $errorPath).LastWriteTimeUtc -ge $started){$report.failure=[IO.File]::ReadAllText($errorPath)|ConvertFrom-Json}
-  $report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
- }catch{}
-}
+if($reportRootsValidated){try{Read-ServiceDiagnostics $state $report}catch{}}
 $path=Join-Path $PSScriptRoot 'service-startup-diagnostic.json'
 [IO.File]::WriteAllText($path,($report|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
 Write-Host ('Report saved: '+$path)
