@@ -23,10 +23,15 @@ $append=[scriptblock]::Create($source.Substring($begin,$end-$begin))
 foreach($encoding in @([Text.UTF8Encoding]::new($false),[Text.UnicodeEncoding]::new($false,$true))){
  $approvalPath=Join-Path $env:TEMP ('office-approval-test-'+[guid]::NewGuid().ToString('N')+'.txt')
  $old='22d893755262da7932a93c828935f196f53a2710|previous-reviewed-entry|retained'
- [IO.File]::WriteAllText($approvalPath,$old+"`r`n",$encoding);$approved=$rows
+ [IO.File]::WriteAllText($approvalPath,($old+"`r`n"+($rows -join "`r`n")+"`r`n"),$encoding);$approved=@($rows[0],$rows[2])
  . $append
  $actual=@(Get-Content -LiteralPath $approvalPath)
  if($old -notin $actual -or @($approved|Where-Object {$_ -notin $actual}).Count){throw 'Actual append/readback did not preserve/approve exact rows'}
+ # Reproduce the actual server reader: duplicate keys overwrite earlier hashes.
+ $approvals=@{}
+ foreach($line in Get-Content -LiteralPath $approvalPath){$parts=$line.Trim().Split('|');if($parts.Count -eq 3){$approvals[($parts[0]+'|'+$parts[1])]=$parts[2].ToLowerInvariant()}}
+ foreach($row in $approved){$parts=$row.Split('|');if($approvals[($parts[0]+'|'+$parts[1])] -ne $parts[2]){throw 'Actual server last-row-wins reader rejected approved hash'}}
+ foreach($name in $names){if(@($actual|Where-Object {$_ -like ($artifact+'|'+$name+'|*')}).Count -ne 1){throw 'Conflicting duplicate approval remains'}}
  $hash=(Get-FileHash $approvalPath).Hash;. $append
  if((Get-FileHash $approvalPath).Hash -ne $hash){throw 'Repeat approval write was not idempotent'}
 }

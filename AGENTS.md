@@ -1,4 +1,4 @@
-## RC8.1 installer module-scope correction — 2026-12-08
+﻿## RC8.1 installer module-scope correction — 2026-12-08
 
 Confirmed follow-up:the live service exception is an accepted configured greeting exceeding a hidden30-second playback limit; server/normalizer allow600. RC8.2 aligns initial/closed playback with that bounded contract. See docs/V4_RC82_GREETING_LIMIT_20261208.md for tests, safe failure-loop upgrade and actual acceptance boundary. Server follow-up:production approvals use artifactfea0d6c2, not source master22d89375; corrected helper/test are in tools/Deployment and publication evidence. Fresh evidence confirms RC8.2 and a new WAV access failure:forward-slash stage paths were not remapped from the original profile. Canonical path repair, including already-migrated state, is tested; targeted repair awaits live result. Server approval readback/reader diagnostics are pending; no migration/IIS success is claimed.
 
@@ -589,3 +589,5 @@ The owner requires Graphify for ongoing work and before each subsequent version.
 * Graph generation is local structural code analysis. Do not silently upload the codebase or switch to paid semantic extraction. Use `.graphifyignore` to exclude credentials, private data, dependencies and generated output.
 * Keep `graphify-out/` local and outside Git. It is a navigation aid: missing symbols, dynamic Laravel routes/container bindings, Vue behavior and configuration still require targeted source inspection. Use `rg` when the graph is missing the needed relationship or to verify actual code; never claim complete dependency coverage from the graph alone.
 * Continue using the version-specific code map for product decisions, authorization boundaries and acceptance requirements; Graphify supplements it.
+
+RC8 deployment follow-up (2026-12-08): approval helper v3 fixes duplicate LF/CRLF rows overwriting each other in the server reader. It selects the actual prepared release hash from the reviewed whitelist, backs up the approval file and replaces only the two exact artifact/migration keys. UTF8/UTF16 duplicate-reader regression and idempotence tests passed. Server activation remains pending. Modem repair report confirms a newer ready receiver instance on COM3; older WAV access failure is historical.

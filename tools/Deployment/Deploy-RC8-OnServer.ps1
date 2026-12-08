@@ -25,13 +25,27 @@ $approved=@(
  'fea0d6c2cb61a6987e67ea32f89adfc0b64b5459|2026_12_07_100000_create_telephony_call_participants|8ff4472ccee9ff34c5441a3a960c7b8cb5539595d67b336d9dbb1cf28f6fbd3e',
  'fea0d6c2cb61a6987e67ea32f89adfc0b64b5459|2026_12_07_100000_create_telephony_call_participants|5f38d2b8aeff2cef3dd1c203418d2f25fe2c27d45f227d9896e4494ef6478048'
 )
+# Select only the actual prepared release bytes from the reviewed hash whitelist.
+$reviewed=$approved
+$releaseRoot=Join-Path 'E:\Deploy\OfficeAutomation\Releases' $expectedArtifact.Substring(0,12)
+$approved=@(foreach($name in @($reviewed|ForEach-Object {$_.Split('|')[1]}|Select-Object -Unique)){
+ $migration=Join-Path $releaseRoot ('database/migrations/'+$name+'.php')
+ if(-not (Test-Path -LiteralPath $migration -PathType Leaf)){throw 'Prepared reviewed migration is missing; no approvals changed.'}
+ $row=$expectedArtifact+'|'+$name+'|'+(Get-FileHash -LiteralPath $migration -Algorithm SHA256).Hash.ToLowerInvariant()
+ if($row -notin $reviewed){throw 'Prepared migration bytes are not in the reviewed whitelist; no approvals changed.'}
+ $row
+})
 $previous=if(Test-Path -LiteralPath $approvalPath){
  if(([IO.File]::GetAttributes($approvalPath) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Redirected migration approval file refused.'}
  [IO.File]::ReadAllText($approvalPath)
 }else{''}
-$existing=@($previous -split '\r?\n');$missing=@($approved|Where-Object {$_ -notin $existing})
-if($missing.Count){
- $updated=$previous.TrimEnd([char]13,[char]10)+[Environment]::NewLine+($missing -join [Environment]::NewLine)+[Environment]::NewLine
+# The server reader uses one hash per commit/name (last row wins).
+# Preserve unrelated approvals, replace only these reviewed keys, retaining a backup.
+$keys=@($approved|ForEach-Object {($_.Split('|')[0..1] -join '|')})
+$existing=@($previous -split '\r?\n')
+$kept=@($existing|Where-Object { $parts=$_.Trim().Split('|'); ($parts.Count -ne 3) -or (($parts[0..1] -join '|') -notin $keys) })
+$updated=($kept -join [Environment]::NewLine).TrimEnd([char]13,[char]10)+[Environment]::NewLine+($approved -join [Environment]::NewLine)+[Environment]::NewLine
+if($updated -ne $previous){
  $temp=$approvalPath+'.rc8-'+[guid]::NewGuid().ToString('N')+'.new'
  $bytes=[Text.UTF8Encoding]::new($false).GetBytes($updated)
  try{
@@ -47,7 +61,7 @@ $diagnostic=@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o'
 $reportPath='\\edarii\مدارک شرکت\OfficeAutomation\OfficeAutomation-Telephony-V4-RC3-20261201\server-migration-approval-diagnostic.json'
 try{[IO.File]::WriteAllText($reportPath,($diagnostic|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))}catch{Write-Host 'Could not copy approval diagnostics to the shared folder.'}
 if($verified.Count -ne $approved.Count){throw 'Reviewed artifact approvals were not read back from the target file. Deployment was not started.'}
-Write-Host ('RC8 approval helper v2: verified '+$verified.Count+' exact artifact approval rows at '+$approvalPath) -ForegroundColor Cyan
+Write-Host ('RC8 approval helper v3: verified '+$verified.Count+' exact artifact approval rows at '+$approvalPath) -ForegroundColor Cyan
 Write-Host ('Verified RC8 master '+$expectedMaster+'. Starting the existing backup/migration/IIS deployment checks.') -ForegroundColor Cyan
 & $scriptPath
 Write-Host 'Deployment script returned. Check its backup, migration and HTTP health results; then test telephone features.' -ForegroundColor Cyan
