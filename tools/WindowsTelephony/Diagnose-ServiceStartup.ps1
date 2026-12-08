@@ -1,0 +1,54 @@
+﻿#requires -Version 5.1
+param([switch]$Elevated)
+$ErrorActionPreference='Stop'
+$identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
+ if($Elevated){throw 'Administrator permission was not granted.'}
+ $child=Start-Process -FilePath (Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe') -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'" -Elevated') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+ exit $child.ExitCode
+}
+$report=[ordered]@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');patched=$false;error=$null;service_status=$null;failure=$null}
+try{
+ $registration=Get-ItemProperty 'HKLM:\SOFTWARE\OfficeAutomation\Telephony' -ErrorAction Stop
+ if($registration.OwnerSid -ne $identity.User.Value){throw 'Use the same Windows account that installed the telephone application.'}
+ $app=[IO.Path]::GetFullPath([string]$registration.InstallRoot)
+ $state=[IO.Path]::GetFullPath([string]$registration.StateRoot)
+ $expected=Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'OfficeAutomation/Telephony/Service'
+ if($state.TrimEnd('\') -ne [IO.Path]::GetFullPath($expected).TrimEnd('\')){throw 'Unexpected service state root.'}
+ foreach($path in @($app,$state)){for($part=$path;$part;$part=[IO.Path]::GetDirectoryName($part)){if((Test-Path -LiteralPath $part) -and (([IO.File]::GetAttributes($part) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'Redirected application/state path refused.'}}}
+ $version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app 'OfficeAutomation.Telephony.exe')).ProductVersion
+ if($version -ne '4.0.0-rc.8.1'){throw 'This diagnostic patch is only for RC8.1.'}
+ $service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
+ if($service.Status -ne 'Stopped'){throw 'Service is not stopped. No files or active calls were changed.'}
+ $worker=Join-Path $app 'Start-TelephonyServiceWorker.ps1';$patch=Join-Path $PSScriptRoot 'ServiceWorker-Diagnostic-RC8.1.ps1'
+ if((Get-FileHash -LiteralPath $patch).Hash -ne '50CC8D9BE279269D6F6A5BDDBE70C927CE392887EBA79CE7C09135AA43C30FD8'){throw 'Diagnostic patch integrity check failed.'}
+ $current=(Get-FileHash -LiteralPath $worker).Hash
+ if($current -ne '50CC8D9BE279269D6F6A5BDDBE70C927CE392887EBA79CE7C09135AA43C30FD8'){
+  if($current -notin @('3BE0BAB51C206D4BFF09E20585C3FF51BD4D3119C6F5344DC8020B1817458458','4E13578A442DA9B7AFD1BD1D3E8DB7CA4D4D746EDA42CE497E6C7B78C3F3645A')){throw 'Installed worker differs from the reviewed RC8.1 source. Nothing changed.'}
+  $backup=Join-Path $state ('worker-before-diagnostics-'+[guid]::NewGuid().ToString('N')+'.ps1')
+  Copy-Item -LiteralPath $worker -Destination $backup
+  if((Get-FileHash -LiteralPath $backup).Hash -ne $current){throw 'Worker backup verification failed.'}
+  $temporary=$worker+'.diagnostic-'+[guid]::NewGuid().ToString('N')+'.new'
+  try{[IO.File]::WriteAllBytes($temporary,[IO.File]::ReadAllBytes($patch));[IO.File]::Replace($temporary,$worker,[Management.Automation.Language.NullString]::Value)}finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
+ }
+ $report.patched=$true;$started=[DateTime]::UtcNow
+ Start-Service OfficeAutomationTelephony -ErrorAction Stop
+ $watch=[Diagnostics.Stopwatch]::StartNew();$errorPath=Join-Path $state 'service-last-error.json'
+ while($watch.ElapsedMilliseconds -lt 25000){
+  if((Test-Path -LiteralPath $errorPath) -and (Get-Item -LiteralPath $errorPath).LastWriteTimeUtc -ge $started){$report.failure=[IO.File]::ReadAllText($errorPath)|ConvertFrom-Json;break}
+  Start-Sleep -Milliseconds 500
+ }
+ $statusPath=Join-Path $state 'service-status.json';if(Test-Path -LiteralPath $statusPath){$report.service_status=[IO.File]::ReadAllText($statusPath)|ConvertFrom-Json}
+ $report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
+}catch{$report.error=$_.Exception.Message}
+if($report.patched -and $state){
+ try{
+  $statusPath=Join-Path $state 'service-status.json';if(Test-Path -LiteralPath $statusPath){$report.service_status=[IO.File]::ReadAllText($statusPath)|ConvertFrom-Json}
+  $errorPath=Join-Path $state 'service-last-error.json'
+  if($started -and (Test-Path -LiteralPath $errorPath) -and (Get-Item -LiteralPath $errorPath).LastWriteTimeUtc -ge $started){$report.failure=[IO.File]::ReadAllText($errorPath)|ConvertFrom-Json}
+  $report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
+ }catch{}
+}
+$path=Join-Path $PSScriptRoot 'service-startup-diagnostic.json'
+[IO.File]::WriteAllText($path,($report|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+Write-Host ('Report saved: '+$path)

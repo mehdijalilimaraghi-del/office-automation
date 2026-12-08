@@ -24,6 +24,18 @@ function Write-ServiceStatus([string]$State,[string]$ErrorCode=''){
  $value=@{schema_version=1;instance_id=$script:instanceId;runtime_state=$State;error_code=$ErrorCode;observed_at=[DateTimeOffset]::UtcNow.ToString('o');service_mode=$true;automation_mode=[bool]$script:automation;receiver_started=[bool]$script:run;port=$script:port;connected=[bool]$recent;configuration_pending=[bool]$script:metadata.state.pending_revision}
  & (Get-Module TelephonyHistory) {param($path,$value) Write-TelephonyHistoryJson $path $value} (Join-Path $StateRoot 'service-status.json') $value
 }
+function Write-ServiceFailure($Failure){
+ # Keep the original error in protected service storage; never serialize state/credentials.
+ $message=[string]$Failure.Exception.Message
+ $message=[regex]::Replace($message,'(?i)Bearer\s+\S+','Bearer [redacted]')
+ $message=[regex]::Replace($message,'[A-Za-z0-9+/=_-]{40,}','[redacted]')
+ if($message.Length -gt 1000){$message=$message.Substring(0,1000)}
+ $value=@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');instance_id=$script:instanceId;error_type=$Failure.Exception.GetType().FullName;error_id=[string]$Failure.FullyQualifiedErrorId;category=[string]$Failure.CategoryInfo.Category;message=$message;script=[IO.Path]::GetFileName([string]$Failure.InvocationInfo.ScriptName);line=[int]$Failure.InvocationInfo.ScriptLineNumber;stack=[string]$Failure.ScriptStackTrace}
+ foreach($key in @($value.Keys)){
+  if($value[$key] -is [string]){$text=[regex]::Replace($value[$key],'(?i)Bearer\s+\S+','Bearer [redacted]');$text=[regex]::Replace($text,'[A-Za-z0-9+/=_-]{40,}','[redacted]');if($text.Length -gt 2000){$text=$text.Substring(0,2000)};$value[$key]=$text}
+ }
+ & (Get-Module TelephonyHistory) {param($path,$value) Write-TelephonyHistoryJson $path $value} (Join-Path $StateRoot 'service-last-error.json') $value
+}
 $run=$null;$operation=$null;$presence=$null;$receiverLock=$null;$script:metadata=$null;$script:port='';$exitCode=0
 try{
  for($parent=$StateRoot;$parent;$parent=[IO.Path]::GetDirectoryName($parent)){if((Test-Path -LiteralPath $parent) -and (([IO.File]::GetAttributes($parent) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'service_storage_redirected'}}
@@ -125,7 +137,7 @@ try{
    Start-Sleep -Milliseconds 100
   }
  }
-}catch{$exitCode=1;try{Write-ServiceStatus 'error' 'service_runtime_failed'}catch{}}
+}catch{$failure=$_;$exitCode=1;try{Write-ServiceFailure $failure}catch{};try{Write-ServiceStatus 'error' 'service_runtime_failed'}catch{}}
 finally{
  if($run -and $run.session -and -not $run.session.Completed){$run.session.Cancel();$watch=[Diagnostics.Stopwatch]::StartNew();while(-not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 20000){Start-Sleep -Milliseconds 100};if($run.session.Completed){try{Complete-TelephonyServiceSession $run $lab $signal}catch{$exitCode=1}}}
  if($run){Close-TelephonyLineRuntime $run}
