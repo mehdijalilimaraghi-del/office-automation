@@ -1,10 +1,10 @@
 ﻿#requires -Version 5.1
-param([switch]$Elevated)
+param([switch]$Elevated,[switch]$CollectOnly)
 $ErrorActionPreference='Stop'
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
 if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
  if($Elevated){throw 'Administrator permission was not granted.'}
- $child=Start-Process -FilePath (Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe') -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'" -Elevated') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+ $child=Start-Process -FilePath (Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe') -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'" -Elevated'+$(if($CollectOnly){' -CollectOnly'}else{''})) -Verb RunAs -WindowStyle Hidden -Wait -PassThru
  exit $child.ExitCode
 }
 function Read-ServiceDiagnostics([string]$Root,$Report){
@@ -34,7 +34,14 @@ try{
  foreach($path in @($app,$state)){for($part=$path;$part;$part=[IO.Path]::GetDirectoryName($part)){if((Test-Path -LiteralPath $part) -and (([IO.File]::GetAttributes($part) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'Redirected application/state path refused.'}}}
  $reportRootsValidated=$true
  $version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app 'OfficeAutomation.Telephony.exe')).ProductVersion
- if($version -ne '4.0.0-rc.8.1'){throw 'This diagnostic patch is only for RC8.1.'}
+ $report.installed_version=$version
+ $report.install_root=$app
+ $report.service_image=(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OfficeAutomationTelephony' -Name ImagePath -ErrorAction Stop).ImagePath
+ $report.source_hashes=@{}
+ foreach($name in @('GreetingPrompt.cs','ModemGreetingBridge.cs','Start-TelephonyServiceWorker.ps1')){$report.source_hashes[$name]=(Get-FileHash -LiteralPath (Join-Path $app $name)).Hash}
+ if($version -ne '4.0.0-rc.8.1'){$CollectOnly=$true}
+ if(-not $CollectOnly){
+
  $service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
  Read-ServiceDiagnostics $state $report
  $restartExisting=$service.Status -eq 'Stopped'
@@ -61,6 +68,7 @@ try{
  }
  $statusPath=Join-Path $state 'service-status.json';if(Test-Path -LiteralPath $statusPath){$report.service_status=[IO.File]::ReadAllText($statusPath)|ConvertFrom-Json}
  $report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
+ }else{$report.collection_mode='read_only'}
 }catch{$report.error=$_.Exception.Message}
 if($reportRootsValidated){try{Read-ServiceDiagnostics $state $report}catch{}}
 $path=Join-Path $PSScriptRoot 'service-startup-diagnostic.json'

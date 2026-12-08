@@ -23,3 +23,16 @@ if(Test-ServiceDiagnosticPatch 'Running' $fresh){throw 'Stale failure allowed a 
 $fresh.observed_at=[DateTimeOffset]::UtcNow.ToString('o');$fresh.runtime_state='ready'
 if((Test-ServiceDiagnosticPatch 'Running' $fresh) -or (Test-ServiceDiagnosticPatch 'StartPending' $fresh)){throw 'Healthy/unconfirmed service allowed a patch'}
 'PASS: exact failure freshness guard; running-service branch never starts or stops the service.'
+
+$guard=$ast.Find({param($n)$n -is [Management.Automation.Language.IfStatementAst] -and $n.Extent.Text.StartsWith('if(-not $CollectOnly){')},$true)
+if(-not $guard){throw 'Read-only mutation guard is missing'}
+& {param($code)
+ $CollectOnly=$true;$report=[ordered]@{}
+ function Get-Service {throw 'Read-only branch entered service preparation'}
+ function Start-Service {throw 'Read-only branch started a service'}
+ function Stop-Service {throw 'Read-only branch stopped a service'}
+ function Copy-Item {throw 'Read-only branch changed installed files'}
+ . ([scriptblock]::Create($code))
+ if($report.collection_mode -ne 'read_only'){throw 'Actual read-only branch did not complete'}
+} $guard.Extent.Text
+'PASS: actual CollectOnly branch skips all patch/start/stop operations.'

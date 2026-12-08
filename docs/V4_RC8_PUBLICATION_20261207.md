@@ -19,3 +19,9 @@ Client:OfficeAutomation-Telephony-Setup-RC8.exe; SHA25616F25DDD7FDD74F37AD82E269
 - Current boundary:artifact is on server; activation, actual database backup/migration results, active IIS source and production health remain unobserved. Run the helper on the server in elevated PowerShell. Update modem RC8 only after server activation succeeds, then perform physical acceptance described in the completion checkpoint.
 
 This outcome note is recorded after artifact publication; it is operational metadata and does not change the published application source/artifact identity.
+
+## Approval-key correction — 2026-12-08
+
+Owner server activation failed before migration/IIS switch because the helper used source master22d89375 as its approval key. Server script actually validates artifactfea0d6c2cb61a6987e67ea32f89adfc0b64b5459. This was an incorrect helper assumption. Corrected four LF/CRLF approval rows to the artifact identity; source master is retained solely for provenance/title validation. First LF hash22ec83bcc2846e49c3d2e4dea263b604b0d594c32aadb5a3da30ee8a3b8c0d24 matches the owner's exception. Second reviewed migration LF hash8ff4472ccee9ff34c5441a3a960c7b8cb5539595d67b336d9dbb1cf28f6fbd3e. Both variants were recomputed from the exact published artifact. Test-RC8MigrationApprovals verifies artifact key, exact two-migration whitelist and both byte variants without server/SQL mutation.
+
+Corrected helper remains in the same share for transfer; copy to E:/Deploy/OfficeAutomation/Scripts/Deploy-RC8-OnServer.ps1 on the server and run locally in elevated PowerShell. It still invokes the original permanent server script, preserves previous approvals and backup/health gates, and does not approve unspecified migrations. Observed server state remains old release74a2873; pending activation targetfea0d6c2 was prepared but no migration/IIS switch occurred in the supplied report. Do not equate this correction with observed successful activation.
