@@ -25,17 +25,37 @@ function Copy-TelephonyServiceData([string]$Source,[string]$Destination,[string[
  }
 }
 function Convert-TelephonyServicePaths($Value,[hashtable]$Mappings){
- if($Value -is [string]){foreach($source in $Mappings.Keys){if($Value -eq $source){return $Mappings[$source]};if($Value.StartsWith(($source.TrimEnd('\')+'\'),[StringComparison]::OrdinalIgnoreCase)){return $Mappings[$source]+$Value.Substring($source.Length)}};return $Value}
+ if($Value -is [string]){
+  if($Value -notmatch '^[A-Za-z]:[\\/]'){return $Value}
+  $candidate=[IO.Path]::GetFullPath($Value.Replace('/','\'))
+  foreach($source in $Mappings.Keys){$prefix=[IO.Path]::GetFullPath($source.Replace('/','\')).TrimEnd('\');$target=[IO.Path]::GetFullPath($Mappings[$source])
+   if($candidate -eq $prefix){return $target}
+   if($candidate.StartsWith(($prefix+'\'),[StringComparison]::OrdinalIgnoreCase)){return $target+$candidate.Substring($prefix.Length)}
+  }
+  return $Value
+ }
  if($Value -is [pscustomobject]){foreach($property in $Value.PSObject.Properties){$property.Value=Convert-TelephonyServicePaths $property.Value $Mappings};return $Value}
  if($Value -is [array]){return ,@($Value|ForEach-Object {Convert-TelephonyServicePaths $_ $Mappings})}
  return $Value
+}
+function Repair-TelephonyServicePaths([string]$StateRoot,[string]$SourceLab,[string]$SourceConnection){
+ $mappings=@{};$mappings[$SourceLab]=Join-Path $StateRoot 'PbxLab';$mappings[$SourceConnection]=Join-Path $StateRoot 'Connection'
+ foreach($relative in @('PbxLab/lab-state.json','Connection/sync-state.json')){
+  $path=Join-Path $StateRoot $relative;if(-not(Test-Path -LiteralPath $path)){continue};$null=Assert-TelephonyServicePath $path
+  $value=[IO.File]::ReadAllText($path)|ConvertFrom-Json;$before=$value|ConvertTo-Json -Depth 40 -Compress
+  $value=Convert-TelephonyServicePaths $value $mappings;$after=$value|ConvertTo-Json -Depth 40 -Compress
+  if($before -eq $after){continue}
+  $backup=$path+'.before-path-repair-'+[guid]::NewGuid().ToString('N');[IO.File]::Copy($path,$backup,$false)
+  $temporary=$path+'.'+[guid]::NewGuid().ToString('N')+'.new'
+  try{[IO.File]::WriteAllText($temporary,$after,[Text.UTF8Encoding]::new($false));[IO.File]::Replace($temporary,$path,[Management.Automation.Language.NullString]::Value)}finally{if(Test-Path -LiteralPath $temporary){[IO.File]::Delete($temporary)}}
+ }
 }
 function Initialize-TelephonyServiceData {
  [CmdletBinding()]param([string]$StateRoot,[string]$OwnerSid,[string]$ServiceSid,[string]$SourceLab,[string]$SourceConnection)
  $StateRoot=Assert-TelephonyServicePath $StateRoot;$SourceLab=Assert-TelephonyServicePath $SourceLab;$SourceConnection=Assert-TelephonyServicePath $SourceConnection
  $actual=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;if($actual -ne $OwnerSid){throw 'service_owner_identity_changed'}
  $configFile=Join-Path $StateRoot 'service.json'
- if(Test-Path -LiteralPath $configFile){$existing=[IO.File]::ReadAllText($configFile)|ConvertFrom-Json;if($existing.owner_sid -ne $OwnerSid -or $existing.service_sid -ne $ServiceSid){throw 'service_existing_owner_changed'};return}
+ if(Test-Path -LiteralPath $configFile){$existing=[IO.File]::ReadAllText($configFile)|ConvertFrom-Json;if($existing.owner_sid -ne $OwnerSid -or $existing.service_sid -ne $ServiceSid){throw 'service_existing_owner_changed'};Repair-TelephonyServicePaths $StateRoot $SourceLab $SourceConnection;return}
  Set-TelephonyServiceAcl $StateRoot $OwnerSid $ServiceSid
  foreach($name in @('PbxLab','Connection')){if(Test-Path -LiteralPath (Join-Path $StateRoot $name)){throw 'service_incomplete_migration_requires_review'}}
  [void][IO.Directory]::CreateDirectory((Join-Path $StateRoot 'temp'))

@@ -6,6 +6,9 @@ Import-Module (Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1') -Force -DisableName
 $root=Join-Path $env:TEMP ('office-service-test-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($root)
 $sourceLab=Join-Path $root 'old/PbxLab';$sourceConnection=Join-Path $root 'old/Connection';$target=Join-Path $root 'Service'
 $null=New-PbxLabProfile -Root $sourceLab -BindAddress '127.0.0.1'
+$audio=Join-Path $sourceLab 'sounds/closed.wav';[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($audio));[IO.File]::WriteAllBytes($audio,[byte[]]@(1,2,3,4))
+$state=Read-PbxLabState $sourceLab;$state|Add-Member -NotePropertyName call_flow -NotePropertyValue ([pscustomobject]@{audio=[pscustomobject]@{closed=$audio.Replace('\','/')}}) -Force
+[IO.File]::WriteAllText((Join-Path $sourceLab 'lab-state.json'),($state|ConvertTo-Json -Depth 40))
 $sourceConnection=& (Get-Module TelephonyConnection) {param($root) Resolve-TelephonyConnectionRoot $root} $sourceConnection
 $token='a'*64;$entropy=[Text.Encoding]::UTF8.GetBytes('OfficeAutomation.Telephony.Connection.v1');$protected=[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::ASCII.GetBytes($token),$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser))
 [IO.File]::WriteAllText((Join-Path $sourceConnection 'connection.json'),(@{server_url='http://127.0.0.1/';device_id=1;name='Fixture';protected_token=$protected}|ConvertTo-Json))
@@ -18,20 +21,30 @@ $pendingId=[guid]::NewGuid().ToString('D');$now=[DateTimeOffset]::UtcNow.ToUnixT
 $originalCdr=(Get-FileHash -LiteralPath (Join-Path $cdrFolder 'Master.csv')).Hash
 $originalProfile=Get-FileHash -LiteralPath (Join-Path $sourceLab 'lab-state.json');$originalConnection=Get-FileHash -LiteralPath (Join-Path $sourceConnection 'connection.json');$originalFacts=Get-FileHash -LiteralPath $facts
 $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $sid -SourceLab $sourceLab -SourceConnection $sourceConnection
+$serviceSid='S-1-5-80-1364170995-3336894558-1431120146-2445618229-1869745301'
+Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $serviceSid -SourceLab $sourceLab -SourceConnection $sourceConnection
 foreach($pair in @(@((Join-Path $sourceLab 'lab-state.json'),$originalProfile.Hash),@((Join-Path $sourceConnection 'connection.json'),$originalConnection.Hash),@($facts,$originalFacts.Hash))){if((Get-FileHash -LiteralPath $pair[0]).Hash -ne $pair[1]){throw 'Original private data changed'}}
 $old=Read-PbxLabState $sourceLab;$new=Read-PbxLabState (Join-Path $target 'PbxLab')
+if([IO.Path]::GetFullPath($new.call_flow.audio.closed) -ne (Join-Path $target 'PbxLab/sounds/closed.wav')){throw 'Forward-slash audio still points to the original user profile'}
 if($old.profile_id -ne $new.profile_id -or $old.accounts[0].password -ne $new.accounts[0].password){throw 'Extension credentials changed during migration'}
 if((Get-FileHash -LiteralPath (Join-Path $target 'PbxLab/calls/retained.json')).Hash -ne $originalFacts.Hash){throw 'Historical raw facts were rewritten'}
 if((Get-FileHash -LiteralPath (Join-Path $target 'PbxLab/log/cdr-csv/Master.csv')).Hash -ne $originalCdr -or (Get-FileHash -LiteralPath (Join-Path $cdrFolder 'Master.csv')).Hash -ne $originalCdr){throw 'Pending private CDR input changed or was omitted'}
 Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
 if((Import-TelephonyCallHistory -LabRoot (Join-Path $target 'PbxLab')).imported -ne 1 -or @(Get-TelephonyCallHistory -LabRoot (Join-Path $target 'PbxLab')|Where-Object external_id -eq $pendingId).Count -ne 1){throw 'Pending pre-upgrade call was not recoverable by the service'}
+$acl=Get-Acl -LiteralPath (Join-Path $target 'PbxLab/sounds/closed.wav')
+$rules=@($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])|Where-Object {$_.IdentityReference.Value -eq $serviceSid -and $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band [Security.AccessControl.FileSystemRights]::ReadData)})
+if(-not $rules.Count){throw 'Migrated audio lacks service read access'}
 $read=& (Get-Module TelephonyConnection) {param($path) Read-TelephonyPrivateConnection $path} (Join-Path $target 'Connection')
 if($read.token -ne $token){throw 'Pairing token changed'}
 $metadata=[IO.File]::ReadAllText((Join-Path $target 'Connection/connection.json'))|ConvertFrom-Json
 if($metadata.protection_scope -ne 'LocalMachine' -or ($metadata|ConvertTo-Json) -match $token){throw 'Service token protection failed'}
 $state=[IO.File]::ReadAllText((Join-Path $target 'Connection/sync-state.json'))|ConvertFrom-Json
 if(-not $state.pending_path.StartsWith((Join-Path $target 'Connection'))){throw 'Pending configuration still points to old storage'}
-Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $sid -SourceLab $sourceLab -SourceConnection $sourceConnection
+# Existing installations must repair the already migrated forward-slash pointer without replacing state.
+$existing=Read-PbxLabState (Join-Path $target 'PbxLab');$existing.call_flow.audio.closed=$audio.Replace('\','/')
+[IO.File]::WriteAllText((Join-Path $target 'PbxLab/lab-state.json'),($existing|ConvertTo-Json -Depth 40))
+Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $serviceSid -SourceLab $sourceLab -SourceConnection $sourceConnection
 if((Read-PbxLabState (Join-Path $target 'PbxLab')).accounts[0].password -ne $new.accounts[0].password){throw 'Upgrade migration reset passwords'}
+$repaired=Read-PbxLabState (Join-Path $target 'PbxLab');if([IO.Path]::GetFullPath($repaired.call_flow.audio.closed) -ne (Join-Path $target 'PbxLab/sounds/closed.wav')){throw 'Existing service state was not repaired'}
+$fixedHash=(Get-FileHash (Join-Path $target 'PbxLab/lab-state.json')).Hash;Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $serviceSid -SourceLab $sourceLab -SourceConnection $sourceConnection;if((Get-FileHash (Join-Path $target 'PbxLab/lab-state.json')).Hash -ne $fixedHash){throw 'Repeat repair was not idempotent'}
 Write-Output 'PASS: protected service data migration, original-byte preservation, credentials, CurrentUser-to-machine DPAPI, path remap and repeat-upgrade preservation; no service installed.'

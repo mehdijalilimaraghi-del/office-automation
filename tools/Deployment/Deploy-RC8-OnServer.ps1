@@ -40,6 +40,14 @@ if($missing.Count){
   if(Test-Path -LiteralPath $approvalPath){$backup=$approvalPath+'.before-rc8-'+[guid]::NewGuid().ToString('N')+'.bak';[IO.File]::Replace($temp,$approvalPath,$backup)}else{[IO.File]::Move($temp,$approvalPath)}
  }finally{if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp -Force}}
 }
+$persisted=@(Get-Content -LiteralPath $approvalPath)
+$verified=@($approved|Where-Object {$_ -in $persisted})
+$reader=@(Get-Content -LiteralPath $scriptPath|Select-String -Pattern 'approv|Get-Content|HashSet|Ordinal|ReadAllLines|Split\(|Trim\(' |ForEach-Object {@{line=$_.LineNumber;code=$_.Line}})
+$diagnostic=@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');helper_sha256=(Get-FileHash -LiteralPath $PSCommandPath).Hash;expected_artifact=$expectedArtifact;approval_path=$approvalPath;persisted_matches=$verified;reader=$reader}
+$reportPath='\\edarii\مدارک شرکت\OfficeAutomation\OfficeAutomation-Telephony-V4-RC3-20261201\server-migration-approval-diagnostic.json'
+try{[IO.File]::WriteAllText($reportPath,($diagnostic|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))}catch{Write-Host 'Could not copy approval diagnostics to the shared folder.'}
+if($verified.Count -ne $approved.Count){throw 'Reviewed artifact approvals were not read back from the target file. Deployment was not started.'}
+Write-Host ('RC8 approval helper v2: verified '+$verified.Count+' exact artifact approval rows at '+$approvalPath) -ForegroundColor Cyan
 Write-Host ('Verified RC8 master '+$expectedMaster+'. Starting the existing backup/migration/IIS deployment checks.') -ForegroundColor Cyan
 & $scriptPath
 Write-Host 'Deployment script returned. Check its backup, migration and HTTP health results; then test telephone features.' -ForegroundColor Cyan

@@ -16,3 +16,18 @@ foreach($row in $rows){
 }
 foreach($name in $names){if(@($rows|Where-Object {$_.Split('|')[1] -eq $name}).Count -ne 2){throw 'Migration approval pair missing'}}
 'PASS: exact artifact commit, both reviewed migration byte hashes and LF/CRLF variants; no server or database operation.'
+
+$source=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Deploy-RC8-OnServer.ps1'))
+$begin=$source.IndexOf('$previous=if(');$end=$source.IndexOf('$persisted=@(',$begin)
+$append=[scriptblock]::Create($source.Substring($begin,$end-$begin))
+foreach($encoding in @([Text.UTF8Encoding]::new($false),[Text.UnicodeEncoding]::new($false,$true))){
+ $approvalPath=Join-Path $env:TEMP ('office-approval-test-'+[guid]::NewGuid().ToString('N')+'.txt')
+ $old='22d893755262da7932a93c828935f196f53a2710|previous-reviewed-entry|retained'
+ [IO.File]::WriteAllText($approvalPath,$old+"`r`n",$encoding);$approved=$rows
+ . $append
+ $actual=@(Get-Content -LiteralPath $approvalPath)
+ if($old -notin $actual -or @($approved|Where-Object {$_ -notin $actual}).Count){throw 'Actual append/readback did not preserve/approve exact rows'}
+ $hash=(Get-FileHash $approvalPath).Hash;. $append
+ if((Get-FileHash $approvalPath).Hash -ne $hash){throw 'Repeat approval write was not idempotent'}
+}
+'PASS: actual helper append/readback preserves existing entries for UTF8/UTF16 files and is idempotent; no production files changed.'

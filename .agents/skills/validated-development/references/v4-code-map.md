@@ -1,3 +1,7 @@
+## Service audio path repair — 2026-12-08
+
+PbxLab imports call_flow audio with forward slashes. TelephonyServiceData.Convert-TelephonyServicePaths now canonicalizes separators; Initialize repairs existing service active configuration via Repair-TelephonyServicePaths rather than returning unchanged. Test-TelephonyServiceData covers slash paths, existing-state repair/idempotence and distinct service-SID audio access; original credentials/history stay intact. Targeted Repair-ServiceAudioPaths uses a pinned shared module and does not widen user-profile ACLs. Server helper-v2 verifies persisted approvals and reports reader snippets before invoking unchanged main deploy.
+
 ## RC8.2 accepted prompt duration — 2026-12-08
 
 WavePromptValidator/Normalize-Prompt600sec -> GreetingPrompt.MaximumConfiguredSeconds -> ModemGreetingBridge initial/closed construction -> TelephonyServiceRuntime. Bridge had a hidden30sec limit; use the bounded600sec contract, retain over-limit rejection and codecs. Tests:ModemGreetingBridge.Tests and long-prompt service-factory case. External update wrapper/Stop-TelephonyForUpdate handle only fresh matched greeting failure with zero active calls; never kill orphan engine. See docs/V4_RC82_GREETING_LIMIT_20261208.md.
