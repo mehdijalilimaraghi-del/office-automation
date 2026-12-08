@@ -16,6 +16,12 @@ function Read-ServiceDiagnostics([string]$Root,$Report){
  $path=Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/Diagnostics/modem-bridge-error.txt'
  if((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -le 64KB){$text=[IO.File]::ReadAllText($path);$text=[regex]::Replace($text,'(?i)Bearer\s+\S+','Bearer [redacted]');$Report.ui_error=[regex]::Replace($text,'[A-Za-z0-9+/=_-]{40,}','[redacted]')}
 }
+function Test-ServiceDiagnosticPatch([string]$ServiceState,$Status){
+ if($ServiceState -eq 'Stopped'){return $true}
+ if($ServiceState -ne 'Running' -or -not $Status -or $Status.runtime_state -ne 'error' -or $Status.error_code -ne 'service_runtime_failed'){return $false}
+ try{$age=([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($Status.observed_at)).TotalSeconds;return $age -ge 0 -and $age -le 120}catch{return $false}
+}
+function Start-ServiceForDiagnostics([bool]$WasStopped){if($WasStopped){Start-Service OfficeAutomationTelephony -ErrorAction Stop}}
 $reportRootsValidated=$false
 $report=[ordered]@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');patched=$false;error=$null;service_status=$null;failure=$null}
 try{
@@ -30,7 +36,11 @@ try{
  $version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app 'OfficeAutomation.Telephony.exe')).ProductVersion
  if($version -ne '4.0.0-rc.8.1'){throw 'This diagnostic patch is only for RC8.1.'}
  $service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
- if($service.Status -ne 'Stopped'){throw 'Service is not stopped. No files or active calls were changed.'}
+ Read-ServiceDiagnostics $state $report
+ $restartExisting=$service.Status -eq 'Stopped'
+ if(-not (Test-ServiceDiagnosticPatch ([string]$service.Status) $report.service_status)){throw 'Service is not stopped or in a freshly confirmed runtime failure. No files or active calls were changed.'}
+ $report.patch_mode=if($restartExisting){'diagnostic_start_stopped_service'}else{'logging_only_wait_for_existing_recovery'}
+
  $worker=Join-Path $app 'Start-TelephonyServiceWorker.ps1';$patch=Join-Path $PSScriptRoot 'ServiceWorker-Diagnostic-RC8.1.ps1'
  if((Get-FileHash -LiteralPath $patch).Hash -ne '50CC8D9BE279269D6F6A5BDDBE70C927CE392887EBA79CE7C09135AA43C30FD8'){throw 'Diagnostic patch integrity check failed.'}
  $current=(Get-FileHash -LiteralPath $worker).Hash
@@ -43,9 +53,9 @@ try{
   try{[IO.File]::WriteAllBytes($temporary,[IO.File]::ReadAllBytes($patch));[IO.File]::Replace($temporary,$worker,[Management.Automation.Language.NullString]::Value)}finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
  }
  $report.patched=$true;$started=[DateTime]::UtcNow
- Start-Service OfficeAutomationTelephony -ErrorAction Stop
+ Start-ServiceForDiagnostics $restartExisting
  $watch=[Diagnostics.Stopwatch]::StartNew();$errorPath=Join-Path $state 'service-last-error.json'
- while($watch.ElapsedMilliseconds -lt 25000){
+ while($watch.ElapsedMilliseconds -lt 90000){
   if((Test-Path -LiteralPath $errorPath) -and (Get-Item -LiteralPath $errorPath).LastWriteTimeUtc -ge $started){$report.failure=[IO.File]::ReadAllText($errorPath)|ConvertFrom-Json;break}
   Start-Sleep -Milliseconds 500
  }
