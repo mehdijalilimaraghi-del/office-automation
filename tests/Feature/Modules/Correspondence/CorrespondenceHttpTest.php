@@ -1276,6 +1276,46 @@ class CorrespondenceHttpTest extends TestCase
         ]);
     }
 
+    public function test_incoming_correspondence_keeps_original_and_appendix_files_separate(): void
+    {
+        Storage::fake('local');
+        $secretariat = User::factory()->create(['status' => 'active']);
+        $department = Department::query()->create([
+            'name' => 'دبیرخانه توضیحات '.Str::upper(Str::random(5)),
+            'code' => 'DESC-'.Str::upper(Str::random(6)),
+            'is_active' => true,
+            'manager_id' => $secretariat->id,
+        ]);
+        app(SystemSettingsService::class)->set([
+            OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::SECRETARIAT) => (string) $department->id,
+        ]);
+
+        $organization = ExternalOrganization::query()->create(['name' => 'سازمان مبدأ توضیحات '.Str::upper(Str::random(5)), 'status' => 'active']);
+        $description = 'خلاصه نامه درباره درخواست بررسی قرارداد';
+        $this->actingAs($secretariat)->post(route('correspondence.store'), [
+            'type' => Correspondence::TYPE_INCOMING,
+            'letter_number' => 'IN-DESC-001',
+            'external_organization_id' => $organization->id,
+            'received_at' => '2026-10-28',
+            'subject' => 'نامه وارده با توضیح',
+            'recipient_department_id' => $this->recipientDepartmentId(),
+            'body' => $description,
+            'appendix_mode' => 'file',
+            'appendix_files' => [UploadedFile::fake()->create('contract.pdf', 10, 'application/pdf')],
+            'original_letters' => [UploadedFile::fake()->create('original.pdf', 10, 'application/pdf')],
+        ])->assertRedirect(route('correspondence.index'));
+
+        $letter = Correspondence::query()->where('letter_number', 'IN-DESC-001')->firstOrFail();
+        $this->assertSame('file', $letter->appendix_mode);
+        $this->assertSame(1, $letter->documents()->where('purpose', 'correspondence_original')->count());
+        $this->assertSame(1, $letter->documents()->where('purpose', 'correspondence_appendix')->count());
+        $this->assertDatabaseHas('correspondences', [
+            'subject' => 'نامه وارده با توضیح',
+            'body' => $description,
+            'letter_number' => 'IN-DESC-001',
+        ]);
+    }
+
     public function test_incoming_correspondence_requires_an_original_letter_file_even_if_body_is_provided(): void
     {
         $user = User::factory()->create(['status' => 'active']);

@@ -798,7 +798,7 @@ async function openOutgoingPreview(): Promise<void> {
                     </ul>
                 </section>
 
-                <section v-if="form.type !== 'incoming'" class="space-y-4 border-t border-slate-100 pt-5">
+                <section class="space-y-4 border-t border-slate-100 pt-5">
                     <div>
                         <h3 class="text-base font-bold text-slate-900">پیوست نامه</h3>
                         <p class="mt-1 text-sm leading-6 text-slate-500">پیوست می‌تواند متن چندصفحه‌ای، فایل یا ترکیبی از هر دو باشد. تعداد برگ‌های متن در پیش‌نمایش چاپ محاسبه می‌شود و نیازی به ورود دستی تعداد صفحات نیست.</p>

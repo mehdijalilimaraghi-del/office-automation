@@ -914,7 +914,7 @@ class CorrespondenceController extends Controller
         $mode = $data['type'] === Correspondence::TYPE_INCOMING
             ? 'file'
             : ($data['composition_mode'] ?? 'editor');
-        $appendixMode = $data['type'] === Correspondence::TYPE_INCOMING ? 'none' : ($data['appendix_mode'] ?? 'none');
+        $appendixMode = ($data['appendix_mode'] ?? 'none');
         $appendixBody = in_array($appendixMode, ['editor', 'both'], true)
             ? $sanitizer->sanitizeBody((string) ($data['appendix_body'] ?? ''))
             : null;
@@ -1197,7 +1197,7 @@ class CorrespondenceController extends Controller
         $mode = $correspondence->type === Correspondence::TYPE_INCOMING
             ? 'file'
             : ($data['composition_mode'] ?? (filled($data['body'] ?? $correspondence->body) ? 'editor' : 'file'));
-        $appendixMode = $correspondence->type === Correspondence::TYPE_INCOMING ? 'none' : ($data['appendix_mode'] ?? $correspondence->appendix_mode ?? 'none');
+        $appendixMode = ($data['appendix_mode'] ?? $correspondence->appendix_mode ?? 'none');
         $appendixBody = in_array($appendixMode, ['editor', 'both'], true)
             ? $sanitizer->sanitizeBody((string) ($data['appendix_body'] ?? $correspondence->appendix_body ?? ''))
             : null;
