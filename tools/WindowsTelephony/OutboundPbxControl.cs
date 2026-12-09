@@ -86,7 +86,7 @@ namespace OfficeAutomation.Telephony.Bridge {
    if(channel==Guid.Empty||!Regex.IsMatch(callId??"",@"\A[a-f0-9]{32}\z"))return false;Connect(cancellation);
    return Variable(channel,"sip_auth_username")=="office_modem"&&Variable(channel,"sip_call_id")==callId&&Variable(channel,"office_media_mode")=="fax";
   }
-  public void StartFax(Guid channel,string callId,Guid jobId,Guid attemptId,string number,CancellationToken cancellation,bool independent=false){
+  public void StartFax(Guid channel,string callId,Guid jobId,Guid attemptId,string number,CancellationToken cancellation,bool independent=false,bool deferTransfer=false){
    if(channel==Guid.Empty||jobId==Guid.Empty||attemptId==Guid.Empty||!Regex.IsMatch(callId??"",@"\A[a-f0-9]{32}\z")||!Regex.IsMatch(number??"",@"\A[0-9]{3,20}\z"))throw new ArgumentException("Invalid fax dialog");
    Connect(cancellation);
    if(Variable(channel,"sip_auth_username")!="office_modem"||Variable(channel,"destination_number")!="9198"||Variable(channel,"sip_call_id")!=callId||Variable(channel,"current_application")!="park")throw new IOException("fax_gateway_dialog_mismatch");
@@ -96,6 +96,7 @@ namespace OfficeAutomation.Telephony.Bridge {
    }
    if(independent)foreach(string variable in new[]{"office_configuration_revision","office_device_binding"})
     if(!Api("uuid_setvar "+id+" "+variable).StartsWith("+OK",StringComparison.Ordinal))throw new IOException("fax_independent_scope_failed");
+   if(deferTransfer)return; // Bind audit metadata before waiting for a destination keypad.
    if(!Api("uuid_transfer "+id+" "+id+" XML office_fax_send").StartsWith("+OK",StringComparison.Ordinal))throw new IOException("fax_gateway_start_failed");
   }
   public void Dispose(){if(stream!=null)stream.Dispose();if(client!=null)client.Close();stream=null;client=null;}
@@ -147,7 +148,10 @@ namespace OfficeAutomation.Telephony.Bridge {
   readonly LocalSipAudioEndpoint sip;readonly OutboundPbxControl control;readonly string profileRoot,source,sha256,number;
   readonly Guid jobId,attemptId;readonly bool independent;Guid channel;CancellationToken cancellation;bool accepted;
   public OutgoingFaxAudioEndpoint(LocalSipAudioEndpoint sip,OutboundPbxControl control,string profileRoot,string source,string sha256,string number,Guid jobId,Guid attemptId):this(sip,control,profileRoot,source,sha256,number,jobId,attemptId,false){}
-  public OutgoingFaxAudioEndpoint(LocalSipAudioEndpoint sip,OutboundPbxControl control,string profileRoot,string source,string sha256,string number,Guid jobId,Guid attemptId,bool independent){
+  readonly byte[] extensionAudio;int extensionPosition;
+  public OutgoingFaxAudioEndpoint(LocalSipAudioEndpoint sip,OutboundPbxControl control,string profileRoot,string source,string sha256,string number,Guid jobId,Guid attemptId,bool independent):this(sip,control,profileRoot,source,sha256,number,jobId,attemptId,independent,"",5){}
+  public OutgoingFaxAudioEndpoint(LocalSipAudioEndpoint sip,OutboundPbxControl control,string profileRoot,string source,string sha256,string number,Guid jobId,Guid attemptId,bool independent,string extension,int waitSeconds){
+   extensionAudio=BuildExtensionAudio(extension,waitSeconds);
    if(sip==null||control==null)throw new ArgumentNullException();
    if(!Regex.IsMatch(sha256??"",@"\A[a-f0-9]{64}\z")||!Regex.IsMatch(number??"",@"\A[0-9]{3,20}\z")||jobId==Guid.Empty||attemptId==Guid.Empty)throw new ArgumentException("Invalid prepared fax");
    this.profileRoot=Path.GetFullPath(profileRoot);this.source=Path.GetFullPath(source);
@@ -180,9 +184,35 @@ namespace OfficeAutomation.Telephony.Bridge {
   }
   public void DialAccepted(){
    if(accepted)throw new InvalidOperationException("fax_already_started");
-   control.StartFax(channel,sip.DialogCallId,jobId,attemptId,number,cancellation,independent);accepted=true;
+   accepted=true;
+   if(extensionAudio.Length>0)control.StartFax(channel,sip.DialogCallId,jobId,attemptId,number,cancellation,independent,true);
+   if(extensionAudio.Length==0)control.StartFax(channel,sip.DialogCallId,jobId,attemptId,number,cancellation,independent);
   }
-  public void ReceiveAudio(byte[] bytes){sip.ReceiveAudio(bytes);}public byte[] TransmitAudio(int count){return sip.TransmitAudio(count);}
+  public static byte[] BuildExtensionAudio(string extension,int waitSeconds){
+   extension=extension??"";
+   if(extension.Length==0)return new byte[0];
+   if(!Regex.IsMatch(extension,@"\A[0-9*#]{1,20}\z")||waitSeconds<1||waitSeconds>60)throw new ArgumentException("Invalid fax destination extension");
+   // 8kHz mu-law, 120ms DTMF / 100ms gap, then 500ms for routing.
+   int offset=waitSeconds*8000;var audio=new byte[offset+extension.Length*1760+4000];
+   for(int i=0;i<audio.Length;i++)audio[i]=255;
+   const string keys="123456789*0#";int[] low={697,770,852,941},high={1209,1336,1477};
+   foreach(char digit in extension){int key=keys.IndexOf(digit);for(int i=0;i<960;i++){
+    double ramp=Math.Min(1.0,Math.Min(i/40.0,(959-i)/40.0));
+    short sample=(short)(ramp*6000*(Math.Sin(2*Math.PI*low[key/3]*i/8000.0)+Math.Sin(2*Math.PI*high[key%3]*i/8000.0)));
+    audio[offset+i]=VoiceCodec.EncodeMuLaw(sample);
+   }offset+=1760;}
+   return audio;
+  }
+  public void ReceiveAudio(byte[] bytes){sip.ReceiveAudio(bytes);}
+  public byte[] TransmitAudio(int count){
+   byte[] audio=sip.TransmitAudio(count);
+   if(accepted&&extensionPosition<extensionAudio.Length){
+    cancellation.ThrowIfCancellationRequested();
+    int take=Math.Min(count,extensionAudio.Length-extensionPosition);Array.Copy(extensionAudio,extensionPosition,audio,0,take);extensionPosition+=take;
+    if(extensionPosition==extensionAudio.Length)control.StartFax(channel,sip.DialogCallId,jobId,attemptId,number,cancellation,independent);
+   }
+   return audio;
+  }
   public void Dispose(){try{sip.Dispose();}finally{control.Dispose();}}
  }
  public sealed class GatewayFaxMediaObserver:IDisposable {

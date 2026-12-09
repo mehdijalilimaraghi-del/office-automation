@@ -81,7 +81,8 @@ function Enter-TelephonyFaxDispatch {
  return $state
 }
 function New-TelephonyLocalFaxDispatch {
- [CmdletBinding()]param([string]$LabRoot,[Parameter(Mandatory=$true)][string]$Source,[Parameter(Mandatory=$true)][string]$Number,[Parameter(Mandatory=$true)][string]$Subject)
+ [CmdletBinding()]param([string]$LabRoot,[Parameter(Mandatory=$true)][string]$Source,[Parameter(Mandatory=$true)][string]$Number,[Parameter(Mandatory=$true)][string]$Subject,[string]$DestinationExtension='',[ValidateRange(1,60)][int]$ExtensionWaitSeconds=5)
+ if($DestinationExtension -and $DestinationExtension -notmatch '\A[0-9*#]{1,20}\z'){throw 'fax_extension_invalid'}
  $root=Resolve-TelephonyDispatchRoot $LabRoot
  if(Read-TelephonyFaxDispatch -LabRoot $LabRoot){throw 'fax_dispatch_already_pending'}
  if($Number -notmatch '\A[0-9]{3,20}\z' -or -not $Subject.Trim() -or $Subject.Length -gt 150){throw 'fax_dispatch_invalid'}
@@ -90,7 +91,7 @@ function New-TelephonyLocalFaxDispatch {
  $id=[guid]::NewGuid().ToString('D');$folder='local-'+$id;$directory=Initialize-TelephonyPrivateDirectory -Path (Join-Path $root $folder)
  $copy=Join-Path $directory ('source'+$extension);Copy-Item -LiteralPath $Source -Destination $copy
  $prepared=Join-Path $directory 'prepared.tif';$null=ConvertTo-TelephonyFaxTiff -Source $copy -Destination $prepared -WorkingDirectory $directory
- $state=[ordered]@{origin='local';binding='';claim_key=$null;status='authorized';job=@{id=$folder;public_id=$id;subject=$Subject.Trim();destination_number=$Number};attempt_id=[guid]::NewGuid().ToString('D');prepared_file=(Join-Path $folder 'prepared.tif');prepared_sha256=(Get-FileHash -LiteralPath $prepared -Algorithm SHA256).Hash.ToLowerInvariant()}
+ $state=[ordered]@{origin='local';binding='';claim_key=$null;status='authorized';job=@{id=$folder;public_id=$id;subject=$Subject.Trim();destination_number=$Number;destination_extension=$DestinationExtension;extension_wait_seconds=$ExtensionWaitSeconds};attempt_id=[guid]::NewGuid().ToString('D');prepared_file=(Join-Path $folder 'prepared.tif');prepared_sha256=(Get-FileHash -LiteralPath $prepared -Algorithm SHA256).Hash.ToLowerInvariant()}
  Write-TelephonyPrivateJson (Join-Path $root 'dispatch.json') $state
  return [pscustomobject]$state
 }
@@ -129,28 +130,31 @@ function Close-TelephonyLocalFaxReview {
 }
 function Show-TelephonyFaxCompose {
  [CmdletBinding()]param([Windows.Forms.Form]$Owner,[string]$LabRoot,[switch]$CanResolve)
- $form=[Windows.Forms.Form]::new();$form.Text='ارسال فکس مستقل';$form.RightToLeft='Yes';$form.RightToLeftLayout=$true;$form.StartPosition='CenterParent';$form.Size=[Drawing.Size]::new(700,540);$form.MinimumSize=[Drawing.Size]::new(520,420);$form.Font=[OfficeAutomation.Telephony.DesktopFont]::Create(11,[Drawing.FontStyle]::Regular);$form.BackColor=[Drawing.Color]::White
- $area=[Windows.Forms.Screen]::FromControl($Owner).WorkingArea;$form.Size=[Drawing.Size]::new([Math]::Min(700,[int]($area.Width*.94)),[Math]::Min(540,[int]($area.Height*.94)))
+ $form=[Windows.Forms.Form]::new();$form.Text='ارسال فکس مستقل';$form.RightToLeft='Yes';$form.RightToLeftLayout=$true;$form.StartPosition='CenterParent';$form.Size=[Drawing.Size]::new(700,720);$form.MinimumSize=[Drawing.Size]::new(520,420);$form.Font=[OfficeAutomation.Telephony.DesktopFont]::Create(11,[Drawing.FontStyle]::Regular);$form.BackColor=[Drawing.Color]::White
+ $area=[Windows.Forms.Screen]::FromControl($Owner).WorkingArea;$form.Size=[Drawing.Size]::new([Math]::Min(700,[int]($area.Width*.94)),[Math]::Min(720,[int]($area.Height*.94)))
  $layout=[Windows.Forms.TableLayoutPanel]::new();$layout.Dock='Fill';$layout.Padding=[Windows.Forms.Padding]::new(24);$layout.ColumnCount=2;$layout.AutoScroll=$true
  [void]$layout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Absolute,140));[void]$layout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Percent,100))
- foreach($height in @(60,60,100,100,60)){[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,$height))}
+ foreach($height in @(60,60,60,60,100,100,60)){[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,$height))}
  $title=[Windows.Forms.TextBox]::new();$title.Dock='Fill';$title.MaxLength=150;$title.Name='faxSubject'
  $number=[Windows.Forms.TextBox]::new();$number.Dock='Fill';$number.MaxLength=20;$number.RightToLeft='No';$number.Name='faxNumber'
  foreach($entry in @(@('عنوان مدرک',$title),@('شماره کامل مقصد',$number))){$row=if($entry[1] -eq $title){0}else{1};$label=[Windows.Forms.Label]::new();$label.Text=$entry[0];$label.Dock='Fill';$layout.Controls.Add($label,0,$row);$layout.Controls.Add($entry[1],1,$row)}
+ $destinationExtension=[Windows.Forms.TextBox]::new();$destinationExtension.Dock='Fill';$destinationExtension.MaxLength=20;$destinationExtension.RightToLeft='No';$destinationExtension.Name='faxDestinationExtension'
+ $extensionWait=[Windows.Forms.NumericUpDown]::new();$extensionWait.Minimum=1;$extensionWait.Maximum=60;$extensionWait.Value=5;$extensionWait.Dock='Fill';$extensionWait.Name='faxExtensionWait'
+ foreach($entry in @(@('داخلی مقصد (اختیاری)',$destinationExtension,2),@('انتظار داخلی؛ ثانیه',$extensionWait,3))){$label=[Windows.Forms.Label]::new();$label.Text=$entry[0];$label.Dock='Fill';$layout.Controls.Add($label,0,[int]$entry[2]);$layout.Controls.Add($entry[1],1,[int]$entry[2])}
  $files=[Windows.Forms.FlowLayoutPanel]::new();$files.Dock='Fill';$path=[Windows.Forms.TextBox]::new();$path.ReadOnly=$true;$path.Width=370;$path.RightToLeft='No';$path.Name='faxSource'
- $browse=[Windows.Forms.Button]::new();$browse.Text='انتخاب PDF یا تصویر';$browse.Size=[Drawing.Size]::new(200,40);$files.Controls.Add($path);$files.Controls.Add($browse);$layout.Controls.Add($files,0,2);$layout.SetColumnSpan($files,2)
+ $browse=[Windows.Forms.Button]::new();$browse.Text='انتخاب PDF یا تصویر';$browse.Size=[Drawing.Size]::new(200,40);$files.Controls.Add($path);$files.Controls.Add($browse);$layout.Controls.Add($files,0,4);$layout.SetColumnSpan($files,2)
  $preview=[Windows.Forms.Button]::new();$preview.Text='مشاهده فایل';$preview.Size=[Drawing.Size]::new(150,40);$files.Controls.Add($preview)
  $preview.Add_Click({try{$path=$script:FaxCompose.path.Text;if([IO.Path]::GetExtension($path).ToLowerInvariant() -notin @('.pdf','.tif','.tiff','.png','.jpg','.jpeg','.bmp') -or -not(Test-Path -LiteralPath $path)){throw 'invalid_document'};$open=[Diagnostics.ProcessStartInfo]::new($path);$open.UseShellExecute=$true;[void][Diagnostics.Process]::Start($open)}catch{$script:FaxCompose.message.Text='ابتدا یک فایل PDF یا تصویر معتبر انتخاب کنید.'}})
- $message=[Windows.Forms.Label]::new();$message.Dock='Fill';$message.Text='شماره را با کد شهر و ارقام انگلیسی، بدون پیش‌شماره داخلی وارد کنید. فایل تا ۲۰ مگابایت و ۱۰۰ صفحه پذیرفته می‌شود. ارسال پس از فعال‌کردن پاسخ‌گویی و آزادشدن خط انجام می‌شود.';$layout.Controls.Add($message,0,3);$layout.SetColumnSpan($message,2)
+ $message=[Windows.Forms.Label]::new();$message.Dock='Fill';$message.Text='شماره را با کد شهر و ارقام انگلیسی، بدون پیش‌شماره داخلی وارد کنید. فایل تا ۲۰ مگابایت و ۱۰۰ صفحه پذیرفته می‌شود. ارسال پس از فعال‌کردن پاسخ‌گویی و آزادشدن خط انجام می‌شود.';$layout.Controls.Add($message,0,5);$layout.SetColumnSpan($message,2)
  $buttons=[Windows.Forms.FlowLayoutPanel]::new();$buttons.Dock='Fill';$send=[Windows.Forms.Button]::new();$send.Text='ثبت برای ارسال';$send.Size=[Drawing.Size]::new(170,42);$send.BackColor=[Drawing.Color]::FromArgb(67,56,202);$send.ForeColor=[Drawing.Color]::White;$send.FlatStyle='Flat';$send.Name='queueFax'
- $close=[Windows.Forms.Button]::new();$close.Text='بستن';$close.Size=[Drawing.Size]::new(100,42);$buttons.Controls.Add($send);$buttons.Controls.Add($close);$layout.Controls.Add($buttons,0,4);$layout.SetColumnSpan($buttons,2);$form.Controls.Add($layout)
- $timer=[Windows.Forms.Timer]::new();$timer.Interval=200;$script:FaxCompose=@{form=$form;root=$LabRoot;number=$number;title=$title;path=$path;message=$message;send=$send;close=$close;operation=$null;timer=$timer}
+ $close=[Windows.Forms.Button]::new();$close.Text='بستن';$close.Size=[Drawing.Size]::new(100,42);$buttons.Controls.Add($send);$buttons.Controls.Add($close);$layout.Controls.Add($buttons,0,6);$layout.SetColumnSpan($buttons,2);$form.Controls.Add($layout)
+ $timer=[Windows.Forms.Timer]::new();$timer.Interval=200;$script:FaxCompose=@{form=$form;root=$LabRoot;number=$number;destinationExtension=$destinationExtension;extensionWait=$extensionWait;title=$title;path=$path;message=$message;send=$send;close=$close;operation=$null;timer=$timer}
  $browse.Add_Click({$dialog=[Windows.Forms.OpenFileDialog]::new();$dialog.Filter='Fax documents|*.pdf;*.tif;*.tiff;*.png;*.jpg;*.jpeg;*.bmp';try{if($dialog.ShowDialog($script:FaxCompose.form) -eq 'OK'){$script:FaxCompose.path.Text=$dialog.FileName}}finally{$dialog.Dispose()}})
  $send.Add_Click({
   $ui=$script:FaxCompose
-  if($ui.number.Text.Trim() -notmatch '\A[0-9]{3,20}\z' -or -not $ui.title.Text.Trim() -or -not(Test-Path -LiteralPath $ui.path.Text)){$ui.message.Text='عنوان، شماره معتبر و فایل مدرک را انتخاب کنید.';return}
+  if(($ui.destinationExtension.Text -and $ui.destinationExtension.Text -notmatch '\A[0-9*#]{1,20}\z') -or $ui.number.Text.Trim() -notmatch '\A[0-9]{3,20}\z' -or -not $ui.title.Text.Trim() -or -not(Test-Path -LiteralPath $ui.path.Text)){$ui.message.Text='عنوان، شماره معتبر و فایل مدرک را انتخاب کنید.';return}
   $ui.send.Enabled=$false;$ui.close.Enabled=$false;$ui.message.Text='در حال آماده‌سازی فایل؛ تماس‌های جاری ادامه دارند…'
-  $ui.operation=Start-TelephonyDesktopOperation 'LocalFaxPrepare' @{LabRoot=$ui.root;FaxSource=$ui.path.Text;FaxNumber=$ui.number.Text.Trim();FaxSubject=$ui.title.Text.Trim()};$ui.timer.Start()
+  $ui.operation=Start-TelephonyDesktopOperation 'LocalFaxPrepare' @{LabRoot=$ui.root;FaxSource=$ui.path.Text;FaxNumber=$ui.number.Text.Trim();FaxSubject=$ui.title.Text.Trim();FaxDestinationExtension=$ui.destinationExtension.Text;FaxExtensionWaitSeconds=[int]$ui.extensionWait.Value};$ui.timer.Start()
  })
  $timer.Add_Tick({$ui=$script:FaxCompose;if(-not $ui.operation -or -not $ui.operation.handle.IsCompleted){return};$result=Receive-TelephonyDesktopOperation $ui.operation;$ui.operation=$null;$ui.timer.Stop();$ui.close.Enabled=$true;if($result.success){$ui.message.Text='فکس آمادهٔ ارسال است. نتیجهٔ انتقال در صندوق فکس نمایش داده می‌شود.';$ui.send.Enabled=$false}else{$ui.message.Text='فایل آماده نشد؛ وضعیت صف و قالب فایل را بررسی کنید. فایل اصلی حفظ شده است.';$ui.send.Enabled=$true}})
  $close.Add_Click({$script:FaxCompose.form.Close()});$form.Add_FormClosing({param($sender,$event) if($script:FaxCompose.operation){$event.Cancel=$true}})

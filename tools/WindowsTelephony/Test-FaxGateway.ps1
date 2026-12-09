@@ -1,9 +1,10 @@
 #requires -Version 5.1
-param([Parameter(Mandatory=$true)][string]$EngineDirectory,[switch]$Independent)
+param([Parameter(Mandatory=$true)][string]$EngineDirectory,[switch]$Independent,[switch]$WithExtension,[string]$ControlSource)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1') -Force -DisableNameChecking
 Add-Type -AssemblyName System.Drawing
-Add-Type -Path @((Join-Path $PSScriptRoot 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'LocalSipAudioEndpoint.cs'),(Join-Path $PSScriptRoot 'OutboundPbxControl.cs'),(Join-Path $PSScriptRoot 'FaxDocument.cs')) -ReferencedAssemblies System.Drawing,System.IO.Compression
+if(-not $ControlSource){$ControlSource=Join-Path $PSScriptRoot 'OutboundPbxControl.cs'}
+Add-Type -Path @((Join-Path $PSScriptRoot 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'LocalSipAudioEndpoint.cs'),$ControlSource,(Join-Path $PSScriptRoot 'FaxDocument.cs')) -ReferencedAssemblies System.Drawing,System.IO.Compression
 $root=Join-Path $env:TEMP ('office-fax-gateway-'+[guid]::NewGuid().ToString('N'))
 $null=New-PbxLabProfile -Root $root -BindAddress '127.0.0.1' -SipPort 15660
 Set-PbxModemGateway -Root $root -Destination '1002'
@@ -20,7 +21,8 @@ try{
  & (Join-Path $PSScriptRoot 'PbxLab/Start-PbxLab.ps1') -LabRoot $root -EngineDirectory $EngineDirectory -NoBrowser -HideConsole
  $control=[OfficeAutomation.Telephony.Bridge.OutboundPbxControl]::new($state.esl_port,$state.esl_secret,[string[]]@())
  $sip=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::ForOutgoingGateway('127.0.0.1',$state.sip_port,$state.modem_gateway.password)
- $sender=[OfficeAutomation.Telephony.Bridge.OutgoingFaxAudioEndpoint]::new($sip,$control,$root,$source,(Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant(),'02112345678',[guid]::NewGuid(),[guid]::NewGuid(),[bool]$Independent)
+ $hash=(Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()
+ $sender=if($WithExtension){[OfficeAutomation.Telephony.Bridge.OutgoingFaxAudioEndpoint]::new($sip,$control,$root,$source,$hash,'02112345678',[guid]::NewGuid(),[guid]::NewGuid(),[bool]$Independent,'105#',1)}else{[OfficeAutomation.Telephony.Bridge.OutgoingFaxAudioEndpoint]::new($sip,$control,$root,$source,$hash,'02112345678',[guid]::NewGuid(),[guid]::NewGuid(),[bool]$Independent)}
  $sender.Open([Threading.CancellationToken]::None)
  $receiver=[OfficeAutomation.Telephony.Bridge.LocalSipAudioEndpoint]::new('127.0.0.1',$state.sip_port,'1001',$state.accounts[0].password,'9195')
  $receiver.Open([Threading.CancellationToken]::None)

@@ -1906,3 +1906,7 @@ RC8 deployment follow-up (2026-12-08): approval helper v3 fixes duplicate LF/CRL
 ## Incoming-letter attachments and next priorities — 2026-12-09
 
 Incoming registration/edit now exposes the existing appendix controls and preserves appendix mode instead of forcing none. Original scans remain separate from accompanying documents; existing document authorization and storage apply. Correspondence HTTP regression:74 tests/1154 assertions pass; TypeScript/Vite build passes. Full-suite result is tracked in CURRENT_STATUS. Next:fax destination extensions, then unit email send/receive, including deletion on the mail server (not local-only hiding). No mail credentials have been requested or stored.
+
+## Fax destination extension — 2026-12-09
+
+See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email remains the next priority; it must delete on the actual IMAP server and mailbox access policy is awaiting owner selection.

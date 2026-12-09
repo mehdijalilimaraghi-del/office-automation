@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 /** Each job authorizes exactly one physical attempt. Unknown outcomes are never automatically redialled. */
 final class FaxDispatchService
 {
-    public function claim(Device $device, string $claimKey): ?FaxJob
+    public function claim(Device $device, string $claimKey, bool $supportsDestinationExtension = false): ?FaxJob
     {
-        return DB::transaction(function () use ($device, $claimKey): ?FaxJob {
+        return DB::transaction(function () use ($device, $claimKey, $supportsDestinationExtension): ?FaxJob {
             Device::query()->whereKey($device->id)->lockForUpdate()->firstOrFail();
             // Expiration is reconciliation only; it never grants another physical attempt.
             FaxJob::query()->where('device_id', $device->id)->where('status', 'sending')
@@ -22,12 +22,12 @@ final class FaxDispatchService
                 ->update(['status' => 'needs_review', 'updated_at' => now()]);
             $existing = FaxJob::query()->where('device_id', $device->id)->where('claim_key', $claimKey)->lockForUpdate()->first();
             if ($existing) {
-                return $existing;
+                return filled($existing->destination_extension) && ! $supportsDestinationExtension ? null : $existing;
             }
             if (FaxJob::query()->where('device_id', $device->id)->whereIn('status', ['preparing', 'sending', 'needs_review'])->exists()) {
                 return null;
             }
-            $job = FaxJob::query()->where('device_id', $device->id)->where('status', 'queued')->orderBy('id')->lockForUpdate()->first();
+            $job = FaxJob::query()->where('device_id', $device->id)->where('status', 'queued')->when(! $supportsDestinationExtension, fn ($query) => $query->whereNull('destination_extension'))->orderBy('id')->lockForUpdate()->first();
             if (! $job) {
                 return null;
             }

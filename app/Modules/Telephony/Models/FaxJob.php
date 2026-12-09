@@ -14,6 +14,6 @@ class FaxJob extends Model
 
     protected function casts(): array
     {
-        return ['claimed_at' => 'immutable_datetime', 'started_at' => 'immutable_datetime', 'completed_at' => 'immutable_datetime', 'attempt_number' => 'integer', 'retry_root_id' => 'integer'];
+        return ['claimed_at' => 'immutable_datetime', 'started_at' => 'immutable_datetime', 'completed_at' => 'immutable_datetime', 'extension_wait_seconds' => 'integer', 'attempt_number' => 'integer', 'retry_root_id' => 'integer'];
     }
 }

@@ -18,7 +18,7 @@ $driver.Add_Tick({
    if($ui.form.Font.FontFamily.Name -ne 'Vazirmatn'){throw 'Fax window did not use the bundled Persian font'}
    if($test.phase -eq 0){
     $ui.send.PerformClick();if($test.calls -or -not $ui.message.Text.Contains('معتبر')){throw 'Invalid submission was not visibly rejected'}
-    $ui.title.Text='نامه آزمایشی';$ui.number.Text='02112345678';$ui.path.Text=$test.source;$test.phase=1;$ui.send.PerformClick();return
+    $ui.destinationExtension.Text='105#';$ui.extensionWait.Value=7;$ui.title.Text='نامه آزمایشی';$ui.number.Text='02112345678';$ui.path.Text=$test.source;$test.phase=1;$ui.send.PerformClick();return
    }
    if($test.phase -eq 1 -and -not $ui.operation){
     if($ui.send.Enabled -or -not $ui.close.Enabled -or -not $ui.message.Text.Contains('آماده')){throw 'Prepared fax had no visible success state'}
@@ -31,5 +31,5 @@ $driver.Add_Tick({
 })
 try{$driver.Start();Show-TelephonyFaxCompose -Owner $owner -LabRoot $root}finally{$driver.Stop();$driver.Dispose();$owner.Dispose()}
 if($global:FaxComposeTest.errors.Count){throw ($global:FaxComposeTest.errors -join '; ')}
-if($global:FaxComposeTest.calls -ne 1 -or $global:FaxComposeTest.phase -ne 2 -or $global:FaxComposeTest.parameters.FaxNumber -ne '02112345678'){throw 'Fax compose did not submit exactly one validated request'}
+if($global:FaxComposeTest.calls -ne 1 -or $global:FaxComposeTest.phase -ne 2 -or $global:FaxComposeTest.parameters.FaxNumber -ne '02112345678' -or $global:FaxComposeTest.parameters.FaxDestinationExtension -ne '105#' -or $global:FaxComposeTest.parameters.FaxExtensionWaitSeconds -ne 7){throw 'Fax compose did not submit exactly one validated request'}
 Write-Output ('PASS: actual Persian fax compose controls, validation, background operation submission and visible success. Screenshot: '+(Join-Path $root 'compose.png'))

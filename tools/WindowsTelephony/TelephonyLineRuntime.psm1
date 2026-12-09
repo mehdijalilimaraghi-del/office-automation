@@ -53,7 +53,7 @@ function New-TelephonyOutgoingEndpoint($Run,$Profile) {
   if($Run.line.active.Fax){
    $dispatch=Enter-TelephonyFaxDispatch -DataRoot $Run.line.faxData -LabRoot $Run.line.faxLab
    $source=Join-Path (Join-Path $Run.line.faxLab 'storage/fax-jobs') $dispatch.prepared_file
-   return [OfficeAutomation.Telephony.Bridge.OutgoingFaxAudioEndpoint]::new($sip,$control,$Run.line.faxLab,$source,$dispatch.prepared_sha256,$dispatch.job.destination_number,[guid]$dispatch.job.public_id,[guid]$dispatch.attempt_id,($dispatch.origin -eq 'local'))
+   return [OfficeAutomation.Telephony.Bridge.OutgoingFaxAudioEndpoint]::new($sip,$control,$Run.line.faxLab,$source,$dispatch.prepared_sha256,$dispatch.job.destination_number,[guid]$dispatch.job.public_id,[guid]$dispatch.attempt_id,($dispatch.origin -eq 'local'),[string]$dispatch.job.destination_extension,$(if($dispatch.job.extension_wait_seconds){[int]$dispatch.job.extension_wait_seconds}else{5}))
   }
   return [OfficeAutomation.Telephony.Bridge.OutboundPbxAudioEndpoint]::new($sip,$control,$Run.line.active)
  }

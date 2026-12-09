@@ -72,7 +72,7 @@ function Invoke-TelephonyFaxJob {
  [CmdletBinding()]param([string]$DataRoot,[Parameter(Mandatory=$true)][ValidateSet('claim','source','start','complete')][string]$Action,[long]$JobId,[Parameter(Mandatory=$true)][guid]$ClaimKey,$Body,[string]$OutputPath)
  if($ClaimKey -eq [guid]::Empty -or ($Action -ne 'claim' -and $JobId -lt 1)){throw 'invalid_fax_job'}
  $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
- if($Action -eq 'claim'){$path='fax-jobs/claim';$Body=@{claim_key=$ClaimKey.ToString('D')}}else{$path='fax-jobs/'+$JobId+'/'+$Action}
+ if($Action -eq 'claim'){$path='fax-jobs/claim';$Body=@{claim_key=$ClaimKey.ToString('D');supports_destination_extension=$true}}else{$path='fax-jobs/'+$JobId+'/'+$Action}
  $method=if($Action -eq 'source'){'GET'}else{'POST'}
  $response=Invoke-TelephonyHttp $connection $path $method $Body $OutputPath $ClaimKey.ToString('D')
  if($Action -eq 'source'){return}

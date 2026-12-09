@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','DeliverHistory','FaxAuthorize','LocalFaxPrepare','Presence','LocalPresence')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject)
+param([ValidateSet('Connect','Sync','Apply','Snapshot','LocalApply','History','DeliverHistory','FaxAuthorize','LocalFaxPrepare','Presence','LocalPresence')][string]$Action='Snapshot',[string]$ServerUrl,[string]$PairingCode,[string]$DataRoot,[string]$LabRoot,[string]$EngineDirectory,[ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[switch]$Initialize,[string]$LocalConfigurationPath,[string]$FaxSource,[string]$FaxNumber,[string]$FaxSubject,[string]$FaxDestinationExtension,[int]$FaxExtensionWaitSeconds=5)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConfiguration.psm1') -DisableNameChecking
@@ -15,7 +15,7 @@ try{
  }
  if($Action -eq 'LocalFaxPrepare'){
   Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
-  $dispatch=New-TelephonyLocalFaxDispatch -LabRoot $LabRoot -Source $FaxSource -Number $FaxNumber -Subject $FaxSubject
+  $dispatch=New-TelephonyLocalFaxDispatch -LabRoot $LabRoot -Source $FaxSource -Number $FaxNumber -Subject $FaxSubject -DestinationExtension $FaxDestinationExtension -ExtensionWaitSeconds $FaxExtensionWaitSeconds
   [pscustomobject]@{success=$true;action=$Action;dispatch=$dispatch;connection=$null;pbx=$null;error_code=$null};return
  }
  if($Action -eq 'FaxAuthorize'){

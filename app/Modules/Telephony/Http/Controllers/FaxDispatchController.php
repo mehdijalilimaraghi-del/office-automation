@@ -38,6 +38,8 @@ class FaxDispatchController
             'device_id' => ['required', 'integer', Rule::exists('telephony_devices', 'id')->where('status', 'linked')],
             'subject' => ['required', 'string', 'max:150'],
             'destination_number' => ['required', 'string', 'regex:/\A[0-9]{3,20}\z/'],
+            'destination_extension' => ['nullable', 'string', 'regex:/\A[0-9*#]{1,20}\z/'],
+            'extension_wait_seconds' => ['nullable', 'integer', 'min:1', 'max:60'],
             'document' => ['required', 'file', 'max:20480', 'mimes:pdf,tif,tiff,png,jpg,jpeg,bmp'],
         ]);
         $file = $request->file('document');
@@ -51,6 +53,7 @@ class FaxDispatchController
             FaxJob::query()->create([
                 'public_id' => (string) Str::uuid(), 'device_id' => $data['device_id'], 'created_by' => $request->user()->id,
                 'subject' => $data['subject'], 'destination_number' => $data['destination_number'],
+                'destination_extension' => $data['destination_extension'] ?? null, 'extension_wait_seconds' => $data['extension_wait_seconds'] ?? 5,
                 'source_kind' => $kind, 'source_path' => $path, 'source_sha256' => hash_file('sha256', $file->getRealPath()),
             ]);
         } catch (\Throwable $error) {
@@ -74,8 +77,8 @@ class FaxDispatchController
 
     public function claim(Request $request, FaxDispatchService $service)
     {
-        $data = $request->validate(['claim_key' => ['required', 'uuid']]);
-        $job = $service->claim($request->attributes->get('telephony_device'), $data['claim_key']);
+        $data = $request->validate(['claim_key' => ['required', 'uuid'], 'supports_destination_extension' => ['sometimes', 'boolean']]);
+        $job = $service->claim($request->attributes->get('telephony_device'), $data['claim_key'], (bool) ($data['supports_destination_extension'] ?? false));
 
         return response()->json(['job' => $job ? [...$this->view($job), 'source_kind' => $job->source_kind, 'source_sha256' => $job->source_sha256] : null])->header('Cache-Control', 'no-store');
     }
@@ -111,6 +114,7 @@ class FaxDispatchController
             FaxJob::query()->create([
                 'public_id' => (string) Str::uuid(), 'device_id' => $root->device_id, 'created_by' => $request->user()->id,
                 'subject' => $root->subject, 'destination_number' => $root->destination_number,
+                'destination_extension' => $root->destination_extension, 'extension_wait_seconds' => $root->extension_wait_seconds,
                 'source_path' => $root->source_path, 'source_kind' => $root->source_kind, 'source_sha256' => $root->source_sha256,
                 'retry_root_id' => $root->id, 'attempt_number' => $attempt,
             ]);
@@ -160,6 +164,6 @@ class FaxDispatchController
 
     private function view(FaxJob $job): array
     {
-        return $job->only(['id', 'public_id', 'subject', 'destination_number', 'status', 'created_at', 'started_at', 'completed_at', 'fax_id', 'attempt_number']);
+        return $job->only(['id', 'public_id', 'subject', 'destination_number', 'destination_extension', 'extension_wait_seconds', 'status', 'created_at', 'started_at', 'completed_at', 'fax_id', 'attempt_number']);
     }
 }

@@ -32,15 +32,22 @@ class FaxTest extends TestCase
         app(SystemSettingsService::class)->set(['telephony.fax' => json_encode(['enabled' => true])]);
         $device = Device::query()->firstOrFail();
         $this->actingAs($manager)->post(route('telephony.faxes.dispatch.store'), [
-            'device_id' => $device->id, 'subject' => 'Contract', 'destination_number' => '02112345678', 'document' => $this->pdf(),
+            'device_id' => $device->id, 'subject' => 'Contract', 'destination_number' => '02112345678', 'destination_extension' => '105#', 'extension_wait_seconds' => 7, 'document' => $this->pdf(),
         ])->assertRedirect()->assertSessionHasNoErrors();
         $root = \App\Modules\Telephony\Models\FaxJob::query()->firstOrFail();
+        $headers = ['Authorization' => 'Bearer '.$this->token];
+        $claim = (string) Str::uuid();
+        $this->postJson(route('telephony.agent.fax-jobs.claim'), ['claim_key' => $claim], $headers)->assertOk()->assertJsonPath('job', null);
+        $this->postJson(route('telephony.agent.fax-jobs.claim'), ['claim_key' => $claim, 'supports_destination_extension' => true], $headers)
+            ->assertOk()->assertJsonPath('job.destination_extension', '105#')->assertJsonPath('job.extension_wait_seconds', 7);
         $root->update(['status' => 'failed']);
         $url = route('telephony.faxes.dispatch.retry', $root);
         $this->post($url)->assertSessionHasErrors('confirmed');
         $this->post($url, ['confirmed' => true])->assertRedirect()->assertSessionHas('success');
         $second = \App\Modules\Telephony\Models\FaxJob::query()->latest('id')->firstOrFail();
         $this->assertSame(2, $second->attempt_number);
+        $this->assertSame('105#', $second->destination_extension);
+        $this->assertSame(7, $second->extension_wait_seconds);
         $this->assertSame($root->source_path, $second->source_path);
         $this->assertSame($root->source_sha256, $second->source_sha256);
         $this->post($url, ['confirmed' => true])->assertConflict();
@@ -52,6 +59,18 @@ class FaxTest extends TestCase
         $this->post(route('telephony.faxes.dispatch.retry', $third), ['confirmed' => true])->assertConflict();
         $this->assertDatabaseCount('telephony_fax_jobs', 3);
         $this->assertCount(1, Storage::disk('local')->allFiles('telephony/fax-jobs'));
+    }
+
+    public function test_destination_extension_rejects_commands_and_unbounded_wait(): void
+    {
+        $manager = $this->user('settings.manage');
+        app(SystemSettingsService::class)->set(['telephony.fax' => json_encode(['enabled' => true])]);
+        $device = Device::query()->firstOrFail();
+        $this->actingAs($manager)->post(route('telephony.faxes.dispatch.store'), [
+            'device_id' => $device->id, 'subject' => 'Contract', 'destination_number' => '02112345678',
+            'destination_extension' => '105;ATH', 'extension_wait_seconds' => 61, 'document' => $this->pdf(),
+        ])->assertSessionHasErrors(['destination_extension', 'extension_wait_seconds']);
+        $this->assertDatabaseCount('telephony_fax_jobs', 0);
     }
 
     public function test_received_fax_prepares_a_private_incoming_form_without_registering_a_letter(): void
