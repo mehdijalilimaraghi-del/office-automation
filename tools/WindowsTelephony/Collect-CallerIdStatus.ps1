@@ -16,10 +16,24 @@ function Convert-CallerCall($Call,[string]$Name,[string]$Modified){
  }
  return [ordered]@{report=if($Name -match '\Amodem-bridge-result-[0-9]{8}-[0-9]{6}-[a-f0-9]{6}\.json\z'){$Name}else{'call-report'};modified_at=$Modified;service_mode=[bool]$Call.service_mode;result=$safe}
 }
+function Convert-CallerFailure($Failure){
+ if(-not $Failure){return $null}
+ $safe=[ordered]@{}
+ foreach($field in @('error_type','error_id','script')){
+  $value=[string]$Failure.$field;$safe[$field]=if($value -match '\A[A-Za-z0-9_.-]{1,160}\z'){$value}else{'redacted'}
+ }
+ $safe.line=[int]$Failure.line
+ $safe.observed_at=[string]$Failure.observed_at
+ $message=[string]$Failure.message
+ $safe.classification=if($message -like '*greeting*exceeds*'){'greeting_duration'}elseif($message -like '*Access to*path*denied*'){'file_access_denied'}elseif($message -like '*port*denied*'){'modem_port_access'}elseif($message -like '*being used*'){'resource_in_use'}elseif($message -like '*not recognized*'){'module_scope'}elseif($message -like '*JSON*'){'invalid_json'}else{'unclassified'}
+ if($message -match '\b(service_[a-z0-9_]+|caller_[a-z0-9_]+|line_[a-z0-9_]+)\b'){$safe.code=$matches[1]}
+ return $safe
+}
 if($SelfTest){
  $input=[pscustomobject]@{service_mode=$true;password='FAKE-SECRET';result=[pscustomobject]@{CallerIdEnabled=$true;CallerIdRecordSeen=$true;CallerIdNumberDetected=$false;CallerIdWaitMilliseconds=6500;CallerIdReceptionClass='8';RingDetected=$true;Answered=$true;CallerNumber='989000000001';ErrorCode='';Trace=@('FAKE-SECRET')}}
  $projection=Convert-CallerCall $input 'modem-bridge-result-20261209-120000-abc123.json' '2026-12-09T08:30:00Z'
- $json=$projection|ConvertTo-Json -Depth 6
+ $failure=Convert-CallerFailure ([pscustomobject]@{message='Access to path FAKE-SECRET denied 989000000001';error_type='IOException';error_id='InvocationException';script='worker.ps1';line=30;observed_at='2026-12-09T10:00:00Z'})
+ $json=@{call=$projection;failure=$failure}|ConvertTo-Json -Depth 6
  if($json -match 'FAKE-SECRET|989000000001|CallerNumber|Trace|password' -or -not $projection.result.CallerIdEnabled -or $projection.result.CallerIdNumberDetected -ne $false){throw 'Caller projection privacy/state check failed'}
  'PASS: caller status projection preserves typed counters and excludes phone numbers, trace, credentials and audio. No registry, modem or service accessed.'
  return
@@ -42,7 +56,7 @@ function Read-CallerJson([string]$Path,[string]$Label){
   return $value
  }catch{$errors.Add($Label);return $null}
 }
-$report=[ordered]@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');local_time=[DateTimeOffset]::Now.ToString('o');timezone=[TimeZoneInfo]::Local.Id;collection_mode='read_only';audio_recorded=$false;numbers_exported=$false;credentials_exported=$false;calls=@();source_hashes=@{}}
+$report=[ordered]@{schema_version=1;collector_version=2;observed_at=[DateTimeOffset]::UtcNow.ToString('o');local_time=[DateTimeOffset]::Now.ToString('o');timezone=[TimeZoneInfo]::Local.Id;collection_mode='read_only';audio_recorded=$false;numbers_exported=$false;credentials_exported=$false;calls=@();source_hashes=@{}}
 try{
  $registration=Get-ItemProperty 'HKLM:\SOFTWARE\OfficeAutomation\Telephony' -ErrorAction Stop
  if($registration.OwnerSid -ne $identity.User.Value){throw 'Original Windows installation owner required'}
@@ -54,8 +68,10 @@ try{
  $report.installed_version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $install 'OfficeAutomation.Telephony.exe')).ProductVersion
  $report.service_state=[string](Get-Service OfficeAutomationTelephony).Status
  foreach($name in @('VoiceDiagnostics.cs','LocalSipAudioEndpoint.cs','ModemGreetingBridge.cs','TelephonyServiceRuntime.psm1')){if(Test-Path -LiteralPath (Join-Path $install $name)){$report.source_hashes[$name]=(Get-FileHash -LiteralPath (Join-Path $install $name) -Algorithm SHA256).Hash}}
+ $failure=Read-CallerJson (Join-Path $state 'service-last-error.json') 'service-last-error'
+ $report.failure=Convert-CallerFailure $failure
  $status=Read-CallerJson (Join-Path $state 'service-status.json') 'service-status'
- if($status){$report.service_status=$status|Select-Object runtime_state,error_code,connected,receiver_started,port,observed_at}
+ if($status){$report.failure_matches_current=[bool]($failure -and $failure.instance_id -eq $status.instance_id);$report.service_status=$status|Select-Object runtime_state,error_code,connected,receiver_started,port,observed_at}
  $roots=@(@{label='service';path=(Join-Path $state 'PbxLab')},@{label='interactive';path=(Join-Path $env:LOCALAPPDATA 'OfficeAutomation/Telephony/PbxLab')})
  foreach($root in $roots){
   $profile=Read-CallerJson (Join-Path $root.path 'lab-state.json') ($root.label+'-profile')
