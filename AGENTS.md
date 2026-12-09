@@ -1,4 +1,8 @@
-﻿## Unit email invariants — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+Dec9 activation: do not reuse RC8 approval helper pinned to fea0d6c2. The reviewed new artifact is54e72db3 from source2c00ec2c; Deploy-20261209-OnServer.ps1 approves only its two reviewed migrations and calls the existing server deployment script. Never equate artifact push with successful activation.
+
+## Unit email invariants — 2026-12-09
 
 Start email work from .agents/skills/validated-development/references/email-code-map.md and docs/UNIT_EMAIL_20261209.md. Never use global mailbox EXPUNGE or a library move fallback that expunges unrelated messages. Preserve UIDVALIDITY checks, hidden/encrypted credentials and no-secret session flashing. Unknown SMTP submissions must remain durable and must not auto-resend. Unit delegates must still be active members; account administration alone is not mailbox-read authority. Use synthetic protocol fixtures for development; actual external sends/deletes require the user's explicit account operation. RC8.2 caller-ID report is unresolved:use fresh status collection without stopping calls, opening COM ports or changing accepted voice initialization.
 

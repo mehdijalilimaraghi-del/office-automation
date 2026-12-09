@@ -1,4 +1,8 @@
-﻿## Unit email validation — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+Dec9 deployment checks:625 SQL Server tests/4551 assertions previously passed for the published code; committed-source production Composer install, TypeScript/Vite build and artifact push succeeded. Test-20261209Approvals.ps1 verifies exact hashes, duplicate-key handling, idempotency and preparation refusal boundaries without production access.
+
+## Unit email validation — 2026-12-09
 
 Run php -d memory_limit=512M vendor/phpunit/phpunit/phpunit --filter UnitEmail, then the full SQL Server test suite and npm run build. Latest:18 focused tests/163 assertions;625 full tests/4551 assertions; TypeScript/Vite and composer validate passed. Protocol fixtures use loopback synthetic IMAP only and verify selected-UID deletion plus MIME/attachment reading without changing Seen. Browser fixtures checked desktop and390px layouts; no real mailbox was sent to or deleted from. Existing scheduler must execute schedule:run for email:check notifications. Composer full audit timed out; direct official advisory lookup shows the published Webklex CVE affects<5.3.0, outside locked6.2.0. No existing package versions were upgraded. Collect-CallerIdStatus.ps1 -SelfTest passes without reading registry or touching a modem/service.
 

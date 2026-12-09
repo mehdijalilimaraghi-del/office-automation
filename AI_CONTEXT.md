@@ -1,4 +1,8 @@
-﻿## Unit email and caller-ID follow-up — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+PublicationDec9: approved application source2c00ec2c, server artifact54e72db3. Preserve exact artifact/hash migration approvals; use tools/Deployment/Deploy-20261209-OnServer.ps1. Artifact delivery is verified, IIS activation/backup/production migration results are not yet observed.
+
+## Unit email and caller-ID follow-up — 2026-12-09
 
 Unit email is implemented under app/Modules/Email; see docs/UNIT_EMAIL_20261209.md and the email code map. Mailbox access is active unit manager/delegates only; settings administrators configure accounts without implicit content access. Keep encrypted/hidden credentials, UID+UIDVALIDITY guards, targeted deletion (never global EXPUNGE), and durable uncertain SMTP outcomes without automatic resend. Owner now reports missing caller ID on RC8.2; collect fresh read-only host counters before changing accepted modem initialization or audio.
 

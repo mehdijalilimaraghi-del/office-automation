@@ -1,4 +1,8 @@
-﻿## Owner-prioritized increment — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+Dec9 approved incoming appendices, fax destination extension and unit IMAP/SMTP increment is delivered to server artifact54e72db3. Next acceptance gate:server activation, real mailbox connection and available physical fax testing; no new product scope is added.
+
+## Owner-prioritized increment — 2026-12-09
 
 1. Incoming letter appendices:implemented and tested on development (3bea2e7e).
 2. Fax destination with extension:implemented and tested; RC8.3 package prepared (a96043d3), physical acceptance pending.

@@ -1,4 +1,8 @@
-﻿## Current increment — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+PublicationDec9: origin/master2c00ec2c758f47276901621c0f46cbcb704dc952 built successfully and server release-a65fa1c-build2 now54e72db3be846104d871a4775048497fdc7c0a12. Activation helper delivered and tested. No production migration/IIS switch is claimed; elevated server execution remains required. See docs/PUBLICATION_20261209.md.
+
+## Current increment — 2026-12-09
 
 Incoming appendices are committed as3bea2e7e; destination-extension fax as a96043d3. Unit email implementation includes IMAP/SMTP per unit, manager/delegate access, private drafts/attachments, replies/forwarding, remote trash/permanent deletion and authorized new-mail notifications. SQL Server suite625 tests/4551 assertions passes; TypeScript/Vite and composer validation pass. Desktop/settings/compose/message and390px browser fixture checks completed; real mailbox acceptance is pending. No new production migration, master merge or deployment was performed. RC8.2 caller-ID follow-up:Dec9 report verifies installedRC8.2/source hashes, CallerIdEnabled=true but no CID record/number in the latest service call; collectorv2 now confirms current service ready. Its earlier resource-in-use failure is from a different instance at Get-TelephonyConnection (worker line111); it is not evidence of a current COM failure. Owner confirms a fresh RC8.2 call displayed the number successfully without modem changes. The new collector shows Running/busy with no error; its completed reports still predate that call, so successful display is owner acceptance rather than new acquisition-counter evidence. Track intermittence; no permanent fix claimed.
 

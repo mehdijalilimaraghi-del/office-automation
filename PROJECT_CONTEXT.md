@@ -1,4 +1,8 @@
-﻿## Unit email policy — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+Dec9 release includes incoming-letter appendices, outgoing fax destination extension and unit IMAP/SMTP with actual remote deletion. Modem RC8.3 is prepared; activate the matching server first. Email account administration does not grant implicit mailbox-content access.
+
+## Unit email policy — 2026-12-09
 
 Each account belongs to an active unit. Its manager appoints active members to read, send and delete mail; revocation/removal/inactivation immediately removes access. System administrators manage account connection settings without implicit mailbox-content access. Inbox/sent/trash operations use the existing IMAP server; drafts are explicitly stored in the automation system. Permanent deletion is confirmed separately and allowed only from the configured server trash. SMTP acceptance is distinct from recipient delivery. No calendar or meeting scope is included. See docs/UNIT_EMAIL_20261209.md.
 

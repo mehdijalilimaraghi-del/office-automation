@@ -1,4 +1,8 @@
-﻿## Unit email module — 2026-12-09
+﻿## Publication handoff — 2026-12-09
+
+Dec9 release uses existing source-master to isolated production build to artifact branch workflow. Additive migrations are destination-extension fax fields and five unit_email tables. Server helper validates artifact54e72db3 and exact reviewed migration bytes, retaining permanent backup/migration/IIS gates.
+
+## Unit email module — 2026-12-09
 
 EmailServiceProvider registers authenticated module routes and IMAP/SMTP interface adapters. EmailAccess and EnsureEmailSchema protect unit boundaries and keep other modules usable before additive tables are installed. Webklex/php-imap6.2.0 is the only new Composer package; Symfony SMTP was already present. Five SQL Server tables store encrypted account credentials, delegates, versioned drafts, private attachment metadata and mutation activities; incoming content is read remotely. Isolated sandbox/CSP HTML viewing blocks active content and remote trackers. Durable sending/needs_review/sent states prevent automatic duplicate sends. See the email code map and docs/UNIT_EMAIL_20261209.md.
 
