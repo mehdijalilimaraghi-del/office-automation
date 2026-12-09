@@ -32,5 +32,6 @@ return Application::configure(
     ->withExceptions(function (
         Exceptions $exceptions
     ): void {
+        $exceptions->dontFlash(['imap_password', 'smtp_password']);
     })
     ->create();

@@ -1,4 +1,8 @@
-﻿## RC8.1 installer module-scope correction — 2026-12-08
+﻿## Unit email validation — 2026-12-09
+
+Run php -d memory_limit=512M vendor/phpunit/phpunit/phpunit --filter UnitEmail, then the full SQL Server test suite and npm run build. Latest:18 focused tests/163 assertions;625 full tests/4551 assertions; TypeScript/Vite and composer validate passed. Protocol fixtures use loopback synthetic IMAP only and verify selected-UID deletion plus MIME/attachment reading without changing Seen. Browser fixtures checked desktop and390px layouts; no real mailbox was sent to or deleted from. Existing scheduler must execute schedule:run for email:check notifications. Composer full audit timed out; direct official advisory lookup shows the published Webklex CVE affects<5.3.0, outside locked6.2.0. No existing package versions were upgraded. Collect-CallerIdStatus.ps1 -SelfTest passes without reading registry or touching a modem/service.
+
+## RC8.1 installer module-scope correction — 2026-12-08
 
 Confirmed follow-up:the live service exception is an accepted configured greeting exceeding a hidden30-second playback limit; server/normalizer allow600. RC8.2 aligns initial/closed playback with that bounded contract. See docs/V4_RC82_GREETING_LIMIT_20261208.md for tests, safe failure-loop upgrade and actual acceptance boundary. Server follow-up:production approvals use artifactfea0d6c2, not source master22d89375; corrected helper/test are in tools/Deployment and publication evidence. Fresh evidence confirms RC8.2 and a new WAV access failure:forward-slash stage paths were not remapped from the original profile. Canonical path repair, including already-migrated state, is tested; targeted repair awaits live result. Server approval readback/reader diagnostics are pending; no migration/IIS success is claimed.
 
@@ -1182,4 +1186,4 @@ Incoming registration/edit now exposes the existing appendix controls and preser
 
 ## Fax destination extension — 2026-12-09
 
-See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email remains the next priority; it must delete on the actual IMAP server and mailbox access policy is awaiting owner selection.
+See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.

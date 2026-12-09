@@ -1,4 +1,8 @@
-﻿## RC8.1 installer module-scope correction — 2026-12-08
+﻿## Unit email and caller-ID follow-up — 2026-12-09
+
+Unit email is implemented under app/Modules/Email; see docs/UNIT_EMAIL_20261209.md and the email code map. Mailbox access is active unit manager/delegates only; settings administrators configure accounts without implicit content access. Keep encrypted/hidden credentials, UID+UIDVALIDITY guards, targeted deletion (never global EXPUNGE), and durable uncertain SMTP outcomes without automatic resend. Owner now reports missing caller ID on RC8.2; collect fresh read-only host counters before changing accepted modem initialization or audio.
+
+## RC8.1 installer module-scope correction — 2026-12-08
 
 Confirmed follow-up:the live service exception is an accepted configured greeting exceeding a hidden30-second playback limit; server/normalizer allow600. RC8.2 aligns initial/closed playback with that bounded contract. See docs/V4_RC82_GREETING_LIMIT_20261208.md for tests, safe failure-loop upgrade and actual acceptance boundary. Server follow-up:production approvals use artifactfea0d6c2, not source master22d89375; corrected helper/test are in tools/Deployment and publication evidence. Fresh evidence confirms RC8.2 and a new WAV access failure:forward-slash stage paths were not remapped from the original profile. Canonical path repair, including already-migrated state, is tested; targeted repair awaits live result. Server approval readback/reader diagnostics are pending; no migration/IIS success is claimed.
 
@@ -1909,4 +1913,4 @@ Incoming registration/edit now exposes the existing appendix controls and preser
 
 ## Fax destination extension — 2026-12-09
 
-See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email remains the next priority; it must delete on the actual IMAP server and mailbox access policy is awaiting owner selection.
+See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.

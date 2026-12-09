@@ -1,4 +1,8 @@
-﻿## RC8.1 installer module-scope correction — 2026-12-08
+﻿## Current increment — 2026-12-09
+
+Incoming appendices are committed as3bea2e7e; destination-extension fax as a96043d3. Unit email implementation includes IMAP/SMTP per unit, manager/delegate access, private drafts/attachments, replies/forwarding, remote trash/permanent deletion and authorized new-mail notifications. SQL Server suite625 tests/4551 assertions passes; TypeScript/Vite and composer validation pass. Desktop/settings/compose/message and390px browser fixture checks completed; real mailbox acceptance is pending. No new production migration, master merge or deployment was performed. RC8.2 caller-ID follow-up:Dec9 report verifies installedRC8.2/source hashes, CallerIdEnabled=true but no CID record/number in the latest service call; collectorv2 now confirms current service ready. Its earlier resource-in-use failure is from a different instance at Get-TelephonyConnection (worker line111); it is not evidence of a current COM failure. A fresh call in the healthy instance is requested before changing modem initialization.
+
+## RC8.1 installer module-scope correction — 2026-12-08
 
 Confirmed follow-up:the live service exception is an accepted configured greeting exceeding a hidden30-second playback limit; server/normalizer allow600. RC8.2 aligns initial/closed playback with that bounded contract. See docs/V4_RC82_GREETING_LIMIT_20261208.md for tests, safe failure-loop upgrade and actual acceptance boundary. Server follow-up:production approvals use artifactfea0d6c2, not source master22d89375; corrected helper/test are in tools/Deployment and publication evidence. Fresh evidence confirms RC8.2 and a new WAV access failure:forward-slash stage paths were not remapped from the original profile. Canonical path repair, including already-migrated state, is tested; targeted repair awaits live result. Server approval readback/reader diagnostics are pending; no migration/IIS success is claimed.
 
@@ -3055,4 +3059,4 @@ Validation:full dedicated SQL Server test suite passed606 tests/4377 assertions 
 
 ## Fax destination extension — 2026-12-09
 
-See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email remains the next priority; it must delete on the actual IMAP server and mailbox access policy is awaiting owner selection.
+See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.

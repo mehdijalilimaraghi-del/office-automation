@@ -225,6 +225,7 @@ onUnmounted(() => {
                                         class="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-xl shadow-slate-900/10 ring-1 ring-black/[0.02]"
                                         role="menu"
                                     >
+<Link v-if="can('email_access')" :href="route('email.index')" class="block rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700">ایمیل واحدها</Link>
 <Link v-if="can('telephony_access')" :href="route('telephony.calls.index')" class="block rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700">تلفن سازمانی</Link>
 <NavLink v-if="can('archive_central')" :href="route('archive.central.index')" :active="route().current('archive.central.*')" class="w-full justify-start rounded-lg border-0 px-3 py-2 text-right">بایگانی مرکزی سازمان</NavLink>
                                         <NavLink v-if="can('archive_units_manage')" :href="route('archive.departments.index')" :active="route().current('archive.departments.*')" class="w-full justify-start rounded-lg border-0 px-3 py-2 text-right">بایگانی واحدهای من</NavLink>
@@ -548,6 +549,7 @@ onUnmounted(() => {
                             </button>
 
                             <div v-show="expandedMobileMenus.work" class="space-y-1 px-2 pb-2">
+<ResponsiveNavLink v-if="can('email_access')" :href="route('email.index')" :active="route().current('email.*')" @click="closeMobileNavigation">ایمیل واحدها</ResponsiveNavLink>
 <ResponsiveNavLink v-if="can('telephony_access')" :href="route('telephony.calls.index')" :active="route().current('telephony.*')" @click="closeMobileNavigation">تلفن سازمانی</ResponsiveNavLink>
 <ResponsiveNavLink v-if="can('archive_central')" :href="route('archive.central.index')" :active="route().current('archive.central.*')" @click="closeMobileNavigation">بایگانی مرکزی سازمان</ResponsiveNavLink>
                                 <ResponsiveNavLink v-if="can('archive_units_manage')" :href="route('archive.departments.index')" :active="route().current('archive.departments.*')" @click="closeMobileNavigation">بایگانی واحدهای من</ResponsiveNavLink>
@@ -739,6 +741,7 @@ onUnmounted(() => {
                         داشبورد
                     </Link>
                     <p class="px-3 pb-1 pt-5 text-[11px] font-bold text-slate-400">کار و عملیات</p>
+<Link v-if="can('email_access')" :href="route('email.index')" class="block rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700">ایمیل واحدها</Link>
 <Link v-if="can('telephony_access')" :href="route('telephony.calls.index')" class="block rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700">تلفن سازمانی</Link>
 <Link v-if="can('archive_central')" :href="route('archive.central.index')" :class="route().current('archive.central.*') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'" class="flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold">بایگانی مرکزی سازمان</Link>
                     <Link v-if="can('archive_units_manage')" :href="route('archive.departments.index')" class="flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">بایگانی واحدهای من</Link>

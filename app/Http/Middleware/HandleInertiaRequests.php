@@ -2,6 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Core\Settings\Services\OrganizationDepartmentRoleService;
+use App\Modules\Documents\Models\DepartmentArchiveSetting;
+use App\Modules\Documents\Services\ArchiveAccessService;
+use App\Modules\Email\Services\EmailAccess;
+use App\Modules\Telephony\Services\FaxAccessService;
+use App\Modules\Telephony\Services\TelephonyAccessService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -38,9 +44,9 @@ class HandleInertiaRequests extends Middleware
                     'tasks_view' => $request->user()?->hasPermission('tasks.view') ?? false,
                     'correspondence_view' => $request->user()?->hasPermission('correspondence.view') ?? false,
                     'correspondence_create' => $request->user()?->hasPermission('correspondence.create') ?? false,
-                    'archive_central' => $request->user() !== null && $request->user()->isActive() && app(\App\Core\Settings\Services\OrganizationDepartmentRoleService::class)->userBelongsTo($request->user(), \App\Core\Settings\Services\OrganizationDepartmentRoleService::CENTRAL_ARCHIVE),
-                    'archive_units_manage' => $request->user()?->isActive() && ($request->user()->isSystemAdmin() || $request->user()->managedDepartments()->where('is_active', true)->exists() || \App\Modules\Documents\Models\DepartmentArchiveSetting::query()->where('archivist_id', $request->user()->id)->whereIn('department_id', $request->user()->departments()->where('departments.is_active', true)->select('departments.id'))->exists()),
-                    'documents_view' => $request->user() !== null && app(\App\Modules\Documents\Services\ArchiveAccessService::class)->canEnter($request->user()),
+                    'archive_central' => $request->user() !== null && $request->user()->isActive() && app(OrganizationDepartmentRoleService::class)->userBelongsTo($request->user(), OrganizationDepartmentRoleService::CENTRAL_ARCHIVE),
+                    'archive_units_manage' => $request->user()?->isActive() && ($request->user()->isSystemAdmin() || $request->user()->managedDepartments()->where('is_active', true)->exists() || DepartmentArchiveSetting::query()->where('archivist_id', $request->user()->id)->whereIn('department_id', $request->user()->departments()->where('departments.is_active', true)->select('departments.id'))->exists()),
+                    'documents_view' => $request->user() !== null && app(ArchiveAccessService::class)->canEnter($request->user()),
                     'projects_view' => $request->user()?->hasPermission('projects.view') ?? false,
                     'users_view' => $request->user()?->hasPermission('users.view') ?? false,
                     'departments_view' => $request->user()?->hasPermission('departments.view') ?? false,
@@ -48,8 +54,9 @@ class HandleInertiaRequests extends Middleware
                     'external_parties_view' => $request->user()?->hasPermission('external_parties.view') ?? false,
                     'notification_view' => $request->user()?->hasPermission('notifications.view') ?? false,
                     'telephony_manage' => config('telephony.enabled', false) && $request->user()?->isActive() && $request->user()->hasPermission('settings.manage'),
-                    'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(\App\Modules\Telephony\Services\TelephonyAccessService::class)->canEnter($request->user()),
-                    'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(\App\Modules\Telephony\Services\FaxAccessService::class)->mayRead($request->user()),
+                    'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(TelephonyAccessService::class)->canEnter($request->user()),
+                    'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(FaxAccessService::class)->mayRead($request->user()),
+                    'email_access' => $request->user() !== null && app(EmailAccess::class)->enter($request->user()),
                     'settings_manage' => $request->user()?->hasPermission('settings.manage') ?? false,
                     'departments_create' => $request->user()?->hasPermission('departments.create') ?? false,
                     'departments_edit' => $request->user()?->hasPermission('departments.edit') ?? false,

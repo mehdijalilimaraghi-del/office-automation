@@ -1,16 +1,18 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
 use App\Core\Departments\Models\Department;
+use App\Modules\Documents\Services\ArchiveReminderDispatcher;
 use App\Modules\Projects\Actions\EnsureDepartmentProjectSectionAction;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Models\ProjectSection;
+use App\Modules\Tasks\Services\TaskReminderDispatcher;
+use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
-
 
 Artisan::command('projects:sync-organization-sections', function (EnsureDepartmentProjectSectionAction $ensureSection): int {
     $synced = 0;
@@ -49,13 +51,16 @@ Artisan::command('projects:sync-organization-sections', function (EnsureDepartme
 })->purpose('همگام‌سازی بخش‌های پروژه عمومی با واحدهای سازمانی');
 
 Artisan::command('reminders:dispatch', function (
-    \App\Modules\Tasks\Services\TaskReminderDispatcher $tasks,
-    \App\Modules\Documents\Services\ArchiveReminderDispatcher $archive,
+    TaskReminderDispatcher $tasks,
+    ArchiveReminderDispatcher $archive,
 ): int {
     $this->info('Task reminder notifications: '.$tasks->dispatch());
     $this->info('Archive reminder notifications: '.$archive->dispatch());
+
     return 0;
 })->purpose('Dispatch due task and archive return reminders');
 
-\Illuminate\Support\Facades\Schedule::command('reminders:dispatch')
+Schedule::command('reminders:dispatch')
     ->everyMinute()->withoutOverlapping(10);
+
+Schedule::command('email:check')->everyMinute()->withoutOverlapping(10);

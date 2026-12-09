@@ -1,10 +1,13 @@
 <?php
 
 use App\Core\CoreServiceProvider;
+use App\Modules\Email\Providers\EmailServiceProvider;
+use App\Modules\Notifications\Providers\NotificationServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Core\CoreServiceProvider::class,
-    App\Modules\Notifications\Providers\NotificationServiceProvider::class,
+    AppServiceProvider::class,
+    CoreServiceProvider::class,
+    NotificationServiceProvider::class,
+    EmailServiceProvider::class,
 ];
