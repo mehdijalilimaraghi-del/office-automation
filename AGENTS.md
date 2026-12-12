@@ -1,6 +1,6 @@
 ## RC8.6 maintenance cleanup — 2026-12-12
 
-Owner recovery detail confirmed a fresh ready receiver. Same helper now uses official acknowledged maintenance for ready/zero-call state; only proven clean blocked state uses the narrow recovery path. Ready-transition/active-call/instance-change regression tests pass. No stop-guard relaxation or new installer payload; actual modem-host execution remains pending. See the RC8.6 report.
+Recovery helper uses official acknowledged maintenance for ready/zero-call state. After request failure, transient busy with zero calls is observed for at most8sec, never used to authorize stop; persistent busy/active calls/new instance refuse. Only acknowledged pause or strict proven clean blocked state permits normal stop. Red/green transition and timeout tests pass; no installer payload change. Actual owner execution pending. See the RC8.6 report.
 
 Owned maintenance cleanup was wrongly reclassified as busy, clearing pause intent and blocking a clean receiver. Preserve ownership until confirmed cleanup; never relax active-call/line/apply guards. Red/green race test and native SIP/simulated-modem runtime pass. Pinned old-runtime recovery requires fresh blocked state, exact owned engine, zero calls and current-engine confirmed pre-answer pause; normal stop only. Actual modem-host installation remains pending. See docs/V4_RC86_MAINTENANCE_RACE_20261212.md.
 

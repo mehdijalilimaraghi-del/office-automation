@@ -1,6 +1,6 @@
 ## RC8.6 maintenance cleanup
 
-Ready recovery entry: TelephonyCleanPauseRecovery.Request-TelephonyRecoveryPause -> installed official maintenance request/acknowledgement; bounded old-worker cleanup-race polling routes only to existing strict blocked evidence. Test-TelephonyCleanPauseRecovery includes ready/busy/instance transitions.
+Ready recovery entry: TelephonyCleanPauseRecovery.Request-TelephonyRecoveryPause -> installed official maintenance request/acknowledgement; bounded old-worker cleanup-race polling routes only to existing strict blocked evidence. Test-TelephonyCleanPauseRecovery includes ready/transient-zero-call-busy/instance transitions and persistent-busy timeout; observation never authorizes stop.
 
 TelephonyMaintenance.Update-TelephonyServiceMaintenance -> same-request owned cleanup guard -> Complete-TelephonyServiceSession pause ownership. Test-TelephonyMaintenanceRace red/green; native Test-TelephonyServiceRuntime polls cleanup. Old installed recovery: pinned Repair-CleanPausedService + TelephonyCleanPauseRecovery.Assert-TelephonyCleanPauseRecovery. See docs/V4_RC86_MAINTENANCE_RACE_20261212.md.
 

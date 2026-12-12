@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 param([switch]$Elevated)
 $ErrorActionPreference='Stop'
-$status=$null;$current=$null;$pbx=$null;$again=$null;$stage='preflight'
+$status=$null;$current=$null;$pbx=$null;$again=$null;$stage='preflight';$trace=@{last=$null}
 try{
  $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
  if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
@@ -22,7 +22,7 @@ try{
  $private=[IO.File]::ReadAllText((Join-Path $root 'service.json'))|ConvertFrom-Json
  if($private.owner_sid -ne $identity.User.Value){throw 'Private owner mismatch.'}
  $module=Join-Path $PSScriptRoot 'TelephonyCleanPauseRecovery.psm1'
- if((Get-FileHash -LiteralPath $module).Hash -ne 'F799023252C3D1C48ACB3C66867559F86895A10D2E8A67623F7EA488DC1A31F9'){throw 'Recovery module hash mismatch.'}
+ if((Get-FileHash -LiteralPath $module).Hash -ne 'B4612637540CCE8EB0D8CC75069AAF8A0FD9AB2D72AA2B8E438096DF87BB5B06'){throw 'Recovery module hash mismatch.'}
  Import-Module $module -Force -DisableNameChecking
  Import-Module (Join-Path $runtime 'TelephonyConfiguration.psm1') -Force -DisableNameChecking
  $lab=Join-Path $root 'PbxLab';$service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
@@ -36,7 +36,8 @@ try{
   $normalPause=Request-TelephonyRecoveryPause -ReadSnapshot {
    $snapshot=Get-TelephonyPbxStatus -LabRoot $lab
    if(-not $snapshot.running -or $snapshot.process_id -ne $pbx.process_id){throw 'Engine changed during maintenance.'}
-   [pscustomobject]@{active_calls=$snapshot.active_calls;status=([IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json)}
+   $trace.last=[pscustomobject]@{active_calls=$snapshot.active_calls;status=([IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json)}
+   $trace.last
   } -RequestPause {Request-TelephonyServiceMaintenance $root}
   if($normalPause){
    $stage='normal_pause_acknowledgement'
@@ -75,12 +76,12 @@ try{
  $message='ERROR: '+$_.Exception.Message
  try{
   $snapshots=@()
-  foreach($entry in @($status,$current)){
+  foreach($entry in @($status,$current,$trace.last.status)){
    if(-not $entry){continue}
    $age=$null;try{$age=[Math]::Round(([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($entry.observed_at)).TotalSeconds,3)}catch{}
    $snapshots+=@{runtime_state=[string]$entry.runtime_state;error_code=[string]$entry.error_code;observed_at=[string]$entry.observed_at;age_seconds=$age;instance_id_valid=([string]$entry.instance_id -match '\A[a-f0-9]{32}\z')}
   }
-  $diagnostic=@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');stage=$stage;status_snapshots=$snapshots;pbx=($pbx|Select-Object configured,running,active_calls,process_id);pbx_recheck=($again|Select-Object running,active_calls,process_id)}
+  $diagnostic=@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');stage=$stage;last_observed_call_count=$trace.last.active_calls;status_snapshots=$snapshots;pbx=($pbx|Select-Object configured,running,active_calls,process_id);pbx_recheck=($again|Select-Object running,active_calls,process_id)}
   [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'clean-pause-recovery-diagnostic.json'),($diagnostic|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
   if($snapshots.Count){$last=$snapshots[-1];$message+=' State='+$last.runtime_state+'; code='+$last.error_code+'; age_seconds='+$last.age_seconds+'; instance_valid='+$last.instance_id_valid}
  }catch{}

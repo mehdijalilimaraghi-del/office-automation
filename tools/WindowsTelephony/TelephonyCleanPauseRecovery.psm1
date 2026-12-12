@@ -24,7 +24,8 @@ function Request-TelephonyRecoveryPause {
    $age=([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($state.observed_at)).TotalSeconds
    if($next.active_calls -ne 0 -or $state.instance_id -ne $first.status.instance_id){throw 'Call or service instance changed during maintenance.'}
    if($age -ge 0 -and $age -le 6 -and $state.runtime_state -eq 'error' -and $state.error_code -eq 'service_line_requires_inspection'){return $false}
-   if($state.runtime_state -eq 'busy'){throw 'A call became active during maintenance.'}
+   # Old workers can publish busy during serial cleanup. This is observation only;
+   # no stop is allowed until normal acknowledgement or strict clean-pause evidence.
    Start-Sleep -Milliseconds 100
   }
   throw $failure
