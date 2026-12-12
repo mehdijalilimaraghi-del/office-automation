@@ -13,6 +13,8 @@ try{
  $profile=New-PbxLabProfile -Root $root -BindAddress '127.0.0.1' -SipPort 15660;Set-PbxModemGateway -Root $root -Destination '1002';$profile=Read-PbxLabState $root
  & (Join-Path $PSScriptRoot 'PbxLab/Start-PbxLab.ps1') -LabRoot $root -EngineDirectory $EngineDirectory -NoBrowser -HideConsole
  $run=@{profile=$profile;session=$null;finished=$true;nextStart=$null;hasModemPort=$true;wantClose=$false;stopping=$false;desktopBusy=$false;lastResult=$null;pauseForConfiguration=$false;faxObserver=$null;endpoint=$null;echo=$null}
+ [IO.File]::WriteAllText((Join-Path $root 'desktop-source.txt'),'automation')
+ $profileHash=(Get-FileHash -LiteralPath (Join-Path $root 'lab-state.json')).Hash
  Initialize-TelephonyLineRuntime $run $profile;$signal=New-TelephonyServiceStartSignal
  for($call=0;$call -lt 2;$call++){
   $ready=[Threading.ManualResetEventSlim]::new();$seen=[Threading.ManualResetEventSlim]::new()
@@ -20,7 +22,7 @@ try{
    $receiver=[NativeSipSmoke]::ReceiveIdentity($profile.sip_port,'1002',$profile.accounts[1].password,'anonymous',$null,$ready,$seen)
    if(-not $ready.Wait(5000)){throw 'Recipient registration failed'}
    $run.nextStart=$null
-   Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $false
+   Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $true
    $watch=[Diagnostics.Stopwatch]::StartNew();while(-not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 20000){Update-TelephonyLineRuntime $run $signal;Start-Sleep -Milliseconds 10}
    if(-not $run.session.Completed){$run.session.Cancel();throw 'Headless session did not finish'}
    $result=$run.session.Result
@@ -34,6 +36,7 @@ try{
    $null=$receiver.Result
   }finally{$ready.Dispose();$seen.Dispose()}
  }
+ if([IO.File]::ReadAllText((Join-Path $root 'desktop-source.txt')) -ne 'automation' -or (Get-FileHash -LiteralPath (Join-Path $root 'lab-state.json')).Hash -ne $profileHash){throw 'Offline calls changed mode, settings or extension credentials'}
  # Reproduce the owner's pre-ring failure through the actual service session factory.
  $longPrompt=Join-Path $root 'accepted-long-greeting.wav'
  [OfficeAutomation.Telephony.Diagnostics.VoiceCodec]::SaveWave($longPrompt,[byte[]]::new(31*8000))
@@ -41,7 +44,7 @@ try{
  $run.profile|Add-Member -NotePropertyName ivr -NotePropertyValue ([pscustomobject]@{enabled=$true;prompt_path=$longPrompt}) -Force
  $run.profile|Add-Member -NotePropertyName call_flow -NotePropertyValue ([pscustomobject]@{audio=[pscustomobject]@{closed=$longPrompt}}) -Force
  $global:ServiceTrialIdle=$true;$run.nextStart=$null;$run.session=$null
- Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $false
+ Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $true
  $watch=[Diagnostics.Stopwatch]::StartNew();while($run.session.Progress -ne 'waiting_ring' -and -not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 8000){Start-Sleep -Milliseconds 10}
  $run.instance_id=[guid]::NewGuid().ToString('N');$run.pauseForMaintenance=$false
  $maintenance=@{id=[guid]::NewGuid().ToString('N');instance_id=$run.instance_id;expires_at=[DateTimeOffset]::UtcNow.AddSeconds(30).ToString('o')}
@@ -64,7 +67,7 @@ try{
  & (Get-Module TelephonyHistory) {param($Path,$Value) Write-TelephonyHistoryJson $Path $Value} (Join-Path $root 'maintenance-request.json') $maintenance
  Update-TelephonyServiceMaintenance $run $signal $root 0 $false
  if($run.pauseForMaintenance){throw 'Stale service instance paused a new receiver'}
- Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $false
+ Start-TelephonyServiceSession $run 'COM_FIXTURE' $root (Join-Path $root 'Connection') (Join-Path $DspDirectory 'libspeexdsp-1.dll') $true
  $watch.Restart();while($run.session.Progress -ne 'waiting_ring' -and -not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 8000){Start-Sleep -Milliseconds 10}
  $run.stopping=$true;$run.wantClose=$true;Stop-TelephonyLineRuntime $run;$run.session.Cancel()
  $watch.Restart();while(-not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 10000){Start-Sleep -Milliseconds 10}
@@ -72,7 +75,7 @@ try{
  Complete-TelephonyServiceSession $run $root $signal
  if($run.nextStart){throw 'Stopped service rearmed'}
  if(@($global:ServiceTrialPorts|Where-Object {-not $_.Disposed}).Count){throw 'Headless runtime retained a modem port'}
- Write-Output 'PASS: headless runtime including accepted31-second initial/closed prompts, two sequential real SIP calls with simulated modem and pinned DSP, durable single completion, rearm, active-call maintenance refusal, confirmed idle pause, expiry/instance protection and safe idle stop; no Windows service or physical line used.'
+ Write-Output 'PASS: headless runtime including accepted31-second initial/closed prompts, automation-mode offline cached-profile startup, two sequential real SIP calls without a reachable automation server with simulated modem and pinned DSP, durable single completion, rearm, active-call maintenance refusal, confirmed idle pause, expiry/instance protection and safe idle stop; no Windows service or physical line used.'
 }finally{
  if($run){if($run.session -and -not $run.session.Completed){$run.session.Cancel();Start-Sleep -Milliseconds 200};Close-TelephonyLineRuntime $run}
  if(Test-Path -LiteralPath (Join-Path $root 'lab-session.json')){& (Join-Path $PSScriptRoot 'PbxLab/Stop-PbxLab.ps1') -LabRoot $root}

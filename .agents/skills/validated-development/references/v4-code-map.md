@@ -1,3 +1,7 @@
+## RC8.4 automatic offline operation
+
+TelephonyConnection.Test-TelephonyAutomationAvailable -> service pending-Apply gate and desktop Apply controls/request guard. Start-TelephonyServiceWorker starts from local PBX state and logs redacted boot failures; TelephonyServiceConsole distinguishes local startup from server-offline reception. Test-TelephonyConnection covers offline/reconnect; Test-TelephonyServiceRuntime covers cached-profile automation-mode SIP calls. Evidence: docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md.
+
 ## Service audio path repair — 2026-12-08
 
 PbxLab imports call_flow audio with forward slashes. TelephonyServiceData.Convert-TelephonyServicePaths now canonicalizes separators; Initialize repairs existing service active configuration via Repair-TelephonyServicePaths rather than returning unchanged. Test-TelephonyServiceData covers slash paths, existing-state repair/idempotence and distinct service-SID audio access; original credentials/history stay intact. Targeted Repair-ServiceAudioPaths uses a pinned shared module and does not widen user-profile ACLs. Server helper-v2 verifies persisted approvals and reports reader snippets before invoking unchanged main deploy.

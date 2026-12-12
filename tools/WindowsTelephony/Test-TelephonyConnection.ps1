@@ -69,6 +69,19 @@ try {
  & $module {$script:NetworkFailure=$true}
  $failure=Sync-TelephonyAutomation -DataRoot $dataRoot
  if($failure.state.error_code -ne 'connection_failed' -or ($failure|ConvertTo-Json -Depth 12).Contains('a'*64)){throw 'Network failure leaked credentials or changed error contract'}
+ if(Test-TelephonyAutomationAvailable $failure){throw 'Network failure allowed configuration interruption'}
+ if(-not $failure.connected -or $failure.state.applied_revision -ne $revision){throw 'Offline fallback lost pairing or the last applied revision'}
+ & $module {$script:NetworkFailure=$false;$script:Broken=$false}
+ $reconnected=Sync-TelephonyAutomation -RuntimeState 'ready' -DataRoot $dataRoot
+ if(-not (Test-TelephonyAutomationAvailable $reconnected) -or $reconnected.state.applied_revision -ne $revision){throw 'Automatic reconnect required switching mode or lost the active revision'}
+ $reconnected.state.error_code='connection_revoked'
+ if(Test-TelephonyAutomationAvailable $reconnected){throw 'Revoked pairing was treated as available'}
+ $reconnected.state.error_code=$null
+ $reconnected.state.last_contact_at=[DateTimeOffset]::UtcNow.AddSeconds(-41).ToString('o')
+ if(Test-TelephonyAutomationAvailable $reconnected){throw 'Stale heartbeat allowed configuration interruption'}
+ $reconnected.state.last_contact_at=[DateTimeOffset]::UtcNow.AddSeconds(60).ToString('o')
+ if(Test-TelephonyAutomationAvailable $reconnected){throw 'Future heartbeat allowed configuration interruption'}
+ & $module {$script:NetworkFailure=$true}
  Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
  $lab=Join-Path $testRoot 'Lab';$logs=Join-Path $lab 'log/cdr-csv';[void][IO.Directory]::CreateDirectory($logs);[IO.File]::WriteAllText((Join-Path $lab 'lab-state.json'),'{}')
  $id=[guid]::NewGuid().ToString('D');$now=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()

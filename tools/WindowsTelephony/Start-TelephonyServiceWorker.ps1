@@ -20,7 +20,7 @@ Import-Module (Join-Path $PSScriptRoot 'TelephonyLineRuntime.psm1') -DisableName
 Import-Module (Join-Path $PSScriptRoot 'TelephonyServiceRuntime.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'TelephonyMaintenance.psm1') -DisableNameChecking
 function Write-ServiceStatus([string]$State,[string]$ErrorCode=''){
- $recent=$false;try{$recent=$script:automation -and $script:metadata.connected -and $script:metadata.state.last_contact_at -and ([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($script:metadata.state.last_contact_at)).TotalSeconds -lt 40}catch{ }
+ $recent=$script:automation -and (Test-TelephonyAutomationAvailable $script:metadata)
  $value=@{schema_version=1;instance_id=$script:instanceId;runtime_state=$State;error_code=$ErrorCode;observed_at=[DateTimeOffset]::UtcNow.ToString('o');service_mode=$true;automation_mode=[bool]$script:automation;receiver_started=[bool]$script:run;port=$script:port;connected=[bool]$recent;configuration_pending=[bool]$script:metadata.state.pending_revision}
  & (Get-Module TelephonyHistory) {param($path,$value) Write-TelephonyHistoryJson $path $value} (Join-Path $StateRoot 'service-status.json') $value
 }
@@ -43,6 +43,8 @@ try{
  if($config.schema_version -ne 1 -or $config.modem_port -and $config.modem_port -notmatch '\ACOM[1-9][0-9]*\z'){throw 'service_configuration_invalid'}
  Add-Type -Path @((Join-Path $PSScriptRoot 'VoiceDiagnostics.cs'),(Join-Path $PSScriptRoot 'LocalSipAudioEndpoint.cs'),(Join-Path $PSScriptRoot 'GreetingPrompt.cs'),(Join-Path $PSScriptRoot 'GreetingModeComparison.cs'),(Join-Path $PSScriptRoot 'ModemGreetingBridge.cs'),(Join-Path $PSScriptRoot 'ModemLineEcho.cs'),(Join-Path $PSScriptRoot 'OutboundPbxControl.cs'))
  . (Join-Path $PSScriptRoot 'ModemLineEcho.ps1')
+ $sourceFile=Join-Path $lab 'desktop-source.txt'
+ $automation=(Test-Path -LiteralPath $sourceFile) -and [IO.File]::ReadAllText($sourceFile).Trim() -eq 'automation'
  while(-not $stop.WaitOne(0)){
   Write-ServiceStatus 'starting'
   $bootMaintenance=Read-TelephonyMaintenanceRequest $StateRoot
@@ -72,6 +74,7 @@ try{
    $echo=Initialize-ModemLineEchoLibrary -LabRoot $lab -SourceDirectory (Join-Path $PSScriptRoot 'Dsp')
    break
   }catch{
+   try{Write-ServiceFailure $_}catch{}
    $bootError=if($_.Exception.Message -match '\Aservice_[a-z_]+\z'){$_.Exception.Message}else{'service_startup_waiting'}
    if($receiverLock){$receiverLock.ReleaseMutex();$receiverLock.Dispose();$receiverLock=$null}
    $backoff=[Diagnostics.Stopwatch]::StartNew()
@@ -88,6 +91,7 @@ try{
   Initialize-TelephonyLineRuntime $run $profile
   Write-ServiceStatus 'starting'
   $signal=New-TelephonyServiceStartSignal;$signal.Requested=$true
+  $configurationSyncReady=$false
   $nextSync=[datetime]::MinValue;$nextPresence=[datetime]::MinValue;$nextStatus=[datetime]::MinValue;$retryApply=[datetime]::MinValue;$lastStamp='';$sourceFile=Join-Path $lab 'desktop-source.txt'
   $automation=(Test-Path -LiteralPath $sourceFile) -and [IO.File]::ReadAllText($sourceFile).Trim() -eq 'automation'
   while($true){
@@ -99,6 +103,7 @@ try{
    if($operation -and $operation.handle.IsCompleted){
     $action=$operation.action;$result=Receive-TelephonyDesktopOperation $operation;$operation=$null
     if($result.connection){$script:metadata=$result.connection}
+    if($action -eq 'Sync'){$configurationSyncReady=[bool]$result.success}
     if($action -eq 'Sync' -and $result.success -and $run.sip -and $run.session -and -not $run.session.Completed -and $run.session.Progress -eq 'waiting_ring'){Set-TelephonyServiceCallerDirectory $run.sip $data $automation}
     if($action -eq 'Apply'){
      $run.desktopBusy=$false;$run.pauseForConfiguration=$false;$retryApply=[datetime]::UtcNow.AddSeconds(15)
@@ -113,7 +118,7 @@ try{
    if(-not $run.wantClose -and -not $run.desktopBusy){
     Update-TelephonyLineRuntime $run $signal
     if($signal.Requested -and -not $run.line.blocked -and (-not $run.session -or $run.session.Completed)){$signal.Requested=$false;Start-TelephonyServiceSession $run $script:port $lab $data $echo $automation}
-    if($automation -and $script:metadata.connected -and $script:metadata.state.pending_revision -and -not $operation -and [datetime]::UtcNow -ge $retryApply -and -not $run.line.pending -and -not $run.line.active){
+    if($automation -and $configurationSyncReady -and (Test-TelephonyAutomationAvailable $script:metadata) -and $script:metadata.state.pending_revision -and -not $operation -and [datetime]::UtcNow -ge $retryApply -and -not $run.line.pending -and -not $run.line.active){
      if($run.session -and -not $run.session.Completed -and $run.session.Progress -eq 'waiting_ring'){$run.pauseForConfiguration=$true;$run.session.RequestIdlePause()}
      elseif(-not $run.session){
       $pbx=Get-TelephonyPbxStatus -LabRoot $lab

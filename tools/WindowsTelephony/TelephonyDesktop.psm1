@@ -103,6 +103,7 @@ function Start-TelephonyDesktopApply {
 function Request-TelephonyDesktopApply {
  $desktop=$script:Desktop;if(-not $desktop -or $desktop.operation){return}
  $run=$desktop.run
+ if(-not $desktop.syncConfirmed -or -not (Test-TelephonyAutomationAvailable (Get-TelephonyConnection -DataRoot $desktop.data))){$desktop.status.Text='سرور در دسترس نیست؛ پاسخ‌گویی با تنظیمات قبلی ادامه دارد و اتصال دوباره بررسی می‌شود.';return}
  if($run.line -and ($run.line.pending -or $run.line.startingOutgoing -or ($run.line.direction -eq 'outgoing' -and $run.session -and -not $run.session.Completed))){$desktop.status.Text='خط در حال آماده‌سازی یا اجرای تماس خروجی است؛ تنظیمات منتظر می‌مانند.';return}
  if($run.session -and $run.session.Completed -and -not $run.finished){$run.pauseForConfiguration=$true;$run.autoResumeAfterConfig=(-not $run.stopping);return}
  if($desktop.pbx -and $desktop.pbx.active_calls -gt 0){$desktop.status.Text='تنظیمات پس از پایان تماس‌ها اعمال می‌شوند.';return}
@@ -198,6 +199,7 @@ function Initialize-TelephonyDesktop {
   if($desktop.operation){
    if(-not $desktop.operation.handle.IsCompleted){return}
    $action=$desktop.operation.action;$result=Receive-TelephonyDesktopOperation $desktop.operation;$desktop.operation=$null
+   if($action -eq 'Sync'){$desktop.syncConfirmed=[bool]$result.success}
    if($action -eq 'Sync' -and $run.sip -and $run.session -and -not $run.session.Completed -and $run.session.Progress -eq 'waiting_ring'){Set-TelephonyIncomingIdentity $run.sip}
    if($result.connection){$desktop.metadata=$result.connection};if($result.pbx){$desktop.pbx=$result.pbx}
    $desktop.connect.Enabled=$true;$desktop.sync.Enabled=$true
@@ -231,7 +233,7 @@ function Initialize-TelephonyDesktop {
   }
   if($run.desktopBusy){return}
   $metadata=Get-TelephonyConnection -DataRoot $desktop.data;$desktop.metadata=$metadata
-  $desktop.apply.Enabled=[bool]($metadata.state.pending_revision -and -not $desktop.operation)
+  $desktop.apply.Enabled=[bool]($desktop.syncConfirmed -and (Test-TelephonyAutomationAvailable $metadata) -and $metadata.state.pending_revision -and -not $desktop.operation)
   $desktop.sync.Enabled=[bool]($metadata.connected -and -not $desktop.operation)
   if(-not $metadata.connected){$desktop.status.Text='این کامپیوتر هنوز به اتوماسیون متصل نشده است.';return}
   if(-not $desktop.operation -and $run.line -and $run.line.incomingDesired -and $run.profile.fax -and $run.profile.fax.enabled -and -not $metadata.state.pending_revision){
@@ -241,7 +243,7 @@ function Initialize-TelephonyDesktop {
     $desktop.operation=Start-TelephonyDesktopOperation 'FaxAuthorize' @{DataRoot=$desktop.data;LabRoot=$desktop.lab};return
    }
   }
-  if($metadata.state.pending_revision -and $metadata.state.pending_revision -ne $desktop.blockedRevision -and [datetime]::UtcNow -ge $desktop.retryAt -and -not $run.wantClose -and -not $desktop.operation){
+  if($desktop.syncConfirmed -and (Test-TelephonyAutomationAvailable $metadata) -and $metadata.state.pending_revision -and $metadata.state.pending_revision -ne $desktop.blockedRevision -and [datetime]::UtcNow -ge $desktop.retryAt -and -not $run.wantClose -and -not $desktop.operation){
    if(-not $run.session -or $run.session.Completed -or $run.session.Progress -eq 'waiting_ring'){Request-TelephonyDesktopApply;if($run.desktopBusy -or $run.pauseForConfiguration){return}}
   }
   if(Request-TelephonyDesktopHistory -Stamp $historyStamp){return}

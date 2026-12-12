@@ -135,6 +135,12 @@ function Save-TelephonyPendingPackage($Connection,[string]$Root) {
  }finally{$zip.Dispose()}
  return [pscustomobject]@{revision=$revision;path=$directory}
 }
+function Test-TelephonyAutomationAvailable($Connection){
+ # Pairing is durable; connected alone does not mean the server is reachable.
+ if(-not $Connection -or -not $Connection.connected -or -not $Connection.state.last_contact_at){return $false}
+ if($Connection.state.error_code -in @('connection_failed','connection_revoked','connection_missing','invalid_connection_record')){return $false}
+ try{$age=([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($Connection.state.last_contact_at)).TotalSeconds;return $age -ge 0 -and $age -lt 40}catch{return $false}
+}
 function Sync-TelephonyAutomation {
  [CmdletBinding()]param([ValidateSet('ready','busy','stopped','error')][string]$RuntimeState='stopped',[string]$DataRoot)
  $root=Resolve-TelephonyConnectionRoot $DataRoot;$state=Read-TelephonySyncState $root
@@ -303,4 +309,4 @@ function Send-TelephonyFaxHistory {
    return $ack
  }
 }
-Export-ModuleMember -Function Send-TelephonyFaxHistory,Initialize-TelephonyPrivateDirectory,Write-TelephonyPrivateJson,Get-TelephonyConnectionBinding,Send-TelephonyCallHistory,Reset-TelephonyAppliedRevision, Get-TelephonyConnection,Connect-TelephonyAutomation,Sync-TelephonyAutomation,Complete-TelephonyConfiguration,Get-TelephonyPendingConfiguration,Set-TelephonyConfigurationError
+Export-ModuleMember -Function Test-TelephonyAutomationAvailable,Send-TelephonyFaxHistory,Initialize-TelephonyPrivateDirectory,Write-TelephonyPrivateJson,Get-TelephonyConnectionBinding,Send-TelephonyCallHistory,Reset-TelephonyAppliedRevision, Get-TelephonyConnection,Connect-TelephonyAutomation,Sync-TelephonyAutomation,Complete-TelephonyConfiguration,Get-TelephonyPendingConfiguration,Set-TelephonyConfigurationError
