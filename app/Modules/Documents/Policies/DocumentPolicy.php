@@ -8,6 +8,13 @@ use App\Models\User;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Services\CorrespondenceAccessService;
 use App\Modules\Documents\Models\Document;
+use App\Modules\Documents\Services\ArchiveAccessService;
+use App\Modules\Operations\Models\BusinessRequest;
+use App\Modules\Operations\Models\ChatMessage;
+use App\Modules\Operations\Models\EmployeeRecord;
+use App\Modules\Operations\Models\OrganizationAsset;
+use App\Modules\Operations\Models\ProcurementCase;
+use App\Modules\Operations\Services\OperationsDocuments;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Models\ProjectSection;
 use App\Modules\Tasks\Models\Task;
@@ -26,8 +33,13 @@ class DocumentPolicy
             return false;
         }
 
+        $privateLinks = $document->links()->whereIn('linkable_type', [BusinessRequest::class, EmployeeRecord::class, ChatMessage::class, ProcurementCase::class, OrganizationAsset::class])->with('linkable')->get();
+        if ($privateLinks->isNotEmpty()) {
+            return $privateLinks->contains(fn ($link) => $link->linkable !== null && app(OperationsDocuments::class)->view($user, $link->linkable));
+        }
+
         if ($document->archive_kind !== null) {
-            return app(\App\Modules\Documents\Services\ArchiveAccessService::class)->canView($user, $document);
+            return app(ArchiveAccessService::class)->canView($user, $document);
         }
 
         // Correspondence attachments must never bypass the letter's own access rules.
@@ -85,11 +97,19 @@ class DocumentPolicy
 
     public function update(User $user, Document $document): bool
     {
+        if ($document->links()->whereIn('linkable_type', [BusinessRequest::class, EmployeeRecord::class, ChatMessage::class, ProcurementCase::class, OrganizationAsset::class])->exists()) {
+            return false; // Confidential domain attachments are append-only; domain ACL remains authoritative.
+        }
+
         return $this->view($user, $document) && $user->hasPermission('documents.update');
     }
 
     public function delete(User $user, Document $document): bool
     {
+        if ($document->links()->whereIn('linkable_type', [BusinessRequest::class, EmployeeRecord::class, ChatMessage::class, ProcurementCase::class, OrganizationAsset::class])->exists()) {
+            return false; // Confidential domain attachments are append-only; domain ACL remains authoritative.
+        }
+
         return $this->view($user, $document)
             && $user->hasPermission('documents.delete')
             && (int) $document->created_by === (int) $user->id;
@@ -97,10 +117,15 @@ class DocumentPolicy
 
     public function manageAccess(User $user, Document $document): bool
     {
+        if ($document->links()->whereIn('linkable_type', [BusinessRequest::class, EmployeeRecord::class, ChatMessage::class, ProcurementCase::class, OrganizationAsset::class])->exists()) {
+            return false; // Confidential domain attachments are append-only; domain ACL remains authoritative.
+        }
         if ($document->archive_kind !== null && $document->archive_department_id !== null) {
-            $archive = app(\App\Modules\Documents\Services\ArchiveAccessService::class);
+            $archive = app(ArchiveAccessService::class);
+
             return $archive->canView($user, $document) && $archive->manages($user, $document->archive_department_id);
         }
+
         return $this->view($user, $document)
             && $user->hasPermission('documents.manage_access')
             && (int) $document->created_by === (int) $user->id;

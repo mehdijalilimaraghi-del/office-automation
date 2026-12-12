@@ -10,6 +10,12 @@ use App\Modules\Documents\Models\Document;
 use App\Modules\Documents\Models\DocumentAccess;
 use App\Modules\Documents\Models\DocumentLink;
 use App\Modules\Documents\Models\DocumentVersion;
+use App\Modules\Operations\Models\BusinessRequest;
+use App\Modules\Operations\Models\ChatMessage;
+use App\Modules\Operations\Models\EmployeeRecord;
+use App\Modules\Operations\Models\OrganizationAsset;
+use App\Modules\Operations\Models\ProcurementCase;
+use App\Modules\Operations\Services\OperationsDocuments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +31,9 @@ class DocumentService
 
         try {
             return DB::transaction(function () use ($data, $file, $creator, $linkable, $purpose, &$stored): Document {
+                if ($linkable instanceof BusinessRequest || $linkable instanceof EmployeeRecord || $linkable instanceof ChatMessage || $linkable instanceof ProcurementCase || $linkable instanceof OrganizationAsset) {
+                    app(OperationsDocuments::class)->assertUploadLocked($creator, $linkable, $purpose);
+                }
                 $document = Document::query()->create([
                     'title' => $data['title'],
                     'document_type' => $data['document_type'] ?? null,

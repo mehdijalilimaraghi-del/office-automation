@@ -91,7 +91,7 @@ final class MeetingController extends Controller
         DB::transaction(function () use ($r, $meeting, $v) {
             $m = Meeting::whereKey($meeting->id)->lockForUpdate()->firstOrFail();
             abort_unless($this->access->view($r->user(), $m), 404);
-            abort_if($m->status !== 'scheduled' || $m->revision !== $v['revision'], 409);
+            abort_if($m->status !== 'scheduled' || $m->revision !== (int) $v['revision'], 409);
             $p = $m->participants()->where('user_id', $r->user()->id)->firstOrFail();
             $p->update(['response' => $v['response'], 'responded_at' => now()]);
             app(AuditService::class)->record('planning.invitation.responded', $m, null, ['response' => $v['response']]);

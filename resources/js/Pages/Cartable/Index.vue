@@ -30,6 +30,7 @@ interface CorrespondenceItem {
 }
 
 interface CartableData {
+    operationsApprovals?: Array<{id:number;title:string;kind:string;submitted_at:string}>;
     salesFollowups?: Array<{id:number;customer_id:number;title:string;next_at:string}>;
     salesApprovals?: Array<{id:number;kind:string;subject:string;total_rial:string;currency:string}>;
     summary: { my_tasks: number; pending_approvals: number; referrals: number; correspondence_referrals?: number };
@@ -229,6 +230,7 @@ function formatDate(value: string | null | undefined): string {
                 </section>
             </div>
         </div>
+        <section v-if="props.cartable.operationsApprovals?.length" class="mx-auto mb-6 max-w-7xl rounded-2xl border border-indigo-100 bg-white p-5"><h2 class="font-bold text-slate-800">درخواست‌های سازمانی در انتظار بررسی شما</h2><ul class="mt-3 divide-y divide-slate-100"><li v-for="item in props.cartable.operationsApprovals" :key="item.id"><Link :href="route('operations.requests.show',item.id)" class="block rounded-xl px-3 py-4 text-sm font-medium hover:bg-indigo-50">{{item.title}}</Link></li></ul></section>
         <section v-if="props.cartable.salesFollowups?.length" class="mx-auto mb-6 max-w-7xl rounded-2xl border border-indigo-100 bg-white p-5"><h2 class="font-bold text-slate-800">پیگیری‌های فروش شما</h2><ul class="mt-3 divide-y divide-slate-100"><li v-for="item in props.cartable.salesFollowups" :key="item.id"><Link :href="route('sales.customers.show',{customer:item.customer_id,activity:item.id})+'#sales-activity-'+item.id" class="block rounded-xl px-3 py-4 text-sm font-medium hover:bg-indigo-50">{{item.title}}</Link></li></ul></section><section v-if="props.cartable.salesApprovals?.length" class="mx-auto mb-6 max-w-7xl rounded-2xl border border-indigo-100 bg-white p-5"><h2 class="font-bold text-slate-800">اسناد فروش در انتظار تأیید شما</h2><ul class="mt-3 divide-y divide-slate-100"><li v-for="item in props.cartable.salesApprovals" :key="item.id"><Link :href="route('sales.documents.show',item.id)" class="block rounded-xl px-3 py-4 text-sm font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-800">{{item.kind==='invoice'?'فاکتور':'پیش‌فاکتور'}} — {{item.subject}}</Link></li></ul></section>
         <section v-if="props.cartable.archiveApprovals?.length" dir="rtl" class="mx-auto mb-6 max-w-7xl space-y-3 rounded-xl border bg-white p-4">
             <h2 class="font-semibold">درخواست‌های خروج اصل مدرک</h2>

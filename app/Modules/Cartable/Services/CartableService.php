@@ -8,6 +8,9 @@ use App\Models\User;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Services\CorrespondenceAccessService;
 use App\Modules\Documents\Models\Document;
+use App\Modules\Documents\Services\ArchiveAccessService;
+use App\Modules\Operations\Services\OperationsAccess;
+use App\Modules\Sales\Services\SalesAccess;
 use App\Modules\Tasks\Models\Task;
 use App\Modules\Tasks\Models\TaskAssignment;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,8 +26,9 @@ class CartableService
                 'referrals' => $this->referralsQuery($user)->count(),
                 'correspondence_referrals' => $this->correspondenceActionsQuery($user)->count(),
             ],
-            'salesFollowups' => app(\App\Modules\Sales\Services\SalesAccess::class)->ready() ? app(\App\Modules\Sales\Services\SalesAccess::class)->followups($user)->orderBy('next_at')->limit(20)->get(['id','customer_id','title','next_at'])->toArray() : [],
-            'salesApprovals' => app(\App\Modules\Sales\Services\SalesAccess::class)->ready() ? app(\App\Modules\Sales\Services\SalesAccess::class)->pending($user)->latest('submitted_at')->limit(20)->get(['id','kind','subject','total_rial','currency'])->toArray() : [],
+            'operationsApprovals' => app(OperationsAccess::class)->ready() ? app(OperationsAccess::class)->pending($user)->latest('submitted_at')->limit(20)->get(['id', 'title', 'kind', 'submitted_at'])->toArray() : [],
+            'salesFollowups' => app(SalesAccess::class)->ready() ? app(SalesAccess::class)->followups($user)->orderBy('next_at')->limit(20)->get(['id', 'customer_id', 'title', 'next_at'])->toArray() : [],
+            'salesApprovals' => app(SalesAccess::class)->ready() ? app(SalesAccess::class)->pending($user)->latest('submitted_at')->limit(20)->get(['id', 'kind', 'subject', 'total_rial', 'currency'])->toArray() : [],
             'myTasks' => $this->myTasksQuery($user)
                 ->with(['project', 'department', 'assignee'])
                 ->latest('updated_at')
@@ -51,7 +55,7 @@ class CartableService
 
     private function archiveApprovals(User $user): array
     {
-        $archive = app(\App\Modules\Documents\Services\ArchiveAccessService::class);
+        $archive = app(ArchiveAccessService::class);
         if (! $archive->canEnter($user)) {
             return [];
         }
@@ -122,5 +126,4 @@ class CartableService
                     ->orWhereHas('currentDepartment', fn (Builder $department) => $department->where('manager_id', $user->id));
             });
     }
-
 }

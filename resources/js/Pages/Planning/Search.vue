@@ -15,6 +15,7 @@ const labels: Record<string, string> = {
     documents: "اسناد",
     meetings: "جلسات",
     employees: "همکاران",
+    requests: "درخواست‌های سازمانی",
 };
 function search() {
     searching.value = true;

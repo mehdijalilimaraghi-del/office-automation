@@ -1,8 +1,8 @@
 ## V6–V9 execution — 2026-12-13
 
-Owner authorized continuous implementation through remaining roadmap versions and routine best-fit decisions; keep development only, preserve owner npm/generated files, and do not treat this as master/deployment approval. V6 core implemented: private meetings/RSVP/versioned minutes/follow-up tasks, UTC/Tehran-safe calendar/ICS/shared reminders; scoped board/calendar/Gantt, cycle-safe subtasks, permission-rechecked recurrence, personal workspace and authorized search. Full SQL suite725/5480, focused17/228, TypeScript/Vite, committed-npm build and desktop/mobile browser14 plus Sales regression20 pass. V7 is next; real owner acceptance remains separate. V7/V8/V9 are not complete. Details:docs/V6_IMPLEMENTATION_20261213.md; map:.agents/skills/validated-development/references/v6-code-map.md.
+Owner authorized continuous completion in the existing order. V6 core is verified/committed. V7 implementation, full SQL763/5751, focused38/272, builds, browser48 and diff checks are complete locally. Next:V8 source-authorized operational reports, SLA/escalation, auditable event automation, optional integration drivers and PBX↔CRM. Then V9 production/security/performance/reliability work. Owner acceptance and any master/server publication remain separate gates; no version priority is changed. Maps:.agents/skills/validated-development/references/v7-code-map.md, v8-code-map.md and v9-code-map.md.
 
-Owner reports modem installation completed, then power-loss/reboot reception failed (ringing only); no modem-host access currently. Automatic post-power-loss reception remains unresolved; earlier pending-install notes are historical. Do not equate simulated startup/installer checks with physical boot acceptance.
+Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Services\CorrespondenceAccessService;
 use App\Modules\Documents\Models\Document;
+use App\Modules\Operations\Services\OperationsAccess;
 use App\Modules\Planning\Services\MeetingAccess;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Tasks\Models\Task;
@@ -37,11 +38,14 @@ final class SearchController extends Controller
             if (app(MeetingAccess::class)->ready()) {
                 $groups['meetings'] = app(MeetingAccess::class)->visible($u)->where('title', 'like', $like)->latest('id')->limit(20)->get(['id', 'title'])->map(fn ($m) => ['id' => $m->id, 'title' => $m->title, 'url' => route('planning.meetings.show', $m, false)]);
             }
+            if (app(OperationsAccess::class)->ready()) {
+                $groups['requests'] = app(OperationsAccess::class)->visible($u)->where('title', 'like', $like)->latest('id')->limit(20)->get(['id', 'title'])->map(fn ($item) => ['id' => $item->id, 'title' => $item->title, 'url' => route('operations.requests.show', $item, false)]);
+            }
             if (in_array('organization', $u->permissionScopes('users.view'), true)) {
                 $groups['employees'] = User::operational()->where('status', 'active')->where('name', 'like', $like)->orderBy('name')->limit(20)->get(['id', 'name'])->map(fn ($person) => ['id' => $person->id, 'title' => $person->name, 'url' => route('users.index', [], false)]);
             }
         }
 
-        return Inertia::render('Planning/Search',['query' => $term, 'groups' => $groups]);
+        return Inertia::render('Planning/Search', ['query' => $term, 'groups' => $groups]);
     }
 }

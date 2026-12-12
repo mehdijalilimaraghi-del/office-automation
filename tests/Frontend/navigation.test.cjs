@@ -23,3 +23,6 @@ for (const g of build(allowed, active('dashboard'), () => true)) {
 console.log('PASS navigation: role filtering, empty groups, missing routes, creation-only permission, active nested pages and consistent icons.');
 
 assert.ok(build({planning_access:true},active('planning.index'),()=>true).flatMap(g=>g.items).some(i=>i.id==='planning'&&i.active&&i.icon==='CalendarDays'));
+
+assert.ok(build({operations_access:true},active('operations.assets.show'),()=>true).flatMap(g=>g.items).some(i=>i.id==='operations'&&i.active&&i.icon==='Building2'));
+assert.ok(!build({},active('operations.index'),()=>true).flatMap(g=>g.items).some(i=>i.id==='operations'));

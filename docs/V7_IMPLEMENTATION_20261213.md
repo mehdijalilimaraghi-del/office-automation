@@ -1,0 +1,32 @@
+# V7 — Internal operations — 2026-12-13
+
+Implementation and local automated verification are complete; owner acceptance remains separate. Development only. No master, remote publication or production migration is claimed.
+
+## Behavior and permissions
+
+- Shared personnel/leave/purchase/stock/asset/maintenance requests use explicit responsibility units and existing ApprovalChainService. Current unit managers resolve at review time. Requester self-approval and repeated approvers are refused. Returned edits create a new generation and revoke prior reviewers from new draft content. Personnel fulfillment is separate from approval and notifies the requester.
+- Employees view their own HR records; HR unit manager/current active in-unit delegates manage the domain. settings.manage configures responsibility without granting private HR content. Employment information/positions, private documents and encrypted immutable history snapshots are available on separate screens. Leave has configurable conversion/policy, explicit zero-opening balances, immutable adjustment/consumption/reversal ledger, overlap checks and reserved balances. Attendance uses server UTC times and idempotent in/out receipts, with auditable corrections. No payroll/statutory entitlement is invented.
+- Procurement cases originate from approved purchase requests. Existing Core organizations/independent contacts supply identity/contact management under existing edit permissions. RFQ descriptions/deadlines, supplier quotes, comparison, selected quote reasons and separate actual-order approval are implemented. Quote lines freeze while an order exists. Rejection/withdrawal reopens selection; return retains it. Final approval fulfills the initial purchase request without claiming receipt. Amounts use SalesCalculator and exact string/BigInt transport/display, including values above JavaScript's safe integer range. Private procurement documents and authorized shared task links reuse Documents/Tasks.
+- Inventory has warehouses/items, unit/threshold masters and immutable signed stock entries in integer thousandths. Issues exactly match approved requests and fulfill only on physical posting. Transfer is atomic across both warehouses; reversal is separate and once per original. Locks and UUID fingerprints prevent negative/double posting. SQL Server nullable unique reversal key uses a filtered index.
+- Assets have categories/register, assignment/return, current assignee/unit visibility, maintenance start/completion, retirement history, private documents, task links and per-date service reminders. Allocation requires an approved category-matching request and active recipient membership. Repair request fulfills on completion. Retirement preserves the record and requires the domain manager.
+- Chat supports direct pairs, groups and department-restricted channels, encrypted append-only messages, private file sharing, references and durable notifications. Removed members lose message/file access; new/rejoined members see only subsequent messages. Unit membership revocation overrides stale channel membership. Referenced task/document title and URL are returned only after the recipient's current source ACL check. Cursor polling runs every10seconds while visible; this is not a websocket service. Read state, request-key retries and failed draft/file preservation are implemented.
+- Confidential DocumentPolicy inheritance is checked before generic creator/access grants. Domain attachments are append-only and cannot be granted public access or removed via generic document controls. Resource uploads lock/increment the target revision atomically. Cartable and global search use the Operations source ACL.
+
+## Source groups
+
+app/Modules/Operations contains models/services/controllers/provider/routes. Shared changes touch Documents policy/storage entry point, Cartable, Planning authorized search, shared auth/navigation and scheduler. Vue screens are resources/js/Pages/Operations with shared OperationsLayout/OperationsResources/types. Planning's explicit model defaults and multipart string-revision comparison were corrected and regression-tested. No dependency manifest was changed by this increment.
+
+## Executed evidence
+
+- Focused Operations SQL suite:38tests/272assertions PASS; includes HTTP private downloads, revoked membership/reference privacy, precise ledgers, approvals, idempotency, protected rollback and encrypted history.
+- Final full SQL suite:763tests/5751assertions PASS (3m11s). A final notification-preview privacy refinement was then checked with the focused38/272 suite; persistent previews contain generic text rather than private request/asset titles.
+- TypeScript/Vite PASS; separate build using committed HEAD npm manifests PASS. Owner's dirty npm manifests are excluded.
+- Navigation regression PASS. Actual Chrome:48 desktop/mobile states including employment history, procurement, assets/chat and interaction checks; no JS exceptions or horizontal overflow. Evidence:temporary office-operations-browser-Hg1Kcm; procurement desktop/chat mobile screenshots inspected.
+- Seven additive SQL Server migrations120000–180000 applied only to verified local development. Environment=local, database=office_automation, local host and SQL machine matched the development computer. Existing users/departments/documents counts unchanged. Populated rollback guards are tested. No production operation.
+- Graphify update/cluster PASS (432communities/1850cross-community edges). Final shared-code/new-source and staged diff review completed; git diff --check clean.
+
+## Owner acceptance / setup
+
+Assign responsibility units/delegates and per-kind approval paths in Operations settings; existing employees can then create requests. Define leave types/opening balances, warehouse/item masters and asset categories before use. Configure purchase_order approval separately from purchase. Core supplier identity edit permissions remain unchanged. Review actual organizational approval paths, document downloads, Persian dates, physical receipt/asset handover and live chat/notifications with real roles. Scheduler delivery requires the existing scheduler to run. These human checks are separate from automated success.
+
+V8/V9 continue in roadmap order. The modem's post-power-loss answer failure remains open until physical-host access is available. Remote push remains blocked by the earlier automatic approval review for sensitive-code egress; no retry/bypass or master/deploy is authorized here.

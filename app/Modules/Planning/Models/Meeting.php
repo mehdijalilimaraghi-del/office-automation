@@ -12,6 +12,8 @@ class Meeting extends Model
 
     protected $guarded = ['id'];
 
+    protected $attributes = ['revision' => 1, 'status' => 'draft'];
+
     protected function casts(): array
     {
         return ['organizer_id' => 'integer', 'revision' => 'integer', 'agenda' => 'array', 'reminder_minutes' => 'integer', 'starts_at' => UtcMeetingTime::class, 'ends_at' => UtcMeetingTime::class];

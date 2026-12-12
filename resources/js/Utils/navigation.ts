@@ -32,6 +32,9 @@ export function buildNavigation(abilities: AbilityMap, current: (pattern: string
     group('sales', 'مشتریان و فروش', [
         ['sales', 'مشتریان و فروش', 'Handshake', 'sales.index', can('sales_access'), ['sales.*']],
     ]);
+    group('operations', 'منابع و عملیات', [
+        ['operations', 'منابع و عملیات', 'Building2', 'operations.index', can('operations_access'), ['operations.*']],
+    ]);
     group('organization', 'سازمان و دسترسی', [
         ['departments', 'واحدهای سازمان', 'Building2', 'departments.index', can('departments_view'), ['departments.*']],
         ['users', 'کاربران', 'Users', 'users.index', can('users_view'), ['users.*']],

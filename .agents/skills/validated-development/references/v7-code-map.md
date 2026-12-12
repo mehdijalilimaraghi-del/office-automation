@@ -1,0 +1,17 @@
+# V7 operations code map — 2026-12-13
+
+Verified entry points: Core Departments/User/OrganizationDepartmentRoleService; shared Workflows ApprovalChainService; Core AuditService; Documents DocumentService/DocumentPolicy/DocumentLink; CartableService; ReminderDeliveryService; Task CreateTaskAction; Planning authorized search; Core external organizations/contacts and SalesCalculator.
+
+V7 modules use app/Modules/Operations with domain services/controllers, not a single combined CRUD screen. Department responsibilities/delegates are explicit settings. settings.manage configures domains but never implies HR/chat content access. Domain manager/current in-unit delegates manage the domain; employees view own HR record/requests. New configuration defaults disabled/unassigned, never fictitious approvals or legal entitlements.
+
+- Shared business requests: immutable submission snapshot, existing ApprovalChainService, current department-manager resolution, optimistic revision, separate approval history, Cartable notifications; no new parallel workflow engine. Generic requests source is currently absent; create this foundation and add source-ACL search integration.
+- HR: encrypted private employee fields, existing organizational positions, employment history/documents, configurable leave policy/balance ledger, attendance and personnel/leave requests. No payroll/statutory default claim.
+- Procurement: Core suppliers/contact references, RFQ/quotes/order approval, exact integer Rial totals using existing calculator; no automatic external email/tax send.
+- Inventory/assets: explicit warehouses/items, signed immutable stock ledger/idempotency and locking/no negative availability, asset assignment/return/maintenance history; fulfill approved requests separately from approval.
+- Collaboration: private direct/group/unit channels with explicit active membership, shared private Documents attachments and notifications; HTTP polling compatible with existing Windows/IIS stack, no extra websocket service.
+- Mandatory: DocumentPolicy must prioritize sensitive business/chat inheritance before generic creator/access grants. Reuse shared storage/version service and authorize every download.
+- Tests: operations SQL Server policies/ledger/approval races/idempotence, source-ACL search, shared document access, RTL/mobile browser, full-suite regression. Migrations additive SQL Server NO ACTION FKs and populated rollback refusal. No master/production work.
+
+Implemented checkpoints: RequestsAndHrTest (private HTTP/download, outbox, generation/revision and leave), InventoryTest (fixed-point, no negative/atomic transfer, exact request fulfillment/reversal), ProcurementTest (quote totals, separate order approval, supplier identity, reopened selection). AssetTest and AssetService implement allocation/maintenance/reminders; browser revalidation still required. Routes are app/Modules/Operations/routes.php, shared source integration is CartableService + Planning/SearchController. Inventory movement reversal index is filtered for SQL Server NULL semantics.
+
+Final local evidence: full763/5751, focused38/272, TypeScript/Vite and committed-npm build, navigation checks and48 Chrome desktop/mobile states PASS. Seven additive migrations applied only to identity-verified local development with protected core counts unchanged; populated rollback refusal tested. Chat/private resources/history and source references now implemented; see docs/V7_IMPLEMENTATION_20261213.md. Owner acceptance remains separate.

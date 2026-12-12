@@ -79,7 +79,7 @@ final class WorkspaceController extends Controller
             $planning->hierarchy($r->user(), $parent, $child);
         }
 
-return back()->with('success', 'ساختار زیرکار ذخیره شد.');
+        return back()->with('success', 'ساختار زیرکار ذخیره شد.');
     }
 
     public function recur(Request $r, TaskPlanning $planning)
@@ -98,7 +98,7 @@ return back()->with('success', 'ساختار زیرکار ذخیره شد.');
         $v = $r->validate(['revision' => 'required|integer|min:1', 'is_active' => 'required|boolean', 'next_at' => 'required_if:is_active,true|nullable|date_format:Y-m-d\TH:i:s']);
         DB::transaction(function () use ($r, $recurrence, $v) {
             $s = TaskRecurrence::whereKey($recurrence->id)->lockForUpdate()->firstOrFail();
-            abort_if($s->revision !== $v['revision'], 409);
+            abort_if($s->revision !== (int) $v['revision'], 409);
             $change = ['is_active' => $v['is_active'], 'revision' => $s->revision + 1, 'paused_reason' => $v['is_active'] ? null : 'owner_paused'];
             if ($v['is_active']) {
                 $t = $s->template;
@@ -108,9 +108,9 @@ return back()->with('success', 'ساختار زیرکار ذخیره شد.');
                 abort_if($s->until_date && $at->setTimezone('Asia/Tehran')->format('Y-m-d') > $s->until_date, 422, 'پایان برنامه گذشته است.');
                 $change['next_at'] = $at;
             }$s->update($change);
-            app(AuditService::class)->record('planning.recurrence.changed',$s,null,['is_active' => $s->is_active]);
+            app(AuditService::class)->record('planning.recurrence.changed', $s, null, ['is_active' => $s->is_active]);
         });
 
-        return back()->with('success','وضعیت تکرار ذخیره شد.');
+        return back()->with('success', 'وضعیت تکرار ذخیره شد.');
     }
 }

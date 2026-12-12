@@ -1,8 +1,8 @@
 ## V6–V9 execution — 2026-12-13
 
-Owner authorized continuous implementation through remaining roadmap versions and routine best-fit decisions; keep development only, preserve owner npm/generated files, and do not treat this as master/deployment approval. V6 core implemented: private meetings/RSVP/versioned minutes/follow-up tasks, UTC/Tehran-safe calendar/ICS/shared reminders; scoped board/calendar/Gantt, cycle-safe subtasks, permission-rechecked recurrence, personal workspace and authorized search. Full SQL suite725/5480, focused17/228, TypeScript/Vite, committed-npm build and desktop/mobile browser14 plus Sales regression20 pass. V7 is next; real owner acceptance remains separate. V7/V8/V9 are not complete. Details:docs/V6_IMPLEMENTATION_20261213.md; map:.agents/skills/validated-development/references/v6-code-map.md.
+V7 business rules: employees own their personnel requests and HR view; current HR officers see HR records, while settings administrators do not inherit private HR/chat access. Responsibility units/managers/delegates are explicit. Initial purchase approval differs from actual supplier-order approval; stock approval differs from physical issue; maintenance request completes after service finishes. Supplier identity reuses Core organizations/independent contacts and their existing edit permissions. Leave entitlements are explicitly configured/posted, never invented as statutory defaults. Chat membership and referenced-record permissions are independent. Details:docs/V7_IMPLEMENTATION_20261213.md.
 
-Owner reports modem installation completed, then power-loss/reboot reception failed (ringing only); no modem-host access currently. Automatic post-power-loss reception remains unresolved; earlier pending-install notes are historical. Do not equate simulated startup/installer checks with physical boot acceptance.
+Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

@@ -1,0 +1,1 @@
+require('./run-workspace.cjs').run({name:'operations',dirVariable:'OFFICE_OPERATIONS_UI_DIR',originVariable:'OFFICE_OPERATIONS_UI_ORIGIN',suite:'tests/Feature/Modules/Operations',checker:'check-operations-workspace.cjs'});

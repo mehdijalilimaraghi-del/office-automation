@@ -12,6 +12,8 @@ class TaskRecurrence extends Model
 
     protected $guarded = ['id'];
 
+    protected $attributes = ['revision' => 1, 'is_active' => true];
+
     protected $hidden = ['snapshot'];
 
     protected function casts(): array

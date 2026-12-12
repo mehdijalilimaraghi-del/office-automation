@@ -71,3 +71,9 @@ Schedule::command('sales:tax-inquire --limit=10')->everyMinute()->withoutOverlap
 Schedule::call(fn () => app(MeetingReminders::class)->dispatch())->name('planning:meeting-reminders')->everyMinute()->withoutOverlapping(10);
 
 Schedule::call(fn () => app(\App\Modules\Planning\Services\TaskPlanning::class)->dispatch())->name("planning:recurrences")->everyMinute()->withoutOverlapping(10);
+
+Schedule::call(fn () => app(\App\Modules\Operations\Services\OperationsNotices::class)->dispatch())->name("operations:notices")->everyMinute()->withoutOverlapping(10);
+
+Schedule::call(fn () => app(\App\Modules\Operations\Services\AssetService::class)->reminders())->name("operations:asset-reminders")->hourly()->withoutOverlapping(10);
+
+Schedule::call(fn () => app(\App\Modules\Operations\Services\ChatNotices::class)->dispatch())->name("operations:chat-notices")->everyMinute()->withoutOverlapping(10);

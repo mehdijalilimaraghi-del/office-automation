@@ -8,6 +8,7 @@ use App\Modules\Sales\Providers\SalesServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
+    \App\Modules\Operations\Providers\OperationsServiceProvider::class,
     PlanningServiceProvider::class,
     AppServiceProvider::class,
     CoreServiceProvider::class,
