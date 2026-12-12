@@ -1,5 +1,7 @@
 ## RC8.6 maintenance cleanup — 2026-12-12
 
+Recovery freshness rejection remains unconfirmed: same helper now logs safe current predicate snapshots; do not infer its cause from an older report or relax stop guards. See the RC8.6 report diagnostic section.
+
 Owned maintenance cleanup was wrongly reclassified as busy, clearing pause intent and blocking a clean receiver. Preserve ownership until confirmed cleanup; never relax active-call/line/apply guards. Red/green race test and native SIP/simulated-modem runtime pass. Pinned old-runtime recovery requires fresh blocked state, exact owned engine, zero calls and current-engine confirmed pre-answer pause; normal stop only. Actual modem-host installation remains pending. See docs/V4_RC86_MAINTENANCE_RACE_20261212.md.
 
 ## RC8.5 stale process identity — 2026-12-12

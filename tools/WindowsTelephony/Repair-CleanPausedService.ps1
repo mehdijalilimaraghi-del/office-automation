@@ -1,6 +1,7 @@
 ﻿#requires -Version 5.1
 param([switch]$Elevated)
 $ErrorActionPreference='Stop'
+$status=$null;$current=$null;$pbx=$null;$again=$null;$stage='preflight'
 try{
  $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
  if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
@@ -36,11 +37,14 @@ try{
   $call=[IO.File]::ReadAllText($report.FullName)|ConvertFrom-Json
   if(-not $call.service_mode){throw 'Service cleanup report required.'}
   $status=[IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json
+  $stage='initial_evidence_check'
   Assert-TelephonyCleanPauseRecovery $status $call.result $pbx.active_calls ([DateTimeOffset]$engine.StartTime.ToUniversalTime()) ([DateTimeOffset]$report.LastWriteTimeUtc)
   $again=Get-TelephonyPbxStatus -LabRoot $lab
   $current=[IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json
   if($again.process_id -ne $pbx.process_id -or $current.instance_id -ne $status.instance_id -or (Get-FileHash -LiteralPath $report.FullName).Hash -ne $hash){throw 'Runtime changed during inspection.'}
+  $stage='final_evidence_check'
   Assert-TelephonyCleanPauseRecovery $current $call.result $again.active_calls ([DateTimeOffset]$engine.StartTime.ToUniversalTime()) ([DateTimeOffset]$report.LastWriteTimeUtc)
+  $stage='normal_service_stop'
   Stop-Service OfficeAutomationTelephony -ErrorAction Stop
   $service.WaitForStatus('Stopped',[timespan]::FromSeconds(60))
   if(-not $engine.WaitForExit(30000)){throw 'Engine graceful shutdown pending. No forced stop performed.'}
@@ -51,6 +55,17 @@ try{
  Write-Host $message
 }catch{
  $message='ERROR: '+$_.Exception.Message
+ try{
+  $snapshots=@()
+  foreach($entry in @($status,$current)){
+   if(-not $entry){continue}
+   $age=$null;try{$age=[Math]::Round(([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($entry.observed_at)).TotalSeconds,3)}catch{}
+   $snapshots+=@{runtime_state=[string]$entry.runtime_state;error_code=[string]$entry.error_code;observed_at=[string]$entry.observed_at;age_seconds=$age;instance_id_valid=([string]$entry.instance_id -match '\A[a-f0-9]{32}\z')}
+  }
+  $diagnostic=@{schema_version=1;observed_at=[DateTimeOffset]::UtcNow.ToString('o');stage=$stage;status_snapshots=$snapshots;pbx=($pbx|Select-Object configured,running,active_calls,process_id);pbx_recheck=($again|Select-Object running,active_calls,process_id)}
+  [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'clean-pause-recovery-diagnostic.json'),($diagnostic|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
+  if($snapshots.Count){$last=$snapshots[-1];$message+=' State='+$last.runtime_state+'; code='+$last.error_code+'; age_seconds='+$last.age_seconds+'; instance_valid='+$last.instance_id_valid}
+ }catch{}
  try{[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'clean-pause-recovery-result.txt'),$message)}catch{}
  Write-Host $message;exit 1
 }
