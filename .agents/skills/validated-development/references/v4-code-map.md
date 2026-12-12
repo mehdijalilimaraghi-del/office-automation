@@ -1,5 +1,7 @@
 ## RC8.5 stale session
 
+Zeroed sync metadata: TelephonySyncRecovery.Repair-TelephonyZeroSyncState -> pinned Repair-ZeroSyncState wrapper -> installed Get-TelephonyConnectionBinding + applied profile revision. Test-TelephonySyncRecovery covers zero bytes, backup, profile preservation and refusal boundaries.
+
 TelephonyConfiguration.Get-TelephonyOwnedPbxStatus -> unrelated PID/no-engine recovery; TelephonyStaleSession.Repair-TelephonyStaleSession -> pinned Repair-StaleServiceSession wrapper for old installed StopForUpdate path. Test-TelephonyStaleSession covers ownership and race boundaries; Test-TelephonyConfiguration supplies synthetic private binding. See docs/V4_RC85_STALE_SESSION_20261212.md.
 
 ## RC8.4 automatic offline operation
