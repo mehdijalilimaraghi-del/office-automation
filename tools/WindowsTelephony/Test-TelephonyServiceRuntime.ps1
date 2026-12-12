@@ -53,7 +53,7 @@ try{
  $ack=[IO.File]::ReadAllText((Join-Path $root 'maintenance-ack.json'))|ConvertFrom-Json
  if($ack.state -ne 'busy' -or $run.pauseForMaintenance -or $run.session.Completed){throw 'Maintenance interrupted an active PBX call'}
  Update-TelephonyServiceMaintenance $run $signal $root 0 $false
- $watch.Restart();while(-not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 10000){Start-Sleep -Milliseconds 10}
+ $watch.Restart();while(-not $run.session.Completed -and $watch.ElapsedMilliseconds -lt 10000){Update-TelephonyServiceMaintenance $run $signal $root 0 $false;if(-not $run.pauseForMaintenance){throw 'Maintenance lost ownership while idle cleanup was in progress'};Start-Sleep -Milliseconds 10}
  if(-not $run.session.Completed -or -not $run.session.Result.PausedForConfiguration -or -not $run.session.Result.CleanupConfirmed){throw 'Idle service maintenance did not clean up safely'}
  Complete-TelephonyServiceSession $run $root $signal
  Update-TelephonyServiceMaintenance $run $signal $root 0 $false

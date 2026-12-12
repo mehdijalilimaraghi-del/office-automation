@@ -1,3 +1,7 @@
+## RC8.6 maintenance cleanup
+
+TelephonyMaintenance.Update-TelephonyServiceMaintenance -> same-request owned cleanup guard -> Complete-TelephonyServiceSession pause ownership. Test-TelephonyMaintenanceRace red/green; native Test-TelephonyServiceRuntime polls cleanup. Old installed recovery: pinned Repair-CleanPausedService + TelephonyCleanPauseRecovery.Assert-TelephonyCleanPauseRecovery. See docs/V4_RC86_MAINTENANCE_RACE_20261212.md.
+
 ## RC8.5 stale session
 
 Zeroed sync metadata: TelephonySyncRecovery.Repair-TelephonyZeroSyncState -> pinned Repair-ZeroSyncState wrapper -> installed Get-TelephonyConnectionBinding + applied profile revision. Test-TelephonySyncRecovery covers zero bytes, backup, profile preservation and refusal boundaries.

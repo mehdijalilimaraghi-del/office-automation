@@ -50,7 +50,8 @@ function Update-TelephonyServiceMaintenance($Run,$Signal,[string]$Root,[int]$Act
  if($Run.maintenanceId -ne $request.id){$Run.maintenanceReady=$false}
  if($Run.maintenanceId -eq $request.id -and $Run.maintenanceReady){return}
  $busy=$Run.line.blocked -or $Run.line.pending -or $Run.line.active -or $ActiveCalls -gt 0 -or $Applying
- if($Run.session -and -not $Run.session.Completed -and $Run.session.Progress -ne 'waiting_ring'){$busy=$true}
+ $ownedPause=$Run.pauseForMaintenance -and $Run.maintenanceId -eq $request.id
+ if($Run.session -and -not $Run.session.Completed -and $Run.session.Progress -ne 'waiting_ring' -and -not $ownedPause){$busy=$true}
  if($busy){
   Write-TelephonyMaintenanceJson (Join-Path $Root 'maintenance-ack.json') @{id=$request.id;state='busy'}
   if($Run.pauseForMaintenance){$Run.pauseForMaintenance=$false;$Run.desktopBusy=$false};$Run.maintenanceId=$request.id;$Run.maintenanceReady=$false

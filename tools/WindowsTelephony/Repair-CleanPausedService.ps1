@@ -1,0 +1,56 @@
+﻿#requires -Version 5.1
+param([switch]$Elevated)
+$ErrorActionPreference='Stop'
+try{
+ $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+ if(-not ([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
+  if($Elevated){throw 'Administrator permission was not granted.'}
+  $p=Start-Process -FilePath (Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe') -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "'+$PSCommandPath+'" -Elevated') -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+  $reportPath=Join-Path $PSScriptRoot 'clean-pause-recovery-result.txt'
+  if(Test-Path -LiteralPath $reportPath){Write-Host ([IO.File]::ReadAllText($reportPath))}
+  exit $p.ExitCode
+ }
+ $registration=Get-ItemProperty 'HKLM:\SOFTWARE\OfficeAutomation\Telephony' -ErrorAction Stop
+ if($registration.OwnerSid -ne $identity.User.Value){throw 'Use the original installation owner account.'}
+ $root=[IO.Path]::GetFullPath([string]$registration.StateRoot)
+ $expected=Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'OfficeAutomation/Telephony/Service'
+ if($root.TrimEnd('\') -ne [IO.Path]::GetFullPath($expected).TrimEnd('\')){throw 'Unexpected service state root.'}
+ $runtime=[IO.Path]::GetFullPath([string]$registration.InstallRoot)
+ Import-Module (Join-Path $runtime 'TelephonyServiceData.psm1') -Force -DisableNameChecking
+ $null=Assert-TelephonyServicePath $root
+ $private=[IO.File]::ReadAllText((Join-Path $root 'service.json'))|ConvertFrom-Json
+ if($private.owner_sid -ne $identity.User.Value){throw 'Private owner mismatch.'}
+ $module=Join-Path $PSScriptRoot 'TelephonyCleanPauseRecovery.psm1'
+ if((Get-FileHash -LiteralPath $module).Hash -ne '07F424173612BAFC5B0FFD51A32B54AFB0776C5D4EB46F4772A87D08D26983A8'){throw 'Recovery module hash mismatch.'}
+ Import-Module $module -Force -DisableNameChecking
+ Import-Module (Join-Path $runtime 'TelephonyConfiguration.psm1') -Force -DisableNameChecking
+ $lab=Join-Path $root 'PbxLab';$service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
+ $pbx=Get-TelephonyPbxStatus -LabRoot $lab
+ if($service.Status -eq 'Stopped' -and -not $pbx.running){$message='SUCCESS: service and engine already stopped. Run Install-Telephony-WithReport.cmd.'}
+ else{
+  if($service.Status -ne 'Running' -or -not $pbx.running){throw 'Expected running service and owned engine required.'}
+  $engine=Get-Process -Id $pbx.process_id -ErrorAction Stop
+  $report=Get-ChildItem -LiteralPath (Join-Path $lab 'calls') -Filter 'modem-bridge-result-*.json' -File | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+  if(-not $report){throw 'Cleanup evidence missing.'}
+  $hash=(Get-FileHash -LiteralPath $report.FullName).Hash
+  $call=[IO.File]::ReadAllText($report.FullName)|ConvertFrom-Json
+  if(-not $call.service_mode){throw 'Service cleanup report required.'}
+  $status=[IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json
+  Assert-TelephonyCleanPauseRecovery $status $call.result $pbx.active_calls ([DateTimeOffset]$engine.StartTime.ToUniversalTime()) ([DateTimeOffset]$report.LastWriteTimeUtc)
+  $again=Get-TelephonyPbxStatus -LabRoot $lab
+  $current=[IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json
+  if($again.process_id -ne $pbx.process_id -or $current.instance_id -ne $status.instance_id -or (Get-FileHash -LiteralPath $report.FullName).Hash -ne $hash){throw 'Runtime changed during inspection.'}
+  Assert-TelephonyCleanPauseRecovery $current $call.result $again.active_calls ([DateTimeOffset]$engine.StartTime.ToUniversalTime()) ([DateTimeOffset]$report.LastWriteTimeUtc)
+  Stop-Service OfficeAutomationTelephony -ErrorAction Stop
+  $service.WaitForStatus('Stopped',[timespan]::FromSeconds(60))
+  if(-not $engine.WaitForExit(30000)){throw 'Engine graceful shutdown pending. No forced stop performed.'}
+  if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Engine still exists. Do not install yet.'}
+  $message='SUCCESS: confirmed clean paused service stopped normally. Run Install-Telephony-WithReport.cmd. Settings/passwords unchanged.'
+ }
+ [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'clean-pause-recovery-result.txt'),$message)
+ Write-Host $message
+}catch{
+ $message='ERROR: '+$_.Exception.Message
+ try{[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'clean-pause-recovery-result.txt'),$message)}catch{}
+ Write-Host $message;exit 1
+}
