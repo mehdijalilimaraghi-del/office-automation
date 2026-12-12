@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 param([Parameter(Mandatory=$true)][string]$EngineDirectory)
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -Force -DisableNameChecking
@@ -23,6 +23,12 @@ try{
  Set-PbxModemGateway -Root $root -Destination '1002'
  $original=Read-PbxLabState $root;$originalSecret=$original.modem_gateway.password
  $configuration=[pscustomobject]@{schema_version=1;type='office_telephony_configuration';extensions=@([pscustomobject]@{number='1001';label='A'},[pscustomobject]@{number='1002';label='B'});ivr=[pscustomobject]@{enabled=$false;timeout_seconds=10;retries=2;operator_number=$null;choices=@();audio_file=$null};incoming=[pscustomobject]@{mode='extension';number='1002'}}
+ & $connectionModule {param($Root)
+  $Root=Resolve-TelephonyConnectionRoot $Root
+  $token=[Text.Encoding]::ASCII.GetBytes(('a'*64));$entropy=[Text.Encoding]::UTF8.GetBytes('OfficeAutomation.Telephony.Connection.v1')
+  $protected=[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($token,$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser))
+  Write-TelephonyPrivateJson (Join-Path $Root 'connection.json') @{server_url='http://127.0.0.1/';device_id=1;name='Synthetic configuration test';protected_token=$protected;protection_scope='CurrentUser'}
+ } $data
  $revision=Set-TestPending $configuration
  $applied=Apply-TelephonyConfiguration -LabRoot $root -EngineDirectory $EngineDirectory -DataRoot $data
  $state=Read-PbxLabState $root

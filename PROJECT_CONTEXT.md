@@ -1,3 +1,7 @@
+## RC8.5 stale process identity — 2026-12-12
+
+Owner diagnostic confirms stale engine PID reused by PowerShell, with no PBX engine. Ignore unrelated PID only when no engine exists; preserve strict ownership/active-call guards. Targeted pinned recovery archives stale session only after normal service stop and race checks; no profile/password reset. See docs/V4_RC85_STALE_SESSION_20261212.md for exact test limitations and delivery. Actual modem-host repair/install remains pending.
+
 ## Automatic offline telephony — 2026-12-12
 
 Telephone reception must remain available using the last applied local configuration during automation-server outages. Reconnect in the background without requiring standalone mode; apply new configuration only after active calls finish.

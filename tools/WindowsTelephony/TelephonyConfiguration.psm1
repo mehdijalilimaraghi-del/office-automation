@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 $ErrorActionPreference='Stop'
 $pbxFolder=if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'PbxLab.psm1')){$PSScriptRoot}else{Join-Path $PSScriptRoot 'PbxLab'}
 Import-Module (Join-Path $pbxFolder 'PbxLab.psm1') -DisableNameChecking
@@ -12,11 +12,13 @@ function Get-TelephonyOwnedPbxStatus {
  if(Test-Path -LiteralPath $sessionPath){
   $session=[IO.File]::ReadAllText($sessionPath)|ConvertFrom-Json
   $candidate=Get-Process -Id $session.process_id -ErrorAction SilentlyContinue
+  if($candidate -and $candidate.ProcessName -ne 'FreeSwitchConsole' -and -not (Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue)){$candidate=$null}
   if($candidate){
    if($session.profile_id -ne $state.profile_id -or $candidate.Path -ne $session.binary_path -or $candidate.StartTime.ToUniversalTime().Ticks -ne $session.process_start_ticks){throw 'configuration_process_identity_changed'}
    $process=$candidate
   }
  }
+ if(-not $process -and (Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue)){throw 'configuration_other_process_running'}
  $active=0
  if($process){$calls=(Invoke-PbxLabCommand $state 'show calls as json')|ConvertFrom-Json;if('row_count' -notin $calls.PSObject.Properties.Name){throw 'configuration_call_state_unknown'};$active=[int]$calls.row_count;if($active -lt 0){throw 'configuration_call_state_unknown'}}
  return [pscustomobject]@{configured=$true;running=[bool]$process;active_calls=$active;profile=$state;process=$process}

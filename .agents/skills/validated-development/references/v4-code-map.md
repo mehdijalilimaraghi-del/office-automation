@@ -1,3 +1,7 @@
+## RC8.5 stale session
+
+TelephonyConfiguration.Get-TelephonyOwnedPbxStatus -> unrelated PID/no-engine recovery; TelephonyStaleSession.Repair-TelephonyStaleSession -> pinned Repair-StaleServiceSession wrapper for old installed StopForUpdate path. Test-TelephonyStaleSession covers ownership and race boundaries; Test-TelephonyConfiguration supplies synthetic private binding. See docs/V4_RC85_STALE_SESSION_20261212.md.
+
 ## RC8.4 automatic offline operation
 
 TelephonyConnection.Test-TelephonyAutomationAvailable -> service pending-Apply gate and desktop Apply controls/request guard. Start-TelephonyServiceWorker starts from local PBX state and logs redacted boot failures; TelephonyServiceConsole distinguishes local startup from server-offline reception. Test-TelephonyConnection covers offline/reconnect; Test-TelephonyServiceRuntime covers cached-profile automation-mode SIP calls. Evidence: docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md.
