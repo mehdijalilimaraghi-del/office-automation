@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+Windows telephony distinguishes durable pairing from recent server reachability via Test-TelephonyAutomationAvailable. Only pending configuration interruption uses that reachability gate; receiver startup remains local and synchronization remains asynchronous. See docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md.
+
+## V5 implementation — 2026-12-12
+
+V5 now has10 sales tables in four additive migrations, including immutable invoice subject/reference/root and permanent acceptance timestamp. SalesDocumentService and TaxOutbox coordinate root-before-document/dispatch locks; profile lock precedes root when fiscal state is involved. Delayed inquiries are generation-checked under the same root lock. PHP TaxJose/TaxApiClient use RS256 and RSA-OAEP-256/A256GCM; no C# product bridge. See docs/V5_IMPLEMENTATION_20261212.md.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+Navigation source review identifies duplicated header/mobile/sidebar definitions and inconsistent state/styles. Proposed shared navigation definition must preserve server authorization and reuse existing icons/components. Proposed V5 consumes existing external parties, tasks/workflows/documents; tax adapter contract remains undecided pending docs.
+
+## Publication handoff — 2026-12-09
 
 Dec9 release uses existing source-master to isolated production build to artifact branch workflow. Additive migrations are destination-extension fax fields and five unit_email tables. Server helper validates artifact54e72db3 and exact reviewed migration bytes, retaining permanent backup/migration/IIS gates.
 

@@ -10,4 +10,5 @@ return [
     CoreServiceProvider::class,
     NotificationServiceProvider::class,
     EmailServiceProvider::class,
+    \App\Modules\Sales\Providers\SalesServiceProvider::class,
 ];

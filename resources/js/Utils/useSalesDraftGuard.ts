@@ -1,0 +1,2 @@
+import {onMounted,onBeforeUnmount} from 'vue';import {router} from '@inertiajs/vue3';
+export function useSalesDraftGuard(dirty:()=>boolean):void {const leave=(e:BeforeUnloadEvent)=>{if(dirty()){e.preventDefault();e.returnValue='';}};let off:(()=>void)|undefined;onMounted(()=>{window.addEventListener('beforeunload',leave);off=router.on('before',event=>{if(event.detail.visit.method==='get'&&dirty()&&!window.confirm('تغییرات ذخیره نشده است. از صفحه خارج می‌شوید؟'))return false;});});onBeforeUnmount(()=>{window.removeEventListener('beforeunload',leave);off?.();});}

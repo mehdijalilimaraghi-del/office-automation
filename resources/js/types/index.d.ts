@@ -10,6 +10,8 @@ export interface User {
 }
 
 export interface AuthAbilities {
+    sales_access?: boolean;
+    sales_tax?: boolean;
     email_access?: boolean;
     tasks_view?: boolean;
     projects_view?: boolean;

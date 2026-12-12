@@ -64,3 +64,5 @@ Schedule::command('reminders:dispatch')
     ->everyMinute()->withoutOverlapping(10);
 
 Schedule::command('email:check')->everyMinute()->withoutOverlapping(10);
+
+Schedule::command('sales:tax-inquire --limit=10')->everyMinute()->withoutOverlapping(20);

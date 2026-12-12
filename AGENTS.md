@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+For offline telephone startup preserve desktop-source=automation, last applied profile/passwords and private pairing. Do not gate incoming reception on HTTP connectivity or conceal a local LAN/engine error as server outage. Preserve active-call/idle-apply and caller-directory privacy guards. See docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md.
+
+## V5 implementation — 2026-12-12
+
+V5 references are owner-approved:correction/cancellation/return. Use InvoiceReferenceService and consistent root locks; never edit a registered invoice in place or revive an accepted parent after later cancellation. Buyer/goods IDs and VAT rate are frozen; returns contain remaining quantities. Preserve permanent reference_accepted_at, request hashes and no-resend semantics; a late inquiry may not overwrite a newer claim. No C# runtime bridge, real send, V5 master or deploy authorization exists. See docs/V5_IMPLEMENTATION_20261212.md.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+Before frontend changes consult docs/UI_NAVIGATION_REVIEW_20261211.md and apply web-design-guidelines when available, preserving project RTL and Material conventions. Review code and actual browser separately; do not infer visual acceptance from source review or Build. Do not implement unsettled V5 commercial/tax policies.
+
+## Publication handoff — 2026-12-09
 
 Dec9 activation: do not reuse RC8 approval helper pinned to fea0d6c2. The reviewed new artifact is54e72db3 from source2c00ec2c; Deploy-20261209-OnServer.ps1 approves only its two reviewed migrations and calls the existing server deployment script. Never equate artifact push with successful activation.
 

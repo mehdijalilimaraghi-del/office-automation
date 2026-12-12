@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+Modem offline operation must retain automation mode and the last applied local profile. Do not equate durable pairing with server reachability or require the standalone button; see docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md. Actual reboot acceptance remains unconfirmed.
+
+## V5 implementation — 2026-12-12
+
+V5 main invoice and referenced correction/cancellation/return paths are implemented in PHP; owner approved all three referenced subjects on2026-12-12. Preserve immutable reference identity, remaining-quantity returns, permanent replacement history, stable fiscal serial/UID, separate approval/registration/buyer states and no blind resend. See docs/V5_IMPLEMENTATION_20261212.md. Post-security full SQL suite:708 tests/5252 assertions pass; Composer audit:0 advisories/0 abandoned packages. No V5 master/deploy or actual tax send.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+V5 planning:owner confirms mixed goods/services and system quotations; invoice/tax integration is proposed pending provider/API documentation. Do not invent tax rules or send real invoices. Use docs/V5_SCOPE_PROPOSAL_20261211.md and the UI review before implementation.
+
+## Publication handoff — 2026-12-09
 
 PublicationDec9: approved application source2c00ec2c, server artifact54e72db3. Preserve exact artifact/hash migration approvals; use tools/Deployment/Deploy-20261209-OnServer.ps1. Artifact delivery is verified, IIS activation/backup/production migration results are not yet observed.
 

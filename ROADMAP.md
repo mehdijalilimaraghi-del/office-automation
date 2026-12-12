@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+V4 maintenance: verify RC8.4 on the modem host with server unavailable during reboot, then server recovery during a call. Preserve automation mode and active-call safety. V5 priorities are unchanged. Evidence: docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md.
+
+## V5 implementation — 2026-12-12
+
+V5 current: commercial/direct-tax/reference implementation and automated security/regression checks are complete locally. Owner approved correction, cancellation and return in V5; these are not deferred to V6. Next gate is owner commercial/printing/real-account acceptance, then separately authorized master/deployment. Preserve V4 RC8.4 reboot acceptance as a separate maintenance check. See docs/V5_IMPLEMENTATION_20261212.md.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+V5 proposed sequence:navigation consistency, shared customer/contact records, activities, opportunities, mixed goods/services quotations, orders/invoice drafts, reviewed tax/provider integration, reports. See docs/V5_SCOPE_PROPOSAL_20261211.md; policy and UI agreement precede code.
+
+## Publication handoff — 2026-12-09
 
 Dec9 approved incoming appendices, fax destination extension and unit IMAP/SMTP increment is delivered to server artifact54e72db3. Next acceptance gate:server activation, real mailbox connection and available physical fax testing; no new product scope is added.
 

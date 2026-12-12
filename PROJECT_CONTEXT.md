@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+Telephone reception must remain available using the last applied local configuration during automation-server outages. Reconnect in the background without requiring standalone mode; apply new configuration only after active calls finish.
+
+## V5 implementation — 2026-12-12
+
+V5 includes direct goods/services invoices plus correction, cancellation and return (owner approved2026-12-12). Reference buyer/goods identity and VAT rates remain fixed; a return contains remaining quantities and full return uses cancellation. Every reference gets its own internal approval and explicit send. Local draft withdrawal is distinct from fiscal cancellation. Registered, internally approved and buyer-accepted are distinct. See docs/V5_IMPLEMENTATION_20261212.md.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+Owner confirms mixed goods/services business; quotations currently manual and should be system-generated. Invoices currently use an online tax-connected service. Adding invoice issuance/integration is under discussion; exact provider, currency, rounding, approval and correction policies are pending.
+
+## Publication handoff — 2026-12-09
 
 Dec9 release includes incoming-letter appendices, outgoing fax destination extension and unit IMAP/SMTP with actual remote deletion. Modem RC8.3 is prepared; activate the matching server first. Email account administration does not grant implicit mailbox-content access.
 

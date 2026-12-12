@@ -17,6 +17,8 @@ return Application::configure(
     ->withMiddleware(function (
         Middleware $middleware
     ): void {
+        $middleware->trimStrings(except: ['tax_key_password']);
+
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);
@@ -32,6 +34,6 @@ return Application::configure(
     ->withExceptions(function (
         Exceptions $exceptions
     ): void {
-        $exceptions->dontFlash(['imap_password', 'smtp_password']);
+        $exceptions->dontFlash(['imap_password', 'smtp_password', 'tax_key_password']);
     })
     ->create();

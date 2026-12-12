@@ -1,0 +1,4 @@
+import type {SalesLine} from '@/types/sales';
+export function previewTotal(lines:SalesLine[],currency:'IRR'|'IRT',rounding:string):bigint|null {
+ try {const div=(n:bigint,d:bigint)=>(n+(rounding==='half_up'?d/2n:0n))/d;let total=0n;for(const line of lines){if(!/^\d{1,4}(\.\d{1,3})?$/.test(line.quantity)||!/^\d{1,12}(\.\d)?$/.test(line.unit_price))return null;const [q,frac='']=line.quantity.split('.');const scaled=BigInt(q)*1000n+BigInt(frac.padEnd(3,'0'));const [p,f='0']=line.unit_price.split('.');if(currency==='IRR'&&line.unit_price.includes('.'))return null;const price=BigInt(p)*(currency==='IRT'?10n:1n)+(currency==='IRT'?BigInt(f):0n);if(scaled<1n||scaled>1000000n||price>100000000000n)return null;const gross=div(price*scaled,1000n);const discount=div(gross*BigInt(line.discount_bps),10000n);const tax=div((gross-discount)*BigInt(line.tax_bps),10000n);total+=gross-discount+tax;}return total;}catch{return null;}
+}

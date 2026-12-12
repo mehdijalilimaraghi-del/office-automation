@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+For offline telephony changes run native Test-TelephonyConnection, Test-TelephonyServiceRuntime (verified EngineDirectory/DspDirectory), Test-ServiceFailureReport and installer lifecycle checks. Use isolated roots/simulated COM; real pre-login reboot/server recovery acceptance is separate. See docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md.
+
+## V5 implementation — 2026-12-12
+
+V5 reproducible checks: php -d memory_limit=512M vendor/bin/phpunit; npm run build; node tests/Frontend/navigation.test.cjs; node tests/Browser/run-sales-workspace.cjs. Run SQL tests sequentially. Browser runner generates synthetic Sales pages against guarded office_automation_test, starts localhost fixture server/isolated Chrome, and retains evidence in TEMP; SALES_TEST_BROWSER can select another Chromium. No real tax account is contacted. Post-security full suite708/5252 passes. Composer audit has0 advisories and0 abandoned packages; committed npm manifests were independently built successfully. See docs/V5_IMPLEMENTATION_20261212.md.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+For navigation work apply installed web-design-guidelines with its bundled pinned rules, plus Persian/RTL and existing project conventions. Source audit is complete; visual/keyboard acceptance and fixes remain pending. Documentation-only increment requires no PHP/Build rerun; do not report those checks as newly executed.
+
+## Publication handoff — 2026-12-09
 
 Dec9 deployment checks:625 SQL Server tests/4551 assertions previously passed for the published code; committed-source production Composer install, TypeScript/Vite build and artifact push succeeded. Test-20261209Approvals.ps1 verifies exact hashes, duplicate-key handling, idempotency and preparation refusal boundaries without production access.
 

@@ -23,6 +23,8 @@ class CartableService
                 'referrals' => $this->referralsQuery($user)->count(),
                 'correspondence_referrals' => $this->correspondenceActionsQuery($user)->count(),
             ],
+            'salesFollowups' => app(\App\Modules\Sales\Services\SalesAccess::class)->ready() ? app(\App\Modules\Sales\Services\SalesAccess::class)->followups($user)->orderBy('next_at')->limit(20)->get(['id','customer_id','title','next_at'])->toArray() : [],
+            'salesApprovals' => app(\App\Modules\Sales\Services\SalesAccess::class)->ready() ? app(\App\Modules\Sales\Services\SalesAccess::class)->pending($user)->latest('submitted_at')->limit(20)->get(['id','kind','subject','total_rial','currency'])->toArray() : [],
             'myTasks' => $this->myTasksQuery($user)
                 ->with(['project', 'department', 'assignee'])
                 ->latest('updated_at')

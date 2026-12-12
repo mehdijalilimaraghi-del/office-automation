@@ -1,4 +1,18 @@
-﻿## Publication handoff — 2026-12-09
+## Automatic offline telephony — 2026-12-12
+
+RC8.4 offline automation increment: service/desktop defer pending configuration interruption while disconnected and retry existing synchronization; cached-profile SIP, reconnect, failure-report and RTL console tests pass. Actual modem-host reboot acceptance remains pending; see docs/V4_RC84_OFFLINE_AUTOMATION_20261212.md. V5 work remains in progress.
+
+## V5 implementation — 2026-12-12
+
+V5 commercial core, PHP tax protocol/outbox, reports and all three owner-approved reference subjects are implemented locally. Post-security full SQL suite708/5252, TypeScript/Vite, independent crypto verification and actual desktop/mobile browser checks pass. Four additive migrations are tested, including protected rollback. Twelve same-major security updates and one required polyfill are installed; fresh Composer audit is clean. Four migrations were applied only to the verified local development database; protected core record counts remained unchanged. No V5 publication or actual tax acceptance claimed. Details: docs/V5_IMPLEMENTATION_20261212.md.
+
+## V5 planning history — superseded by implementation above (2026-12-11)
+
+Owner clarification:tax submission must be direct using official organization SDK/docs, not a paid intermediary. Official page23030/source2.0.32 inspected statically; see docs/TAX_DIRECT_INTEGRATION_REVIEW_20261211.md. No tax API call, real invoice or architecture change performed. Earlier provider-document requests below are superseded by this clarification.
+
+Vercel web-design-guidelines1.1.0 installed and applied to navigation source; findings in docs/UI_NAVIGATION_REVIEW_20261211.md. V5 mixed goods/services and system quotations recorded; invoice provider docs requested. No application/UI change, tax integration or production operation performed.
+
+## Publication handoff — 2026-12-09
 
 PublicationDec9: origin/master2c00ec2c758f47276901621c0f46cbcb704dc952 built successfully and server release-a65fa1c-build2 now54e72db3be846104d871a4775048497fdc7c0a12. Activation helper delivered and tested. No production migration/IIS switch is claimed; elevated server execution remains required. See docs/PUBLICATION_20261209.md.
 

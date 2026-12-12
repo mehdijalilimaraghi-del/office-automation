@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user()?->load('profile'),
                 'abilities' => [
+                    'cartable_view' => $request->user()?->hasPermission('cartable.view') ?? false,
                     'tasks_view' => $request->user()?->hasPermission('tasks.view') ?? false,
                     'correspondence_view' => $request->user()?->hasPermission('correspondence.view') ?? false,
                     'correspondence_create' => $request->user()?->hasPermission('correspondence.create') ?? false,
@@ -56,6 +57,8 @@ class HandleInertiaRequests extends Middleware
                     'telephony_manage' => config('telephony.enabled', false) && $request->user()?->isActive() && $request->user()->hasPermission('settings.manage'),
                     'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(TelephonyAccessService::class)->canEnter($request->user()),
                     'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(FaxAccessService::class)->mayRead($request->user()),
+                    'sales_tax' => $request->user() !== null && app(\App\Modules\Sales\Tax\TaxAccess::class)->allowed($request->user(),'inquire'),
+                    'sales_access' => $request->user() !== null && app(\App\Modules\Sales\Services\SalesAccess::class)->enter($request->user()),
                     'email_access' => $request->user() !== null && app(EmailAccess::class)->enter($request->user()),
                     'settings_manage' => $request->user()?->hasPermission('settings.manage') ?? false,
                     'departments_create' => $request->user()?->hasPermission('departments.create') ?? false,
