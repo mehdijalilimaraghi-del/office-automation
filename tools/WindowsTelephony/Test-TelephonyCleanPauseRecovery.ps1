@@ -12,3 +12,21 @@ foreach($case in @('active','unclean','answered','old-report','stale-status','wr
  if(-not $failed){throw ('Unsafe recovery accepted: '+$case)}
 }
 Write-Output 'PASS: fresh owned zero-call clean pre-answer pause accepted; active calls, unconfirmed cleanup, answered call, older engine report, stale state and unrelated hangup refused. No service stopped.'
+
+foreach($case in @('ready','blocked','pause-race','active','busy','became-busy','changed-instance')){
+ $trial=@{requested=0;reads=0;case=$case;instance=[guid]::NewGuid().ToString('N')}
+ $read={
+  $trial.reads++;$mode=if($trial.case -eq 'blocked'){'error'}elseif($trial.case -eq 'busy'){'busy'}else{'ready'}
+  if($trial.reads -gt 1 -and $trial.case -eq 'pause-race'){$mode='error'}
+  if($trial.reads -gt 1 -and $trial.case -eq 'became-busy'){$mode='busy'}
+  $instance=$trial.instance;if($trial.reads -gt 1 -and $trial.case -eq 'changed-instance'){$instance=[guid]::NewGuid().ToString('N')}
+  [pscustomobject]@{active_calls=$(if($trial.case -eq 'active'){1}else{0});status=[pscustomobject]@{runtime_state=$mode;error_code=$(if($mode -eq 'error'){'service_line_requires_inspection'}else{''});instance_id=$instance;observed_at=[DateTimeOffset]::UtcNow.ToString('o')}}
+ }
+ $pause={$trial.requested++;if($trial.case -in @('pause-race','became-busy','changed-instance')){throw 'Controlled old maintenance failure'}}
+ $failed=$false;$normal=$null;try{$normal=Request-TelephonyRecoveryPause -ReadSnapshot $read -RequestPause $pause}catch{$failed=$true}
+ if($case -eq 'ready' -and ($failed -or -not $normal -or $trial.requested -ne 1)){throw 'Ready receiver did not use normal pause'}
+ if($case -eq 'blocked' -and ($failed -or $normal -or $trial.requested -ne 0)){throw 'Blocked receiver bypassed its evidence path'}
+ if($case -eq 'pause-race' -and ($failed -or $normal -or $trial.requested -ne 1)){throw 'Old cleanup race was not routed to strict evidence recovery'}
+ if($case -in @('active','busy','became-busy','changed-instance') -and -not $failed){throw ('Unsafe ready transition accepted: '+$case)}
+}
+Write-Output 'PASS: ready receiver uses official maintenance; existing/transitioned blocked state requires separate cleanup evidence; active/busy/new instance cannot reach recovery stop.'

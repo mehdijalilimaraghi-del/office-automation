@@ -22,7 +22,7 @@ try{
  $private=[IO.File]::ReadAllText((Join-Path $root 'service.json'))|ConvertFrom-Json
  if($private.owner_sid -ne $identity.User.Value){throw 'Private owner mismatch.'}
  $module=Join-Path $PSScriptRoot 'TelephonyCleanPauseRecovery.psm1'
- if((Get-FileHash -LiteralPath $module).Hash -ne '07F424173612BAFC5B0FFD51A32B54AFB0776C5D4EB46F4772A87D08D26983A8'){throw 'Recovery module hash mismatch.'}
+ if((Get-FileHash -LiteralPath $module).Hash -ne 'F799023252C3D1C48ACB3C66867559F86895A10D2E8A67623F7EA488DC1A31F9'){throw 'Recovery module hash mismatch.'}
  Import-Module $module -Force -DisableNameChecking
  Import-Module (Join-Path $runtime 'TelephonyConfiguration.psm1') -Force -DisableNameChecking
  $lab=Join-Path $root 'PbxLab';$service=Get-Service OfficeAutomationTelephony -ErrorAction Stop
@@ -31,6 +31,23 @@ try{
  else{
   if($service.Status -ne 'Running' -or -not $pbx.running){throw 'Expected running service and owned engine required.'}
   $engine=Get-Process -Id $pbx.process_id -ErrorAction Stop
+  Import-Module (Join-Path $runtime 'TelephonyMaintenance.psm1') -Force -DisableNameChecking
+  $stage='request_safe_pause'
+  $normalPause=Request-TelephonyRecoveryPause -ReadSnapshot {
+   $snapshot=Get-TelephonyPbxStatus -LabRoot $lab
+   if(-not $snapshot.running -or $snapshot.process_id -ne $pbx.process_id){throw 'Engine changed during maintenance.'}
+   [pscustomobject]@{active_calls=$snapshot.active_calls;status=([IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json)}
+  } -RequestPause {Request-TelephonyServiceMaintenance $root}
+  if($normalPause){
+   $stage='normal_pause_acknowledgement'
+   $request=[IO.File]::ReadAllText((Join-Path $root 'maintenance-request.json'))|ConvertFrom-Json
+   $ack=[IO.File]::ReadAllText((Join-Path $root 'maintenance-ack.json'))|ConvertFrom-Json
+   $status=[IO.File]::ReadAllText((Join-Path $root 'service-status.json'))|ConvertFrom-Json
+   $remaining=([DateTimeOffset]::Parse($request.expires_at)-[DateTimeOffset]::UtcNow).TotalSeconds
+   if($request.id -notmatch '\A[a-f0-9]{32}\z' -or $ack.id -ne $request.id -or $ack.state -ne 'ready' -or $request.instance_id -ne $status.instance_id -or $remaining -le 0 -or $remaining -gt 30){throw 'Current maintenance acknowledgement required.'}
+   $again=Get-TelephonyPbxStatus -LabRoot $lab
+   if($again.process_id -ne $pbx.process_id -or $again.active_calls -ne 0){throw 'Engine/call changed after maintenance acknowledgement.'}
+  }else{
   $report=Get-ChildItem -LiteralPath (Join-Path $lab 'calls') -Filter 'modem-bridge-result-*.json' -File | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
   if(-not $report){throw 'Cleanup evidence missing.'}
   $hash=(Get-FileHash -LiteralPath $report.FullName).Hash
@@ -44,6 +61,7 @@ try{
   if($again.process_id -ne $pbx.process_id -or $current.instance_id -ne $status.instance_id -or (Get-FileHash -LiteralPath $report.FullName).Hash -ne $hash){throw 'Runtime changed during inspection.'}
   $stage='final_evidence_check'
   Assert-TelephonyCleanPauseRecovery $current $call.result $again.active_calls ([DateTimeOffset]$engine.StartTime.ToUniversalTime()) ([DateTimeOffset]$report.LastWriteTimeUtc)
+  }
   $stage='normal_service_stop'
   Stop-Service OfficeAutomationTelephony -ErrorAction Stop
   $service.WaitForStatus('Stopped',[timespan]::FromSeconds(60))
