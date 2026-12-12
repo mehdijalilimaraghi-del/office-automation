@@ -21,3 +21,5 @@ for (const g of build(allowed, active('dashboard'), () => true)) {
  assert.ok(g.items.length); for (const i of g.items) assert.ok(i.icon && i.label && i.route);
 }
 console.log('PASS navigation: role filtering, empty groups, missing routes, creation-only permission, active nested pages and consistent icons.');
+
+assert.ok(build({planning_access:true},active('planning.index'),()=>true).flatMap(g=>g.items).some(i=>i.id==='planning'&&i.active&&i.icon==='CalendarDays'));

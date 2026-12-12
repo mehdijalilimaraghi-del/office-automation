@@ -12,6 +12,7 @@ export function buildNavigation(abilities: AbilityMap, current: (pattern: string
     }
     group('work', 'فضای کار', [
         ['dashboard', 'داشبورد', 'LayoutDashboard', 'dashboard', true, ['dashboard']],
+        ['planning', 'برنامه‌ریزی و همکاری', 'CalendarDays', 'planning.index', can('planning_access'), ['planning.*']],
         ['cartable', 'کارتابل', 'Inbox', 'cartable.index', can('cartable_view'), ['cartable.*']],
         ['tasks', 'دستورکارها', 'ListTodo', 'tasks.index', can('tasks_view'), ['tasks.*']],
         ['projects', 'پروژه‌ها', 'FolderKanban', 'projects.index', can('projects_view'), ['projects.*']],

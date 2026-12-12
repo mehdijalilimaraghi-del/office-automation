@@ -2,6 +2,7 @@
 
 use App\Core\Departments\Models\Department;
 use App\Modules\Documents\Services\ArchiveReminderDispatcher;
+use App\Modules\Planning\Services\MeetingReminders;
 use App\Modules\Projects\Actions\EnsureDepartmentProjectSectionAction;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Models\ProjectSection;
@@ -66,3 +67,7 @@ Schedule::command('reminders:dispatch')
 Schedule::command('email:check')->everyMinute()->withoutOverlapping(10);
 
 Schedule::command('sales:tax-inquire --limit=10')->everyMinute()->withoutOverlapping(20);
+
+Schedule::call(fn () => app(MeetingReminders::class)->dispatch())->name('planning:meeting-reminders')->everyMinute()->withoutOverlapping(10);
+
+Schedule::call(fn () => app(\App\Modules\Planning\Services\TaskPlanning::class)->dispatch())->name("planning:recurrences")->everyMinute()->withoutOverlapping(10);

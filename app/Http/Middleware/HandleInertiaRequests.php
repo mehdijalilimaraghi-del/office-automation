@@ -6,6 +6,9 @@ use App\Core\Settings\Services\OrganizationDepartmentRoleService;
 use App\Modules\Documents\Models\DepartmentArchiveSetting;
 use App\Modules\Documents\Services\ArchiveAccessService;
 use App\Modules\Email\Services\EmailAccess;
+use App\Modules\Planning\Services\MeetingAccess;
+use App\Modules\Sales\Services\SalesAccess;
+use App\Modules\Sales\Tax\TaxAccess;
 use App\Modules\Telephony\Services\FaxAccessService;
 use App\Modules\Telephony\Services\TelephonyAccessService;
 use Illuminate\Http\Request;
@@ -57,8 +60,9 @@ class HandleInertiaRequests extends Middleware
                     'telephony_manage' => config('telephony.enabled', false) && $request->user()?->isActive() && $request->user()->hasPermission('settings.manage'),
                     'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(TelephonyAccessService::class)->canEnter($request->user()),
                     'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(FaxAccessService::class)->mayRead($request->user()),
-                    'sales_tax' => $request->user() !== null && app(\App\Modules\Sales\Tax\TaxAccess::class)->allowed($request->user(),'inquire'),
-                    'sales_access' => $request->user() !== null && app(\App\Modules\Sales\Services\SalesAccess::class)->enter($request->user()),
+                    'sales_tax' => $request->user() !== null && app(TaxAccess::class)->allowed($request->user(), 'inquire'),
+                    'planning_access' => $request->user()?->isActive() && app(MeetingAccess::class)->ready(),
+                    'sales_access' => $request->user() !== null && app(SalesAccess::class)->enter($request->user()),
                     'email_access' => $request->user() !== null && app(EmailAccess::class)->enter($request->user()),
                     'settings_manage' => $request->user()?->hasPermission('settings.manage') ?? false,
                     'departments_create' => $request->user()?->hasPermission('departments.create') ?? false,
