@@ -99,7 +99,8 @@ if($Action -in @('StopForUpdate','Remove')){
   $statusFile=Join-Path $state 'service-status.json'
   $status=if(Test-Path -LiteralPath $statusFile){[IO.File]::ReadAllText($statusFile)|ConvertFrom-Json}else{$null}
   if(-not $status -or ([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($status.observed_at)).TotalSeconds -gt 6){throw 'Fresh service state is required before maintenance.'}
-  Request-TelephonyServiceMaintenance $state
+  Import-Module (Join-Path $PSScriptRoot 'TelephonyInstallerMaintenance.psm1') -DisableNameChecking
+  Request-TelephonyInstallerMaintenance $state
   Stop-Service -Name $serviceName;$existing.WaitForStatus('Stopped',[timespan]::FromSeconds(60))
  }
  if($Action -eq 'Remove'){

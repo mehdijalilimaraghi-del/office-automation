@@ -13,7 +13,7 @@ function Read-TelephonyMaintenanceRequest([string]$Root){
   return $request
  }catch{return $null}
 }
-function Request-TelephonyServiceMaintenance([string]$Root){
+function Request-TelephonyServiceMaintenance([string]$Root,[scriptblock]$ObservePending){
  Import-Module (Join-Path $PSScriptRoot 'TelephonyHistory.psm1') -DisableNameChecking
  $status=[IO.File]::ReadAllText((Join-Path $Root 'service-status.json'))|ConvertFrom-Json
  if($status.instance_id -notmatch '\A[a-f0-9]{32}\z'){throw 'Service instance is not ready for a safe pause.'}
@@ -25,7 +25,13 @@ function Request-TelephonyServiceMaintenance([string]$Root){
   while($watch.ElapsedMilliseconds -lt 20000){
    if(Test-Path -LiteralPath $ack){
     $reply=[IO.File]::ReadAllText($ack)|ConvertFrom-Json
-    if($reply.id -eq $request.id){if($reply.state -eq 'ready'){return};throw 'Finish calls and wait for confirmed line cleanup before maintenance.'}
+    if($reply.id -eq $request.id){
+     if($reply.state -eq 'ready'){return}
+     if($reply.state -ne 'busy' -or -not $ObservePending){throw 'Finish calls and wait for confirmed line cleanup before maintenance.'}
+     # A busy reply is not a stop acknowledgement. Keep the bounded request alive
+     # while the caller independently verifies the same idle engine/instance.
+     & $ObservePending
+    }
    }
    Start-Sleep -Milliseconds 100
   }

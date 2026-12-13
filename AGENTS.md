@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+Do not deliver separate maintenance helpers. RC8.9 installer is allowed to wait through transient busy only for bounded independently verified same-engine/same-instance/zero-call state; stop requires matching ready ACK or strict fresh pre-answer configuration-pause cleanup evidence. Do not equate CleanupConfirmed on a user_cancelled report with configuration-pause evidence.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 Owner explicitly requires a SINGLE final EXE installer for Windows modem-host installation/update, with integrated recovery; never ask operators to run separate repair/setup PowerShell files. Preserve existing settings/passwords/history and safety guards. Show actual version and product identity/icon in application and installer. Actual cold boot without Windows sign-in must be manually verified; do not claim it from tests.

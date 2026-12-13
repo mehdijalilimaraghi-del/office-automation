@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+TelephonyInstallerMaintenance composes existing normal request/acknowledgement and strict TelephonyCleanPauseRecovery proof. Optional ObservePending keeps the existing maintenance lease alive through temporary busy; it never grants stop permission. Default callers retain fail-fast behavior. Ownership, current engine, same service instance, active-call and cleanup guards remain mandatory.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 RC8.8 keeps the existing Windows service/PowerShell worker architecture. The verified EXE extracts staged new maintenance logic before preparing the old installation, then uses normal guarded pause/replace/register/resume. Sync metadata is bounded/validated and backed up before fallback; only an existing device-bound profile restores applied revision. WriteThrough + Flush(true) precedes atomic replacement. Product AppUserModelID and window icon separate desktop branding from its internal host process.

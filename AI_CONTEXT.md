@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+RC8.9 installer maintenance is integrated into the single EXE. Busy acknowledgement is observation only; wait bounded for matching ready ACK with same fresh zero-call engine/instance, or require the existing strict current-engine idle-pause cleanup proof. Never reinterpret user_cancelled/answered/unclean reports as an idle configuration pause. No external repair scripts.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 RC8.8 modem startup: malformed Connection/sync-state.json is auxiliary metadata, not permission to reset pairing/accounts. Read bounded shared snapshots, preserve exact corrupt bytes, reconstruct applied revision only from a device/server-bound profile. User requires ONE self-contained EXE installer; no separate before/after repair scripts. New verified staged setup performs preparation; preserve all active-call/maintenance guards.

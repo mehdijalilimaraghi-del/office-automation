@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+Owner RC8.8 install reached new staged StopForUpdate but received a busy maintenance acknowledgement. Later snapshot was ready; latest report was cancelled/user_cancelled/CleanupConfirmed=true, not configuration-pause evidence. RC8.9 keeps bounded requests alive through transient busy only with independent same-engine/instance/fresh zero-call observation; ready ACK remains required. Strict old-worker pause recovery is now integrated, not delivered as another script. Actual installation acceptance remains pending; see docs/V4_RC89_INSTALLER_MAINTENANCE_20261213.md.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 RC8.8 source fix addresses the owner-proven 943-restart loop: Read-TelephonySyncState failed with Invalid JSON primitive. Corrupt metadata recovery, durable atomic writes and bounded sharing-lock retries are implemented; new and legacy service-data migration are covered. Setup uses its own verified new maintenance code; application/installer show real RC8.8 version, own icon and AppUserModelID. Package/native tests and actual modem-host cold-boot acceptance are tracked in docs/V4_RC88_SINGLE_INSTALLER_20261213.md. Do not equate synthetic tests with actual boot acceptance.

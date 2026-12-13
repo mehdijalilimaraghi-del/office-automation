@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+An installer must handle a temporary receiver-cleanup transition internally, while still refusing active calls and unconfirmed line cleanup. Operators receive one EXE; internal diagnostic evidence belongs to the existing installer log, without caller identities or additional user-run tools.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 Windows telephone application installation/upgrades must require one EXE only, retain the chosen installation path, accounts, pairing, recordings and history, register Programs/uninstall, and run reception before Windows sign-in. The installed UI and taskbar must use the product icon/name and actual release version; internal scripts are implementation details, not operator repair steps.

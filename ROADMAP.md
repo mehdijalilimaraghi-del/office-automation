@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+RC8.9 follow-up closes the self-contained upgrade maintenance path. Preserve V4 physical acceptance gate: user installs the one stable EXE, confirms ready reception, then tests cold boot without signing into Windows. Other development-version scope and master/server gates are unchanged.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 RC8.8 maintenance is part of closing physical V4 acceptance: deliver one self-contained replacement EXE, install on the modem host, then verify restart without signing in and incoming reception. Do not introduce user-run repair scripts or new package directories. No master/server deployment is implied.

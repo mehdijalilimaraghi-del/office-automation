@@ -1,3 +1,7 @@
+## RC8.9 installer maintenance
+
+Install-TelephonyService.StopForUpdate -> TelephonyInstallerMaintenance.Request-TelephonyInstallerMaintenance -> normal maintenance with bounded ObservePending + existing Request-TelephonyRecoveryPause/Assert-TelephonyCleanPauseRecovery. Current request/ready ACK or strict current-engine pre-answer configuration pause is mandatory. Source tests:Test-InstallerMaintenance,Test-TelephonyCleanPauseRecovery,Test-TelephonyMaintenanceRace. Build-Installer embeds both internal modules; user receives only the EXE. Report:docs/V4_RC89_INSTALLER_MAINTENANCE_20261213.md.
+
 ## RC8.8 single installer and sync corruption
 
 TelephonyConnection.Read-TelephonySharedBytes/Read-TelephonySyncState -> exact hash-addressed backup + device-bound applied revision fallback; Write-TelephonyPrivateJson -> WriteThrough/Flush(true)/atomic replacement. TelephonyServiceData covers new/existing service migration. Install-TelephonyService.Repair-TelephonyInstallerSyncState is invoked from verified staged setup via WindowsInstall.ServiceAction(root,action,scriptRoot), before old application replacement. No active-call guard is removed.

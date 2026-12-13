@@ -1,3 +1,7 @@
+## RC8.9 integrated maintenance — 2026-12-13
+
+RC8.9 tests: Test-InstallerMaintenance exercises actual busy→ready requester exchange and strict fallback/refusal fixtures, including owner-like cancelled results; Test-TelephonyCleanPauseRecovery and Test-TelephonyMaintenanceRace cover old cleanup transitions. Build and Setup/Test-Installer must use the exact final single EXE before replacing the stable shared artifact. No frontend or database source changed.
+
 ## RC8.8 single installer and startup recovery — 2026-12-13
 
 RC8.8 validation: Test-SyncStateResilience, Test-InstallerSyncRecovery, Test-TelephonyConnection, Test-TelephonyServiceData, Test-ServiceModuleScopes, Test-TelephonyServiceAction; Setup/Test-Installer on the final EXE; Test-TelephonyServiceVisual with -RuntimeDirectory <payload> verifies actual version/icon/AppUserModelID. Test-TelephonyServiceRuntime uses pinned SIP/DSP with simulated modem, not physical boot/line acceptance. No Laravel/Vue source or database change in this maintenance patch.

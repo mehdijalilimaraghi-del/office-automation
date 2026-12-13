@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 $ErrorActionPreference='Stop'
-$setup=Join-Path $PSScriptRoot 'OfficeAutomation-Telephony-Setup-RC8.8.exe'
+$setup=Join-Path $PSScriptRoot 'OfficeAutomation-Telephony-Setup-RC8.9.exe'
 if(-not(Test-Path -LiteralPath $setup)){throw 'Installer is missing from this folder'}
 $recoveryPrepared=$false
 $registration=Get-ItemProperty 'HKLM:\SOFTWARE\OfficeAutomation\Telephony' -ErrorAction SilentlyContinue
@@ -24,5 +24,5 @@ $process=Start-Process -FilePath $setup -Wait -PassThru
 & (Join-Path $PSScriptRoot 'Collect-InstallerLog.ps1') -StartedAfterUtc $started
 if($recoveryPrepared -and $process.ExitCode -eq 0){
  $version=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $registration.InstallRoot 'OfficeAutomation.Telephony.exe')).ProductVersion
- if($version -eq '4.0.0-rc.8.8' -and (Get-Service OfficeAutomationTelephony).Status -eq 'Stopped'){Start-Service OfficeAutomationTelephony -ErrorAction Stop}
+ if($version -eq '4.0.0-rc.8.9' -and (Get-Service OfficeAutomationTelephony).Status -eq 'Stopped'){Start-Service OfficeAutomationTelephony -ErrorAction Stop}
 }
