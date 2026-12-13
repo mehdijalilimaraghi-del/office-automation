@@ -48,3 +48,20 @@ if((Read-PbxLabState (Join-Path $target 'PbxLab')).accounts[0].password -ne $new
 $repaired=Read-PbxLabState (Join-Path $target 'PbxLab');if([IO.Path]::GetFullPath($repaired.call_flow.audio.closed) -ne (Join-Path $target 'PbxLab/sounds/closed.wav')){throw 'Existing service state was not repaired'}
 $fixedHash=(Get-FileHash (Join-Path $target 'PbxLab/lab-state.json')).Hash;Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $serviceSid -SourceLab $sourceLab -SourceConnection $sourceConnection;if((Get-FileHash (Join-Path $target 'PbxLab/lab-state.json')).Hash -ne $fixedHash){throw 'Repeat repair was not idempotent'}
 Write-Output 'PASS: protected service data migration, original-byte preservation, credentials, CurrentUser-to-machine DPAPI, path remap and repeat-upgrade preservation; no service installed.'
+
+$syncFile=Join-Path $target 'Connection/sync-state.json';[IO.File]::WriteAllText($syncFile,'.');$badHash=(Get-FileHash $syncFile).Hash
+$profileBefore=(Get-FileHash (Join-Path $target 'PbxLab/lab-state.json')).Hash;$pairBefore=(Get-FileHash (Join-Path $target 'Connection/connection.json')).Hash
+Initialize-TelephonyServiceData -StateRoot $target -OwnerSid $sid -ServiceSid $serviceSid -SourceLab $sourceLab -SourceConnection $sourceConnection
+$state=[IO.File]::ReadAllText($syncFile)|ConvertFrom-Json
+if($state.pending_revision -or $state.pending_path -or $state.last_contact_at){throw 'Corruption recovery invented pending/contact metadata'}
+if((Get-FileHash (Join-Path $target 'PbxLab/lab-state.json')).Hash -ne $profileBefore -or (Get-FileHash (Join-Path $target 'Connection/connection.json')).Hash -ne $pairBefore){throw 'Corrupt-state upgrade changed applied profile or credentials'}
+$backup=Join-Path ([IO.Path]::GetDirectoryName($syncFile)) ('sync-'+$badHash.ToLowerInvariant()+'.bak');if((Get-FileHash $backup).Hash -ne $badHash){throw 'Upgrade lost original corrupt bytes'}
+'PASS: existing-service upgrade repairs corrupt sync metadata with exact backup and no profile/credential changes.'
+
+$legacySync=Join-Path $sourceConnection 'sync-state.json';[IO.File]::WriteAllText($legacySync,'.');$legacyHash=(Get-FileHash $legacySync).Hash
+$freshTarget=Join-Path $root 'FreshService'
+Initialize-TelephonyServiceData -StateRoot $freshTarget -OwnerSid $sid -ServiceSid $serviceSid -SourceLab $sourceLab -SourceConnection $sourceConnection
+$state=[IO.File]::ReadAllText((Join-Path $freshTarget 'Connection/sync-state.json'))|ConvertFrom-Json
+if($state.pending_revision -or $state.pending_path -or (Get-FileHash $legacySync).Hash -ne $legacyHash){throw 'Legacy migration lost corrupt bytes or invented pending work'}
+if((Read-PbxLabState (Join-Path $freshTarget 'PbxLab')).accounts[0].password -ne $old.accounts[0].password){throw 'Legacy corrupt-state migration reset extension password'}
+'PASS: first legacy-to-service migration also recovers malformed synchronization state and preserves original user files/passwords.'

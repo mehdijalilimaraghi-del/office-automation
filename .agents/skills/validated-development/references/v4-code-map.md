@@ -1,3 +1,9 @@
+## RC8.8 single installer and sync corruption
+
+TelephonyConnection.Read-TelephonySharedBytes/Read-TelephonySyncState -> exact hash-addressed backup + device-bound applied revision fallback; Write-TelephonyPrivateJson -> WriteThrough/Flush(true)/atomic replacement. TelephonyServiceData covers new/existing service migration. Install-TelephonyService.Repair-TelephonyInstallerSyncState is invoked from verified staged setup via WindowsInstall.ServiceAction(root,action,scriptRoot), before old application replacement. No active-call guard is removed.
+
+DesktopFont.SetApplicationIdentity + TelephonyDesktop/TelephonyServiceConsole use product AppUserModelID/window icon and real informational version; Setup/Installer shows the same version with RTL-safe boundaries. Tests: Test-SyncStateResilience, Test-InstallerSyncRecovery, Test-TelephonyServiceAction, Test-TelephonyServiceData, Test-TelephonyServiceVisual. Delivery is one EXE; no separate repair wrapper. Report:docs/V4_RC88_SINGLE_INSTALLER_20261213.md.
+
 ## RC8.6 maintenance cleanup
 
 Ready recovery entry: TelephonyCleanPauseRecovery.Request-TelephonyRecoveryPause -> installed official maintenance request/acknowledgement; bounded old-worker cleanup-race polling routes only to existing strict blocked evidence. Test-TelephonyCleanPauseRecovery includes ready/transient-zero-call-busy/instance transitions and persistent-busy timeout; observation never authorizes stop.

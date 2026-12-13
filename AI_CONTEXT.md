@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+RC8.8 modem startup: malformed Connection/sync-state.json is auxiliary metadata, not permission to reset pairing/accounts. Read bounded shared snapshots, preserve exact corrupt bytes, reconstruct applied revision only from a device/server-bound profile. User requires ONE self-contained EXE installer; no separate before/after repair scripts. New verified staged setup performs preparation; preserve all active-call/maintenance guards.
+
 ## V8–V9 implementation — 2026-12-13
 
 Continue only on development; no master/deploy is authorized. V8 remaining CRM live panel and call→Task UI/API and V9 readiness/security/operations code are implemented and locally verified. Use the V8/V9 maps/reports. Preserve owner npm allowScripts and Jalali0.4.2 changes; originals have an independent temp backup. Owner explicitly approved vue-tsc2→3 on 2026-12-13; vue-tsc3.4.1 is applied, npm audit reports zero vulnerabilities. Preserve unrelated owner manifest/lock edits. Physical modem cold-boot/real-line acceptance remains distinct from native simulation.

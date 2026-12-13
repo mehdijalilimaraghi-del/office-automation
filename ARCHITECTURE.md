@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+RC8.8 keeps the existing Windows service/PowerShell worker architecture. The verified EXE extracts staged new maintenance logic before preparing the old installation, then uses normal guarded pause/replace/register/resume. Sync metadata is bounded/validated and backed up before fallback; only an existing device-bound profile restores applied revision. WriteThrough + Flush(true) precedes atomic replacement. Product AppUserModelID and window icon separate desktop branding from its internal host process.
+
 ## V8–V9 implementation — 2026-12-13
 
 Intelligence uses source ACLs, transactional event/run/integration outboxes, encrypted provider secrets, scoped SLA policies, current permission/revision checks and bounded/idempotent retries. CRM live data is a separate encrypted25-second cache, never general presence; optional capability-negotiated agent reports preserve standalone PBX. Shared TaskTemplateService serves V6/V8. V9 Support/Operations and OperationalReadinessServiceProvider add best-effort scheduler/worker telemetry, redacted readiness, reversible query indexes, guarded local-test recovery and dry-run retention without new permanent service dependencies. Owner-approved vue-tsc3.4.1 replaces vue-tsc2 only in the build toolchain; application framework/API/data architecture is unchanged.

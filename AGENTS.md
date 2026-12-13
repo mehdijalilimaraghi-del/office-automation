@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+Owner explicitly requires a SINGLE final EXE installer for Windows modem-host installation/update, with integrated recovery; never ask operators to run separate repair/setup PowerShell files. Preserve existing settings/passwords/history and safety guards. Show actual version and product identity/icon in application and installer. Actual cold boot without Windows sign-in must be manually verified; do not claim it from tests.
+
 ## V8–V9 implementation — 2026-12-13
 
 Owner requires continuous V8→V9 execution without phase pauses. V8/V9 code and local automated gates are implemented; do not resume stale unfinished lists from historical logs. Owner explicitly approved vue-tsc2→3 on 2026-12-13; the limited upgrade to3.4.1 is applied and npm Audit0. This dependency decision is closed. Preserve owner npm/generated/private changes. Never mark real modem reboot/fax/email/SMS/OIDC/tax/server acceptance complete from mocks or loopback tests. No master/deploy permission is implied. Review docs/V8_IMPLEMENTATION_20261213.md and docs/V9_IMPLEMENTATION_20261213.md before publication.

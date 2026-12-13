@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+RC8.8 source fix addresses the owner-proven 943-restart loop: Read-TelephonySyncState failed with Invalid JSON primitive. Corrupt metadata recovery, durable atomic writes and bounded sharing-lock retries are implemented; new and legacy service-data migration are covered. Setup uses its own verified new maintenance code; application/installer show real RC8.8 version, own icon and AppUserModelID. Package/native tests and actual modem-host cold-boot acceptance are tracked in docs/V4_RC88_SINGLE_INSTALLER_20261213.md. Do not equate synthetic tests with actual boot acceptance.
+
 ## V8–V9 implementation — 2026-12-13
 
 V8/V9 implementation is complete locally; publication/owner acceptance is pending. Full796tests/5960assertions PASS; latest focused51/667 PASS; browser15states PASS including live panel, task dialog and health. TypeScript/Vite PASS, Composer audit0. Owner-approved vue-tsc3.4.1 upgrade removed the remaining three moderate dev-tool findings; current npm Audit0 and TypeScript/Vite PASS. RC8.7 native SIP/CRM and installer update/uninstall preservation tests PASS; package is in ignored artifacts/telephony-4.0.0-rc.8.7. SQL test backup/restore marker/VERIFYONLY/CHECKDB passed. Local development migrations are current with protected counts unchanged. Actual server/physical provider acceptance was not run.

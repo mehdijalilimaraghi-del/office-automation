@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+RC8.8 maintenance is part of closing physical V4 acceptance: deliver one self-contained replacement EXE, install on the modem host, then verify restart without signing in and incoming reception. Do not introduce user-run repair scripts or new package directories. No master/server deployment is implied.
+
 ## V8–V9 implementation — 2026-12-13
 
 V6 and V7 are locally implemented/verified and committed. V8 and V9 code/automated gates are implemented; no new development-version feature remains open in the agreed scope. Final release closure is separate: explicit master/deployment approval and actual acceptance after completed local review/commits. The owner-approved vue-tsc3.4.1 security update is applied with npm Audit0. Do not equate implementation-complete with production acceptance. V8/V9 details and constraints:docs/V8_IMPLEMENTATION_20261213.md,docs/V9_IMPLEMENTATION_20261213.md anddocs/V9_OPERATIONS_RUNBOOK.md.

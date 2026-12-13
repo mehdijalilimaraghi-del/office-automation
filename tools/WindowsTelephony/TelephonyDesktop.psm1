@@ -10,6 +10,7 @@ Import-Module (Join-Path $PSScriptRoot 'TelephonyLineRuntime.psm1') -DisableName
 Import-Module (Join-Path $PSScriptRoot 'TelephonyFaxDispatch.psm1') -DisableNameChecking
 if(-not ('OfficeAutomation.Telephony.DesktopFont' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'DesktopFont.cs') -ReferencedAssemblies System.Drawing}
 [OfficeAutomation.Telephony.DesktopFont]::Load((Join-Path $PSScriptRoot 'Fonts/Vazirmatn-Regular.ttf'))
+[OfficeAutomation.Telephony.DesktopFont]::SetApplicationIdentity('OfficeAutomation.Telephony')
 Import-Module (Join-Path $PSScriptRoot 'TelephonyLocalSettings.psm1') -DisableNameChecking
 $script:Desktop=$null;$script:PairUi=$null
 function Get-TelephonyDesktopMessage([string]$Code) {
@@ -116,7 +117,7 @@ function Request-TelephonyDesktopApply {
 
 function Initialize-TelephonyDesktop {
  [CmdletBinding()]param([Windows.Forms.Form]$Form,[Windows.Forms.TableLayoutPanel]$Layout,[hashtable]$Run,[Windows.Forms.Button]$Start,[Windows.Forms.Button]$Stop,[Windows.Forms.CheckBox]$Consent,[Windows.Forms.Label]$DestinationLabel,[string]$LabRoot,[string]$EngineDirectory,[string]$DataRoot)
- $Form.Text='تلفن سازمانی — نسخه ۴';$Form.Size=[Drawing.Size]::new(860,730);$Form.Font=[OfficeAutomation.Telephony.DesktopFont]::Create(11,[Drawing.FontStyle]::Regular);$Form.BackColor=[Drawing.Color]::FromArgb(248,250,252)
+ $appFile=Join-Path $PSScriptRoot 'OfficeAutomation.Telephony.exe';$appVersion=if(Test-Path -LiteralPath $appFile){[Diagnostics.FileVersionInfo]::GetVersionInfo($appFile).ProductVersion}else{'نسخه توسعه'};$Form.Text='تلفن سازمانی — '+[char]0x200e+$appVersion+[char]0x200e;if(Test-Path -LiteralPath $appFile){$Form.Icon=[Drawing.Icon]::ExtractAssociatedIcon($appFile)};$Form.Size=[Drawing.Size]::new(860,730);$Form.Font=[OfficeAutomation.Telephony.DesktopFont]::Create(11,[Drawing.FontStyle]::Regular);$Form.BackColor=[Drawing.Color]::FromArgb(248,250,252)
  $panel=[Windows.Forms.TableLayoutPanel]::new();$panel.Dock='Fill';$panel.RowCount=2;$panel.ColumnCount=1
  [void]$panel.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,55));[void]$panel.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Percent,100))
  $status=[Windows.Forms.Label]::new();$status.Dock='Fill';$status.Text='در حال بررسی اتصال به اتوماسیون…';$status.ForeColor=[Drawing.Color]::FromArgb(49,46,129)

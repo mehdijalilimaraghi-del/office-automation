@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Text;
 using System.IO;
@@ -8,6 +8,8 @@ namespace OfficeAutomation.Telephony {
   private static readonly PrivateFontCollection Fonts=new PrivateFontCollection();
   private static IntPtr memory=IntPtr.Zero;
   [DllImport("gdi32.dll")] private static extern IntPtr AddFontMemResourceEx(IntPtr data,uint size,IntPtr reserved,ref uint count);
+  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+  public static void SetApplicationIdentity(string appId){Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(appId));}
   public static void Load(string file) {if(Fonts.Families.Length==0)LoadBytes(File.ReadAllBytes(file));}
   public static void LoadEmbedded() {
    if(Fonts.Families.Length>0)return;

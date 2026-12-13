@@ -43,6 +43,41 @@ if($existing){
  $registered=(Get-ItemProperty -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\'+$serviceName)).ImagePath
  if($registered -ne $image){throw 'Existing service image does not match this installation.'}
 }
+function Repair-TelephonyInstallerSyncState([string]$Root){
+ $dataRoot=Join-Path $Root 'Connection';$syncPath=Join-Path $dataRoot 'sync-state.json'
+ if(-not(Test-Path -LiteralPath $syncPath)){return $false}
+ Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
+ $connectionModule=Get-Module TelephonyConnection
+ return (& $connectionModule {
+  param($root,$path)
+  $original=Read-TelephonySharedBytes $path;$digest=Get-TelephonyHash $original
+  $state=Read-TelephonySyncState $root
+  if($state.error_code -ne 'sync_state_recovered' -or -not(Test-Path -LiteralPath (Join-Path $root ('sync-'+$digest+'.bak')))){return $false}
+  if((Get-TelephonyHash (Read-TelephonySharedBytes $path)) -ne $digest){throw 'Synchronization state changed during installer recovery; retry installation.'}
+  Write-TelephonyPrivateJson $path $state
+  return $true
+ } $dataRoot $syncPath)
+}
+# Run preparation from the verified NEW payload. Old installed scripts can fail on
+# corrupted JSON before they reach maintenance, so setup must not delegate to them.
+if($Action -eq 'StopForUpdate' -and $existing -and (Repair-TelephonyInstallerSyncState $state)){
+ $watch=[Diagnostics.Stopwatch]::StartNew();$ready=$false
+ while($watch.ElapsedMilliseconds -lt 90000){
+  $existing.Refresh()
+  if($existing.Status -eq 'Stopped'){
+   $pbx=Get-TelephonyPbxStatus -LabRoot (Join-Path $state 'PbxLab')
+   if(-not $pbx.running){try{Start-Service -Name $serviceName -ErrorAction Stop}catch{$existing.Refresh();if($existing.Status -notin @('Running','StartPending')){throw}}}
+  }
+  $statusPath=Join-Path $state 'service-status.json'
+  try{
+   $status=[IO.File]::ReadAllText($statusPath)|ConvertFrom-Json
+   $age=([DateTimeOffset]::UtcNow-[DateTimeOffset]::Parse($status.observed_at)).TotalSeconds
+   if($age -ge 0 -and $age -lt 6 -and $status.runtime_state -in @('ready','busy')){$ready=$true;break}
+  }catch{}
+  Start-Sleep -Milliseconds 500
+ }
+ if(-not $ready){throw 'Synchronization metadata recovered, but receiver readiness was not confirmed. No call was force-stopped. See service-last-error.json.'}
+}
 $restartFile=Join-Path $state 'update-restart.json'
 if($Action -in @('StopForUpdate','Remove')){
  if(-not $existing){

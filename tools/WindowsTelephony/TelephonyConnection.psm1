@@ -17,7 +17,12 @@ function Resolve-TelephonyConnectionRoot([string]$DataRoot) {
 function Write-TelephonyPrivateJson([string]$Path,$Value) {
  if((Test-Path -LiteralPath $Path) -and (([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) -ne 0)){throw 'connection_storage_redirected'}
  $temporary=$Path+'.'+[guid]::NewGuid().ToString('N')+'.new'
- try{[IO.File]::WriteAllText($temporary,($Value|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false));if(Test-Path -LiteralPath $Path){[IO.File]::Replace($temporary,$Path,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($temporary,$Path)}}finally{if(Test-Path -LiteralPath $temporary){[IO.File]::Delete($temporary)}}
+ try{
+  $bytes=[Text.UTF8Encoding]::new($false).GetBytes(($Value|ConvertTo-Json -Depth 12))
+  $stream=[IO.FileStream]::new($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None,4096,[IO.FileOptions]::WriteThrough)
+  try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+  if(Test-Path -LiteralPath $Path){[IO.File]::Replace($temporary,$Path,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($temporary,$Path)}
+ }finally{if(Test-Path -LiteralPath $temporary){[IO.File]::Delete($temporary)}}
 }
 function Resolve-TelephonyServer([string]$ServerUrl) {
  $uri=$null
@@ -48,10 +53,61 @@ function Read-TelephonyPrivateConnection([string]$Root) {
  if($token -notmatch '\A[a-f0-9]{64}\z' -or [long]$value.device_id -le 0){throw 'invalid_connection_record'}
  return [pscustomobject]@{server=(Resolve-TelephonyServer $value.server_url);device_id=[long]$value.device_id;name=[string]$value.name;token=$token}
 }
+function Read-TelephonySharedBytes([string]$Path) {
+ if(([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'connection_storage_redirected'}
+ $stream=$null
+ for($attempt=0;$attempt -lt 6;$attempt++){
+  try{$stream=[IO.FileStream]::new($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete));break}catch{
+   $cause=$_.Exception;while($cause.InnerException){$cause=$cause.InnerException}
+   if(($cause.HResult -band 0xffff) -notin @(32,33) -or $attempt -eq 5){throw}
+   Start-Sleep -Milliseconds 50
+  }
+ }
+ try{
+  if($stream.Length -gt 1MB){throw 'connection_state_too_large'}
+  $memory=[IO.MemoryStream]::new()
+  try{$buffer=[byte[]]::new(4096);while(($count=$stream.Read($buffer,0,$buffer.Length)) -gt 0){if($memory.Length+$count -gt 1MB){throw 'connection_state_too_large'};$memory.Write($buffer,0,$count)};return ,$memory.ToArray()}finally{$memory.Dispose()}
+ }finally{$stream.Dispose()}
+}
 function Read-TelephonySyncState([string]$Root) {
  $path=Join-Path $Root 'sync-state.json'
- if(Test-Path -LiteralPath $path){return ([IO.File]::ReadAllText($path)|ConvertFrom-Json)}
- return [pscustomobject]@{applied_revision=$null;configuration_revision=$null;pending_revision=$null;pending_path=$null;error_code=$null;last_contact_at=$null}
+ $empty=[pscustomobject]@{applied_revision=$null;configuration_revision=$null;pending_revision=$null;pending_path=$null;error_code=$null;last_contact_at=$null}
+ if(-not(Test-Path -LiteralPath $path)){return $empty}
+ $bytes=Read-TelephonySharedBytes $path
+ $valid=$false
+ try{
+  $text=[Text.UTF8Encoding]::new($false,$true).GetString($bytes).TrimStart([char]0xFEFF)
+  $value=$text|ConvertFrom-Json -ErrorAction Stop
+  $valid=$text.TrimStart().StartsWith('{') -and $value -is [pscustomobject]
+  foreach($field in @('applied_revision','configuration_revision','pending_revision')){if($value.$field -and [string]$value.$field -notmatch '\A[a-f0-9]{64}\z'){$valid=$false}}
+ }catch [System.ArgumentException]{}catch [System.Management.Automation.RuntimeException]{}
+ if($valid){
+  foreach($property in $empty.PSObject.Properties){if($value.PSObject.Properties.Name -notcontains $property.Name){$value|Add-Member -NotePropertyName $property.Name -NotePropertyValue $null}}
+  return $value
+ }
+ # Preserve exact failed bytes before any later synchronization can replace them.
+ # Content-addressed names bound repeated boot retries to one backup per failed snapshot.
+ $backup=Join-Path $Root ('sync-'+(Get-TelephonyHash $bytes)+'.bak')
+ if(-not(Test-Path -LiteralPath $backup)){
+  $temporary=Join-Path $Root ('.sync-'+[guid]::NewGuid().ToString('N')+'.new')
+  try{
+   $stream=[IO.FileStream]::new($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None,4096,[IO.FileOptions]::WriteThrough)
+   try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+   try{[IO.File]::Move($temporary,$backup)}catch [IO.IOException]{if(-not(Test-Path -LiteralPath $backup)){throw}}
+  }finally{if(Test-Path -LiteralPath $temporary){[IO.File]::Delete($temporary)}}
+ }
+ if((Get-TelephonyHash (Read-TelephonySharedBytes $backup)) -ne (Get-TelephonyHash $bytes)){throw 'connection_state_backup_invalid'}
+ $empty.error_code='sync_state_recovered'
+ # Reuse only an already applied profile belonging to this exact paired device/server.
+ # Never reconstruct pending packages, credentials or a successful contact timestamp.
+ try{
+  $profilePath=Join-Path ([IO.Path]::GetDirectoryName($Root.TrimEnd('\'))) 'PbxLab/lab-state.json'
+  $profile=[Text.UTF8Encoding]::new($false,$true).GetString((Read-TelephonySharedBytes $profilePath)).TrimStart([char]0xFEFF)|ConvertFrom-Json -ErrorAction Stop
+  if($profile.configuration_revision -match '\A[a-f0-9]{64}\z' -and $profile.device_binding -eq (Get-TelephonyConnectionBinding -DataRoot $Root)){
+   $empty.applied_revision=[string]$profile.configuration_revision;$empty.configuration_revision=$empty.applied_revision
+  }
+ }catch{}
+ return $empty
 }
 function Invoke-TelephonyHttp($Connection,[string]$Action,[string]$Method,$Body,[string]$OutputPath,[string]$FaxClaim) {
  $uri=[uri]::new($Connection.server,('telephony/agent/'+$Action))

@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+Windows telephone application installation/upgrades must require one EXE only, retain the chosen installation path, accounts, pairing, recordings and history, register Programs/uninstall, and run reception before Windows sign-in. The installed UI and taskbar must use the product icon/name and actual release version; internal scripts are implementation details, not operator repair steps.
+
 ## V8–V9 implementation — 2026-12-13
 
 V8 customer call cards open automatically inside the current workspace, preserving unsaved forms; full profile navigation remains explicit. Visibility is the intersection of current target-extension and customer access. Stable customer-call history does not move after later phone changes; task linking does not grant record/voicemail access. V9 exposes technical diagnostics only to active settings managers, invalidates inactive sessions with existing403 semantics, and provides retention counts without deletion. Human acceptance and actual provider/line behavior remain separate from synthetic tests. Owner approved the limited vue-tsc3.4.1 development-tool upgrade; no business behavior changed.

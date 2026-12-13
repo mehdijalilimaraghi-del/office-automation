@@ -11,3 +11,11 @@ if($result.action -ne 'Install' -or $result.root -ne $root){throw 'Service actio
 $failed=$false;try{[OfficeAutomation.Telephony.WindowsInstall]::ServiceAction($root,'Remove')}catch{$failed=$true;if($_.Exception.Message -notmatch 'Controlled fixture failure'){throw}}
 if(-not $failed){throw 'Service action failure was reported as success'}
 Write-Output 'PASS: installer service-command quoting with Unicode/spaces and real child failure propagation; fixture only, no service registered.'
+
+$staging=Join-Path $root 'verified-staging';[void][IO.Directory]::CreateDirectory($staging)
+[IO.File]::WriteAllText((Join-Path $staging 'Install-TelephonyService.ps1'),$stub,[Text.UTF8Encoding]::new($true))
+[IO.File]::WriteAllText($scriptPath,"throw 'Old installed script must not be used for upgrade preparation'",[Text.UTF8Encoding]::new($true))
+[OfficeAutomation.Telephony.WindowsInstall]::ServiceAction($root,'StopForUpdate',$staging)
+$result=[IO.File]::ReadAllText((Join-Path $root 'received.json'))|ConvertFrom-Json
+if($result.action -ne 'StopForUpdate' -or $result.root -ne $root){throw 'Verified staged maintenance was not used for installed application'}
+'PASS: new staged service installer prepares the existing installation; broken old installer is never invoked.'

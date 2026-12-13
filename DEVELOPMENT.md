@@ -1,3 +1,7 @@
+## RC8.8 single installer and startup recovery — 2026-12-13
+
+RC8.8 validation: Test-SyncStateResilience, Test-InstallerSyncRecovery, Test-TelephonyConnection, Test-TelephonyServiceData, Test-ServiceModuleScopes, Test-TelephonyServiceAction; Setup/Test-Installer on the final EXE; Test-TelephonyServiceVisual with -RuntimeDirectory <payload> verifies actual version/icon/AppUserModelID. Test-TelephonyServiceRuntime uses pinned SIP/DSP with simulated modem, not physical boot/line acceptance. No Laravel/Vue source or database change in this maintenance patch.
+
 ## V8–V9 implementation — 2026-12-13
 
 Run guarded SQL Server tests sequentially. Latest full:php -d memory_limit=512M vendor/phpunit/phpunit/phpunit →796/5960 PASS. Focused after final small checks:51/667 PASS. Owner-approved vue-tsc3.4.1 is required by the updated lock; npm audit reports zero vulnerabilities. npm run build and tests/Browser/run-intelligence-workspace.cjs passed; native caller/CRM/standalone and installer checks use isolated engines/paths. office:readiness --json reports actual PHP runtime; office:retention-report is read-only. office:recovery-drill defaults dry-run and --execute refuses production/remote/non-test DB. Do not run recovery while other test DB work is active. Real operators follow docs/V9_OPERATIONS_RUNBOOK.md; no server activation was performed.

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -7,7 +7,7 @@ using System.Diagnostics;
 [assembly: System.Reflection.AssemblyProduct("Office Automation Telephony")]
 [assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("4.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.8.7")]
+[assembly: System.Reflection.AssemblyInformationalVersion("4.0.0-rc.8.8")]
 namespace OfficeAutomation.Telephony.Desktop {
  internal static class Launcher {
   static string ResolveRuntime() {

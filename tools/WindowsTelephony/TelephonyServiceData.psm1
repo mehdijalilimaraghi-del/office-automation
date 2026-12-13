@@ -42,12 +42,22 @@ function Repair-TelephonyServicePaths([string]$StateRoot,[string]$SourceLab,[str
  $mappings=@{};$mappings[$SourceLab]=Join-Path $StateRoot 'PbxLab';$mappings[$SourceConnection]=Join-Path $StateRoot 'Connection'
  foreach($relative in @('PbxLab/lab-state.json','Connection/sync-state.json')){
   $path=Join-Path $StateRoot $relative;if(-not(Test-Path -LiteralPath $path)){continue};$null=Assert-TelephonyServicePath $path
-  $value=[IO.File]::ReadAllText($path)|ConvertFrom-Json;$before=$value|ConvertTo-Json -Depth 40 -Compress
+  if($relative -eq 'Connection/sync-state.json'){
+   Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
+   $connectionModule=Get-Module TelephonyConnection
+   $value=& $connectionModule {param($root) Read-TelephonySyncState $root} ([IO.Path]::GetDirectoryName($path))
+   $raw=[IO.File]::ReadAllText($path);$before=$null
+   try{$parsed=$raw|ConvertFrom-Json -ErrorAction Stop;if($parsed -is [pscustomobject]){$before=$parsed|ConvertTo-Json -Depth 40 -Compress}}catch{}
+  }else{$value=[IO.File]::ReadAllText($path)|ConvertFrom-Json;$before=$value|ConvertTo-Json -Depth 40 -Compress}
   $value=Convert-TelephonyServicePaths $value $mappings;$after=$value|ConvertTo-Json -Depth 40 -Compress
   if($before -eq $after){continue}
   $backup=$path+'.before-path-repair-'+[guid]::NewGuid().ToString('N');[IO.File]::Copy($path,$backup,$false)
   $temporary=$path+'.'+[guid]::NewGuid().ToString('N')+'.new'
-  try{[IO.File]::WriteAllText($temporary,$after,[Text.UTF8Encoding]::new($false));[IO.File]::Replace($temporary,$path,[Management.Automation.Language.NullString]::Value)}finally{if(Test-Path -LiteralPath $temporary){[IO.File]::Delete($temporary)}}
+  try{
+   $bytes=[Text.UTF8Encoding]::new($false).GetBytes($after);$stream=[IO.FileStream]::new($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None,4096,[IO.FileOptions]::WriteThrough)
+   try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+   [IO.File]::Replace($temporary,$path,[Management.Automation.Language.NullString]::Value)
+  }finally{if(Test-Path -LiteralPath $temporary){[IO.File]::Delete($temporary)}}
  }
 }
 function Initialize-TelephonyServiceData {
@@ -72,9 +82,16 @@ function Initialize-TelephonyServiceData {
  # Rewrite only active configuration pointers. Historical facts and receipts retain exact bytes.
  foreach($file in @((Join-Path $stageLab 'lab-state.json'),(Join-Path $stageConnection 'sync-state.json'))){
   if(-not (Test-Path -LiteralPath $file)){continue}
-  $value=[IO.File]::ReadAllText($file)|ConvertFrom-Json
-  $value=Convert-TelephonyServicePaths $value $mappings
-  [IO.File]::WriteAllText($file,($value|ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
+  if($file -eq (Join-Path $stageConnection 'sync-state.json')){
+   Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
+   $value=& (Get-Module TelephonyConnection) {param($root) Read-TelephonySyncState $root} $stageConnection
+   $value=Convert-TelephonyServicePaths $value $mappings
+   & (Get-Module TelephonyConnection) {param($path,$value) Write-TelephonyPrivateJson $path $value} $file $value
+  }else{
+   $value=[IO.File]::ReadAllText($file)|ConvertFrom-Json
+   $value=Convert-TelephonyServicePaths $value $mappings
+   [IO.File]::WriteAllText($file,($value|ConvertTo-Json -Depth 40),[Text.UTF8Encoding]::new($false))
+  }
  }
  Import-Module (Join-Path $PSScriptRoot 'TelephonyConnection.psm1') -DisableNameChecking
  if(Test-Path -LiteralPath (Join-Path $SourceConnection 'connection.json')){
