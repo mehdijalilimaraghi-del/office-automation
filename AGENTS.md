@@ -1,6 +1,6 @@
 ## V8–V9 implementation — 2026-12-13
 
-Owner requires continuous V8→V9 execution without phase pauses. V8/V9 code and local automated gates are implemented; do not resume stale unfinished lists from historical logs. The only current dependency decision awaiting explicit approval is vue-tsc2→3 per the owner's major-version rule; candidate is tested independently. Preserve owner npm/generated/private changes. Never mark real modem reboot/fax/email/SMS/OIDC/tax/server acceptance complete from mocks or loopback tests. No master/deploy permission is implied. Review docs/V8_IMPLEMENTATION_20261213.md and docs/V9_IMPLEMENTATION_20261213.md before publication.
+Owner requires continuous V8→V9 execution without phase pauses. V8/V9 code and local automated gates are implemented; do not resume stale unfinished lists from historical logs. Owner explicitly approved vue-tsc2→3 on 2026-12-13; the limited upgrade to3.4.1 is applied and npm Audit0. This dependency decision is closed. Preserve owner npm/generated/private changes. Never mark real modem reboot/fax/email/SMS/OIDC/tax/server acceptance complete from mocks or loopback tests. No master/deploy permission is implied. Review docs/V8_IMPLEMENTATION_20261213.md and docs/V9_IMPLEMENTATION_20261213.md before publication.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

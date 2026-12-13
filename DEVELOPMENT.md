@@ -1,6 +1,6 @@
 ## V8–V9 implementation — 2026-12-13
 
-Run guarded SQL Server tests sequentially. Latest full:php -d memory_limit=512M vendor/phpunit/phpunit/phpunit →796/5960 PASS. Focused after final small checks:51/667 PASS. npm run build and tests/Browser/run-intelligence-workspace.cjs passed; native caller/CRM/standalone and installer checks use isolated engines/paths. office:readiness --json reports actual PHP runtime; office:retention-report is read-only. office:recovery-drill defaults dry-run and --execute refuses production/remote/non-test DB. Do not run recovery while other test DB work is active. Real operators follow docs/V9_OPERATIONS_RUNBOOK.md; no server activation was performed.
+Run guarded SQL Server tests sequentially. Latest full:php -d memory_limit=512M vendor/phpunit/phpunit/phpunit →796/5960 PASS. Focused after final small checks:51/667 PASS. Owner-approved vue-tsc3.4.1 is required by the updated lock; npm audit reports zero vulnerabilities. npm run build and tests/Browser/run-intelligence-workspace.cjs passed; native caller/CRM/standalone and installer checks use isolated engines/paths. office:readiness --json reports actual PHP runtime; office:retention-report is read-only. office:recovery-drill defaults dry-run and --execute refuses production/remote/non-test DB. Do not run recovery while other test DB work is active. Real operators follow docs/V9_OPERATIONS_RUNBOOK.md; no server activation was performed.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

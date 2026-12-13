@@ -1,6 +1,6 @@
 # V9 production-readiness implementation — 2026-12-13
 
-Implementation committed locally as26bf3156 (dependenciesd3f23606); production/owner acceptance and the dependency decision below remain explicit gates. No master/server deployment was performed. See V9_OPERATIONS_RUNBOOK.md and V9_SECURITY_REVIEW_20261213.md.
+Implementation committed locally as26bf3156 (dependenciesd3f23606); production/owner acceptance remain explicit gates. The owner approved and received vue-tsc3.4.1 on 2026-12-13; the dependency decision is closed. No master/server deployment was performed. See V9_OPERATIONS_RUNBOOK.md and V9_SECURITY_REVIEW_20261213.md.
 
 ## Delivered
 
@@ -10,7 +10,7 @@ Implementation committed locally as26bf3156 (dependenciesd3f23606); production/o
 - Source/caller/customer queries batched; bounded query-count regression. SQL Server composite indexes for customer-call lookup, source/target chronological calls and extension ownership, repeat/rollback tested without data loss. Existing scoped pagination, exact aggregates, large-file/streaming and background outbox contracts reused.
 - Guarded local synthetic SQL Server backup/restore drill:source office_automation_test on this machine only; COPY_ONLY/CHECKSUM, VERIFYONLY, isolated random temporary restore, row counts, a real inserted synthetic marker and CHECKDB. Only the newly created target and its own source fixture are removed; backup retained. Production and arbitrary targets are refused.
 - Retention report30..3650days is dry-run counts only; no destructive command/scheduled deletion. Financial records/sequences/audit/legal holds require explicit reviewed policy/backup/owner approval.
-- Security scans and release documentation. Safe-range npm fixes removed all critical/high warnings while preserving owner manifest and Jalali lock changes/backups. Three moderate vue-tsc2/minimatch9 dev-tool warnings await explicit owner approval for the separately tested vue-tsc3.4.1 upgrade, as required by the owner's original major-version rule. Candidate Build/Audit0 passed; it was not silently applied. This is the only outstanding implementation decision, not an ordinary phase pause.
+- Security scans and release documentation. Safe-range npm fixes removed all critical/high warnings while preserving owner manifest and Jalali lock changes/backups. The owner subsequently explicitly approved vue-tsc3.4.1; the upgrade removes the three remaining moderate dev-tool warnings. Actual project Audit0/BuildPASS; owner allowScripts/Jalali lock choices remain unstaged and preserved.
 
 ## Actual verification
 
@@ -20,9 +20,9 @@ Implementation committed locally as26bf3156 (dependenciesd3f23606); production/o
 - TypeScript/Vite PASS after safe-range security dependency changes. Browser15states PASS, no runtime exceptions/horizontal overflow, live panel/dismiss/task dialog/driver tabs/health. Isolated candidate vue-tsc3 Build/Audit0 PASS.
 - Native SIP/RTP/Caller ID/CRM integration PASS; optional presence/failure isolation PASS. RC8.7 installer fixed-path install/update/failed-upgrade recovery/uninstall and password/pairing/startup-registration preservation PASS in a separate test hive/path.
 - SQL recovery with one synthetic source user marker PASS:VERIFYONLY/CHECKDB/counts/marker; production_touched=false. Source fixture and temporary restore database cleaned; backup artifact retained.
-- Composer audit0; current npm0critical/0high/3moderate pending the explicit major-toolchain decision. No security scan is called clean when it is not.
+- Composer audit0; after the owner-approved toolchain upgrade current npm0critical/0high/0moderate/0low. No security scan is called clean when it is not.
 - Local development additive210000 index migration and three previously approved older prerequisites were applied only after localhost/machine/database identity checks and protected users/departments/documents/contacts/calls/fax-job counts. Development readiness now has no pending migrations and healthy=true; warnings remain for local upload limits and intentionally uninstalled runtime scheduler/worker. No Production migration or .env edit.
 
 Evidence:%TEMP%/v89-complete-regression.log,v9-session-regression.log,v89-focused-final.log,v89-browser.log,v9-recovery-marker.log,v8-native-crm.log,v8-installer-tests.log,v9-local-readiness-final.json. Browser screenshots:office-intelligence-browser-TAUqbq. Real providers, physical line/fax/scanner/printing, cold boot without interactive login and deployed scheduler/worker/IIS health require actual owner acceptance after separately authorized publication.
 
-Final verification: full796/5960 PASS, final integration suite26/180 PASS after decoded-response bounds hardening, project Build and independent HEAD-manifest npm ci/Build PASS. Final code remains on development; no major toolchain override or publication.
+Final verification: full796/5960 PASS, final integration suite26/180 PASS after decoded-response bounds hardening, project Build and independent HEAD-manifest npm ci/Build PASS. Final code remains on development; the limited major toolchain upgrade is explicitly owner-approved; no publication.

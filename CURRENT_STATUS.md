@@ -1,6 +1,6 @@
 ## V8–V9 implementation — 2026-12-13
 
-V8/V9 implementation is complete locally; publication/owner acceptance is pending. Full796tests/5960assertions PASS; latest focused51/667 PASS; browser15states PASS including live panel, task dialog and health. TypeScript/Vite PASS, Composer audit0. Safe-range npm fixes removed high/critical findings;3moderate dev-tool warnings remain pending the separately tested/asked vue-tsc major upgrade (candidate Audit0/BuildPASS). RC8.7 native SIP/CRM and installer update/uninstall preservation tests PASS; package is in ignored artifacts/telephony-4.0.0-rc.8.7. SQL test backup/restore marker/VERIFYONLY/CHECKDB passed. Local development migrations are current with protected counts unchanged. Actual server/physical provider acceptance was not run.
+V8/V9 implementation is complete locally; publication/owner acceptance is pending. Full796tests/5960assertions PASS; latest focused51/667 PASS; browser15states PASS including live panel, task dialog and health. TypeScript/Vite PASS, Composer audit0. Owner-approved vue-tsc3.4.1 upgrade removed the remaining three moderate dev-tool findings; current npm Audit0 and TypeScript/Vite PASS. RC8.7 native SIP/CRM and installer update/uninstall preservation tests PASS; package is in ignored artifacts/telephony-4.0.0-rc.8.7. SQL test backup/restore marker/VERIFYONLY/CHECKDB passed. Local development migrations are current with protected counts unchanged. Actual server/physical provider acceptance was not run.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

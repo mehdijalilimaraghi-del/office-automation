@@ -21,7 +21,7 @@
         "typescript": "^5.6.3",
         "vite": "^7.0.7",
         "vue": "^3.4.0",
-        "vue-tsc": "^2.0.24"
+        "vue-tsc": "^3.4.1"
     },
     "dependencies": {
         "@fontsource/vazirmatn": "^5.2.6",

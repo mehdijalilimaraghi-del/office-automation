@@ -1,6 +1,6 @@
 # V8/V9 final diff review
 
-Full staged path/content scan and PHP syntax checks completed; all sensitive operation findings are confined to protected new migration rollback methods and the explicitly isolated local-test recovery drill. Manual review covered authorization intersections, provider/state/revision checks, encrypted secrets, OIDC claims, HTTPS/DNS/response bounds, worker scripts and backward-compatible optional agent fields. UI type/build and browser states passed. No secrets/generated binaries/owner npm manifest changes are in the feature stage. Dependency security changes are isolated in d3f23606; owner npm choices remain unstaged. The pending vue-tsc major decision is not silently applied.
+Full staged path/content scan and PHP syntax checks completed; all sensitive operation findings are confined to protected new migration rollback methods and the explicitly isolated local-test recovery drill. Manual review covered authorization intersections, provider/state/revision checks, encrypted secrets, OIDC claims, HTTPS/DNS/response bounds, worker scripts and backward-compatible optional agent fields. UI type/build and browser states passed. No secrets/generated binaries/owner npm manifest changes are in the feature stage. Dependency security changes are isolated in d3f23606; owner npm choices remain unstaged. The owner explicitly approved vue-tsc3.4.1 afterward; the approved toolchain update is separately reviewed, with actual project and staged-manifest Audit0/BuildPASS.
 
 ## Feature files
 

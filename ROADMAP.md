@@ -1,6 +1,6 @@
 ## V8–V9 implementation — 2026-12-13
 
-V6 and V7 are locally implemented/verified and committed. V8 and V9 code/automated gates are implemented; no new development-version feature remains open in the agreed scope. Final release closure is separate: owner decision on the tested vue-tsc major security update, full staged review/commit/publication gates, then explicit master/deployment approval and actual acceptance. Do not equate implementation-complete with production acceptance. V8/V9 details and constraints:docs/V8_IMPLEMENTATION_20261213.md,docs/V9_IMPLEMENTATION_20261213.md anddocs/V9_OPERATIONS_RUNBOOK.md.
+V6 and V7 are locally implemented/verified and committed. V8 and V9 code/automated gates are implemented; no new development-version feature remains open in the agreed scope. Final release closure is separate: explicit master/deployment approval and actual acceptance after completed local review/commits. The owner-approved vue-tsc3.4.1 security update is applied with npm Audit0. Do not equate implementation-complete with production acceptance. V8/V9 details and constraints:docs/V8_IMPLEMENTATION_20261213.md,docs/V9_IMPLEMENTATION_20261213.md anddocs/V9_OPERATIONS_RUNBOOK.md.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

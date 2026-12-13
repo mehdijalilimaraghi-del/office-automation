@@ -1,6 +1,6 @@
 ## V8–V9 implementation — 2026-12-13
 
-Intelligence uses source ACLs, transactional event/run/integration outboxes, encrypted provider secrets, scoped SLA policies, current permission/revision checks and bounded/idempotent retries. CRM live data is a separate encrypted25-second cache, never general presence; optional capability-negotiated agent reports preserve standalone PBX. Shared TaskTemplateService serves V6/V8. V9 Support/Operations and OperationalReadinessServiceProvider add best-effort scheduler/worker telemetry, redacted readiness, reversible query indexes, guarded local-test recovery and dry-run retention without new permanent service dependencies.
+Intelligence uses source ACLs, transactional event/run/integration outboxes, encrypted provider secrets, scoped SLA policies, current permission/revision checks and bounded/idempotent retries. CRM live data is a separate encrypted25-second cache, never general presence; optional capability-negotiated agent reports preserve standalone PBX. Shared TaskTemplateService serves V6/V8. V9 Support/Operations and OperationalReadinessServiceProvider add best-effort scheduler/worker telemetry, redacted readiness, reversible query indexes, guarded local-test recovery and dry-run retention without new permanent service dependencies. Owner-approved vue-tsc3.4.1 replaces vue-tsc2 only in the build toolchain; application framework/API/data architecture is unchanged.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 
