@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-Continue the owner-authorized V6→V7→V8→V9 sequence autonomously on development. V6 is committed as ed06af4d. V7 implementation covers private personnel/resource requests, HR, procurement, inventory/assets and internal chat; local automated verification is complete. Use the per-version code maps and implementation reports before broad searches. Preserve owner npm manifests/scanner/OCR/private files. This authorization does not include master, deployment or destructive production actions.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+Continue only on development; no master/deploy is authorized. V8 remaining CRM live panel and call→Task UI/API and V9 readiness/security/operations code are implemented and locally verified. Use the V8/V9 maps/reports. Preserve owner npm allowScripts and Jalali0.4.2 changes; originals have an independent temp backup. Major vue-tsc2→3 security upgrade is explicitly awaiting owner approval under the owner's major-dependency rule; do not silently apply it. Physical modem cold-boot/real-line acceptance remains distinct from native simulation.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

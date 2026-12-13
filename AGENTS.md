@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-Proceed through the remaining roadmap versions using the owner's authorization for routine best-fit decisions; do not stop at an implementation plan. Before each version, verify/update its compact dependency map and query the existing Graphify graph. Use current design components, separate domain pages, Persian/RTL/accessibility and real browser checks. Keep source ACLs for every report/reference/download; no implicit settings-admin access to HR/chat. Preserve owner dirty files and develop only on development. Master/deployment/destructive actions still require separate authorization. V7 local automated verification is complete; V8/V9 are next and not complete.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+Owner requires continuous V8→V9 execution without phase pauses. V8/V9 code and local automated gates are implemented; do not resume stale unfinished lists from historical logs. The only current dependency decision awaiting explicit approval is vue-tsc2→3 per the owner's major-version rule; candidate is tested independently. Preserve owner npm/generated/private changes. Never mark real modem reboot/fax/email/SMS/OIDC/tax/server acceptance complete from mocks or loopback tests. No master/deploy permission is implied. Review docs/V8_IMPLEMENTATION_20261213.md and docs/V9_IMPLEMENTATION_20261213.md before publication.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

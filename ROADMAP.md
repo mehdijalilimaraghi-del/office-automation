@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-Owner authorized continuous completion in the existing order. V6 core is verified/committed. V7 implementation, full SQL763/5751, focused38/272, builds, browser48 and diff checks are complete locally. Next:V8 source-authorized operational reports, SLA/escalation, auditable event automation, optional integration drivers and PBX↔CRM. Then V9 production/security/performance/reliability work. Owner acceptance and any master/server publication remain separate gates; no version priority is changed. Maps:.agents/skills/validated-development/references/v7-code-map.md, v8-code-map.md and v9-code-map.md.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+V6 and V7 are locally implemented/verified and committed. V8 and V9 code/automated gates are implemented; no new development-version feature remains open in the agreed scope. Final release closure is separate: owner decision on the tested vue-tsc major security update, full staged review/commit/publication gates, then explicit master/deployment approval and actual acceptance. Do not equate implementation-complete with production acceptance. V8/V9 details and constraints:docs/V8_IMPLEMENTATION_20261213.md,docs/V9_IMPLEMENTATION_20261213.md anddocs/V9_OPERATIONS_RUNBOOK.md.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-V7 business rules: employees own their personnel requests and HR view; current HR officers see HR records, while settings administrators do not inherit private HR/chat access. Responsibility units/managers/delegates are explicit. Initial purchase approval differs from actual supplier-order approval; stock approval differs from physical issue; maintenance request completes after service finishes. Supplier identity reuses Core organizations/independent contacts and their existing edit permissions. Leave entitlements are explicitly configured/posted, never invented as statutory defaults. Chat membership and referenced-record permissions are independent. Details:docs/V7_IMPLEMENTATION_20261213.md.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+V8 customer call cards open automatically inside the current workspace, preserving unsaved forms; full profile navigation remains explicit. Visibility is the intersection of current target-extension and customer access. Stable customer-call history does not move after later phone changes; task linking does not grant record/voicemail access. V9 exposes technical diagnostics only to active settings managers, invalidates inactive sessions with existing403 semantics, and provides retention counts without deletion. Human acceptance and actual provider/line behavior remain separate from synthetic tests.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

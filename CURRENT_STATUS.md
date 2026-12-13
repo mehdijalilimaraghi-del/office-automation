@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-V6 core is committed and locally verified. V7 source/UI is implemented: shared approvals and responsibility delegates, encrypted HR/history, leave/attendance, procurement quote/order flow, inventory ledger, asset lifecycle/reminders and private chat/references. Current evidence: full SQL763/5751; final focused38/272; TypeScript/Vite, independent committed-npm build, navigation checks and desktop/mobile browser48 states pass. Final diff checks are clean. Seven additive V7 migrations were applied only to identity-verified local development with protected core counts unchanged. V8/V9 maps are prepared; implementation follows V7 verification. Details:docs/V6_IMPLEMENTATION_20261213.md and docs/V7_IMPLEMENTATION_20261213.md.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+V8/V9 implementation is complete locally; publication/owner acceptance is pending. Full796tests/5960assertions PASS; latest focused51/667 PASS; browser15states PASS including live panel, task dialog and health. TypeScript/Vite PASS, Composer audit0. Safe-range npm fixes removed high/critical findings;3moderate dev-tool warnings remain pending the separately tested/asked vue-tsc major upgrade (candidate Audit0/BuildPASS). RC8.7 native SIP/CRM and installer update/uninstall preservation tests PASS; package is in ignored artifacts/telephony-4.0.0-rc.8.7. SQL test backup/restore marker/VERIFYONLY/CHECKDB passed. Local development migrations are current with protected counts unchanged. Actual server/physical provider acceptance was not run.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

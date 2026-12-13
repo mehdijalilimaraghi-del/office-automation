@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-V7 verification commands: php -d memory_limit=512M vendor/bin/phpunit tests/Feature/Modules/Operations; full vendor/bin/phpunit; npm run build; node tests/Frontend/navigation.test.cjs; node tests/Browser/run-operations-workspace.cjs. Tests use only the guarded local SQL Server test database; browser fixtures are synthetic. Full763/5751, final focused38/272, TypeScript/Vite and48 browser states pass. Seven additive V7 migrations were applied only after local environment/database/SQL-machine identity and protected core-count checks. Populated rollback refuses. Production and real user acceptance are not implied by build/script success.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+Run guarded SQL Server tests sequentially. Latest full:php -d memory_limit=512M vendor/phpunit/phpunit/phpunit →796/5960 PASS. Focused after final small checks:51/667 PASS. npm run build and tests/Browser/run-intelligence-workspace.cjs passed; native caller/CRM/standalone and installer checks use isolated engines/paths. office:readiness --json reports actual PHP runtime; office:retention-report is read-only. office:recovery-drill defaults dry-run and --execute refuses production/remote/non-test DB. Do not run recovery while other test DB work is active. Real operators follow docs/V9_OPERATIONS_RUNBOOK.md; no server activation was performed.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 

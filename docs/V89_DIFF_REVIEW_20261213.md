@@ -1,0 +1,97 @@
+# V8/V9 final diff review
+
+Full staged path/content scan and PHP syntax checks completed; all sensitive operation findings are confined to protected new migration rollback methods and the explicitly isolated local-test recovery drill. Manual review covered authorization intersections, provider/state/revision checks, encrypted secrets, OIDC claims, HTTPS/DNS/response bounds, worker scripts and backward-compatible optional agent fields. UI type/build and browser states passed. No secrets/generated binaries/owner npm manifest changes are in the feature stage. Dependency security changes are isolated in d3f23606; owner npm choices remain unstaged. The pending vue-tsc major decision is not silently applied.
+
+## Feature files
+
+- `.gitignore`
+- `app/Http/Controllers/Auth/AuthenticatedSessionController.php`
+- `app/Http/Controllers/OperationalHealthController.php`
+- `app/Http/Middleware/EnsureActiveUser.php`
+- `app/Http/Middleware/HandleInertiaRequests.php`
+- `app/Http/Middleware/ResponseSecurityHeaders.php`
+- `app/Modules/Intelligence/Contracts/DnsResolver.php`
+- `app/Modules/Intelligence/Http/Controllers/CrmCallsController.php`
+- `app/Modules/Intelligence/Http/Controllers/IdentityController.php`
+- `app/Modules/Intelligence/Http/Controllers/IntegrationsController.php`
+- `app/Modules/Intelligence/Http/Controllers/PoliciesController.php`
+- `app/Modules/Intelligence/Http/Controllers/ReportsController.php`
+- `app/Modules/Intelligence/Models/AutomationEvent.php`
+- `app/Modules/Intelligence/Models/AutomationRule.php`
+- `app/Modules/Intelligence/Models/AutomationRun.php`
+- `app/Modules/Intelligence/Models/CrmCallLink.php`
+- `app/Modules/Intelligence/Models/IdentityLink.php`
+- `app/Modules/Intelligence/Models/IntegrationJob.php`
+- `app/Modules/Intelligence/Models/IntegrationProvider.php`
+- `app/Modules/Intelligence/Models/IntelligenceSetting.php`
+- `app/Modules/Intelligence/Models/SlaCase.php`
+- `app/Modules/Intelligence/Models/SlaPolicy.php`
+- `app/Modules/Intelligence/Providers/IntelligenceServiceProvider.php`
+- `app/Modules/Intelligence/Services/AutomationEvents.php`
+- `app/Modules/Intelligence/Services/AutomationRules.php`
+- `app/Modules/Intelligence/Services/AutomationRunner.php`
+- `app/Modules/Intelligence/Services/CrmCalls.php`
+- `app/Modules/Intelligence/Services/EndpointPolicy.php`
+- `app/Modules/Intelligence/Services/IntegrationDispatcher.php`
+- `app/Modules/Intelligence/Services/IntegrationEmail.php`
+- `app/Modules/Intelligence/Services/IntegrationGateway.php`
+- `app/Modules/Intelligence/Services/IntegrationStorage.php`
+- `app/Modules/Intelligence/Services/LiveCrmCalls.php`
+- `app/Modules/Intelligence/Services/OperationalReports.php`
+- `app/Modules/Intelligence/Services/OrganizationIdentity.php`
+- `app/Modules/Intelligence/Services/SlaService.php`
+- `app/Modules/Intelligence/Services/SourceCatalog.php`
+- `app/Modules/Intelligence/Services/SystemDnsResolver.php`
+- `app/Modules/Intelligence/routes.php`
+- `app/Modules/Planning/Services/TaskPlanning.php`
+- `app/Modules/Sales/Http/Controllers/SalesController.php`
+- `app/Modules/Tasks/Services/TaskTemplateService.php`
+- `app/Modules/Telephony/Http/Controllers/CallRecordController.php`
+- `app/Modules/Telephony/Http/Controllers/DeviceAgentController.php`
+- `app/Modules/Telephony/routes.php`
+- `app/Providers/OperationalReadinessServiceProvider.php`
+- `app/Support/Operations/Readiness.php`
+- `app/Support/Operations/RecoveryDrill.php`
+- `app/Support/Operations/RuntimeHealth.php`
+- `bootstrap/app.php`
+- `bootstrap/providers.php`
+- `database/migrations/2026_12_13_190000_create_intelligence_automation.php`
+- `database/migrations/2026_12_13_200000_create_integration_drivers.php`
+- `database/migrations/2026_12_13_210000_add_production_query_indexes.php`
+- `resources/js/Components/AppNavigation.vue`
+- `resources/js/Components/IntelligenceLayout.vue`
+- `resources/js/Components/LiveCustomerCalls.vue`
+- `resources/js/Layouts/AuthenticatedLayout.vue`
+- `resources/js/Pages/Auth/Login.vue`
+- `resources/js/Pages/Intelligence/Identity.vue`
+- `resources/js/Pages/Intelligence/Integrations.vue`
+- `resources/js/Pages/Intelligence/Reports.vue`
+- `resources/js/Pages/Intelligence/Rules.vue`
+- `resources/js/Pages/Intelligence/Sla.vue`
+- `resources/js/Pages/Sales/CustomerShow.vue`
+- `resources/js/Pages/System/Health.vue`
+- `resources/js/Pages/Telephony/Calls.vue`
+- `resources/js/Utils/navigation.ts`
+- `resources/js/types/index.d.ts`
+- `resources/js/types/intelligence.ts`
+- `routes/console.php`
+- `routes/web.php`
+- `tests/Browser/check-intelligence-workspace.cjs`
+- `tests/Browser/run-intelligence-workspace.cjs`
+- `tests/Browser/sales-fixture-server.cjs`
+- `tests/Feature/Modules/Email/UnitEmailTest.php`
+- `tests/Feature/Modules/Intelligence/ReportsAndAutomationTest.php`
+- `tests/Feature/Modules/Sales/SalesMigrationsTest.php`
+- `tests/Feature/System/OperationalReadinessTest.php`
+- `tools/WindowsTelephony/Install-Telephony-WithReport.ps1`
+- `tools/WindowsTelephony/Invoke-TelephonyOperation.ps1`
+- `tools/WindowsTelephony/Setup/Installer.cs`
+- `tools/WindowsTelephony/Setup/Launcher.cs`
+- `tools/WindowsTelephony/TelephonyConnection.psm1`
+- `tools/WindowsTelephony/TelephonyPresence.psm1`
+- `tools/WindowsTelephony/Test-CallerIdentityNative.ps1`
+- `tools/WindowsTelephony/Test-TelephonyPresence.ps1`
+- `tools/Workers/Invoke-OfficeAutomationWorker.ps1`
+- `tools/Workers/Register-OfficeAutomationWorker.ps1`
+
+Feature code committed as26bf3156 after successful final diff checks. The two whitespace findings in the new browser harness were removed before commit. No owner npm edits were included. Source and artifact privacy were verified; artifact checksum is recorded separately.

@@ -1,8 +1,6 @@
-## V6–V9 execution — 2026-12-13
+## V8–V9 implementation — 2026-12-13
 
-V7 adds app/Modules/Operations using existing ApprovalChainService, Documents, Cartable, Audit, TaskAccess/CreateTask and ReminderDelivery contracts. HR snapshots/private request payloads/chat bodies are encrypted; confidential document inheritance precedes generic creator/access grants. Inventory uses fixed-point thousandths, locked immutable signed ledger and idempotency fingerprints; SQL Server nullable unique keys use filtered indexes. Procurement orders snapshot quotes and reuse the approval engine. Chat uses explicit membership cutoffs, private documents and bounded cursor polling; request/chat notice outboxes retry through the existing scheduler. No new runtime service or package dependency was introduced.
-
-Owner confirms modem software installed, but reception after power-loss/reboot failed (ringing only); no modem-host access currently. Physical automatic-start acceptance remains open and must not be inferred from simulations.
+Intelligence uses source ACLs, transactional event/run/integration outboxes, encrypted provider secrets, scoped SLA policies, current permission/revision checks and bounded/idempotent retries. CRM live data is a separate encrypted25-second cache, never general presence; optional capability-negotiated agent reports preserve standalone PBX. Shared TaskTemplateService serves V6/V8. V9 Support/Operations and OperationalReadinessServiceProvider add best-effort scheduler/worker telemetry, redacted readiness, reversible query indexes, guarded local-test recovery and dry-run retention without new permanent service dependencies.
 
 ## RC8.6 maintenance cleanup — 2026-12-12
 
