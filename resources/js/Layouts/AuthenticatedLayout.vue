@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { playNotificationSound } from '@/Utils/notificationSound';
+import LiveCustomerCalls from '@/Components/LiveCustomerCalls.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
@@ -115,6 +116,7 @@ onUnmounted(() => { desktopQuery?.removeEventListener('change', onDesktopChange)
 </script>
 
 <template>
+    <LiveCustomerCalls />
     <div dir="rtl" class="app-shell min-h-screen">
         <a href="#main-content" class="sr-only fixed right-4 top-4 z-[100] rounded-xl bg-white px-4 py-3 text-indigo-800 shadow-lg focus:not-sr-only">رفتن به محتوای اصلی</a>
         <aside v-if="reminderBanner" :inert="showingNavigationDropdown || undefined" role="status" aria-live="polite" class="fixed inset-x-4 top-20 z-[80] mx-auto max-w-lg rounded-2xl border border-indigo-200 bg-white p-4 shadow-xl"><div class="flex items-start justify-between gap-3"><div><p class="font-bold text-indigo-900">{{ reminderBanner.title }}</p><p class="mt-2 text-sm leading-6 text-slate-700">{{ reminderBanner.message }}</p><button type="button" class="mt-3 inline-block text-sm font-semibold text-indigo-700" @click="openNotification(reminderBanner)">مشاهده و پیگیری</button><button v-if="soundBlocked" type="button" class="ms-4 mt-3 text-xs font-semibold text-slate-600" @click="enableReminderSound">فعال‌کردن صدای اعلان</button></div><button type="button" aria-label="بستن پیام یادآوری" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" @click="reminderBanner = null">بستن</button></div></aside>

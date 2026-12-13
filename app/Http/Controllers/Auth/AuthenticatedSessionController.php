@@ -19,6 +19,7 @@ class AuthenticatedSessionController extends Controller
     public function create(): Response
     {
         return Inertia::render('Auth/Login', [
+            'organizationProviders'=>\Illuminate\Support\Facades\Schema::hasTable('integration_providers')?\App\Modules\Intelligence\Models\IntegrationProvider::where('driver','oidc')->where('is_active',true)->orderBy('name')->get(['id','name']):[],
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
         ]);

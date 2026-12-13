@@ -19,13 +19,21 @@ function ConvertTo-TelephonyPresence($Profile,$Registrations,$Channels) {
  }
  return @($Profile.accounts|ForEach-Object {[ordered]@{number=[string]$_.extension;state=$states[[string]$_.extension]}})
 }
-function Get-TelephonyPresence([string]$LabRoot){
+function ConvertTo-TelephonyCrmCalls($Profile,$Channels){
+ $known=@($Profile.accounts|ForEach-Object {[string]$_.extension});$calls=@()
+ foreach($row in @($Channels.rows)){
+  if(-not $row -or $row.direction -ne 'outbound' -or [string]$row.name -notmatch '^sofia/office_lab/(?:sip:)?([1-9][0-9]{2,5})@'){continue};$target=$Matches[1]
+  if($target -notin $known -or $row.state -in @('CS_HANGUP','CS_REPORTING','CS_DESTROY') -or $row.callstate -notin @('RINGING','EARLY','ACTIVE') -or [string]$row.cid_num -notmatch '^\+?[0-9]{7,20}$' -or [string]$row.uuid -notmatch '^[a-fA-F0-9-]{36}$'){continue}
+  $calls+=@{id=([string]$row.uuid).ToLowerInvariant();extension=$target;number=[string]$row.cid_num;state=$(if($row.callstate -in @('RINGING','EARLY')){'ringing'}else{'active'})};if($calls.Count -ge 100){break}
+ };return $calls
+}
+function Get-TelephonyPresence([string]$LabRoot,[switch]$IncludeCrm){
  $module=Join-Path $PSScriptRoot 'PbxLab.psm1';if(-not (Test-Path -LiteralPath $module)){$module=Join-Path $PSScriptRoot 'PbxLab/PbxLab.psm1'}
  Import-Module $module -DisableNameChecking
  $profile=Read-PbxLabState $LabRoot
  $registrations=Invoke-PbxLabCommand $profile 'show registrations as json'|ConvertFrom-Json
  $channels=Invoke-PbxLabCommand $profile 'show channels as json'|ConvertFrom-Json
  foreach($result in @($registrations,$channels)){if($null -eq $result.row_count -or [int]$result.row_count -ne @($result.rows|Where-Object {$_}).Count){throw 'presence_snapshot_invalid'}}
- [pscustomobject]@{configuration_revision=[string]$profile.configuration_revision;extensions=@(ConvertTo-TelephonyPresence $profile $registrations $channels)}
+ $snapshot=[ordered]@{configuration_revision=[string]$profile.configuration_revision;extensions=@(ConvertTo-TelephonyPresence $profile $registrations $channels)};if($IncludeCrm){$snapshot.crm_calls=@(ConvertTo-TelephonyCrmCalls $profile $channels)};[pscustomobject]$snapshot
 }
-Export-ModuleMember -Function Get-TelephonyPresence,ConvertTo-TelephonyPresence
+Export-ModuleMember -Function Get-TelephonyPresence,ConvertTo-TelephonyPresence,ConvertTo-TelephonyCrmCalls

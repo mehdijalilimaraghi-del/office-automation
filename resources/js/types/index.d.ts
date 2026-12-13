@@ -10,6 +10,8 @@ export interface User {
 }
 
 export interface AuthAbilities {
+    crm_live?:boolean;
+    intelligence_access?:boolean;
     operations_access?: boolean;
     planning_access?: boolean;
     sales_access?: boolean;

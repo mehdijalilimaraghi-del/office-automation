@@ -137,7 +137,7 @@ class SalesController extends Controller
             return $out;
         });
 
-        return Inertia::render('Sales/CustomerShow', ['customer' => $customer->load(['organization', 'contact', 'owner:id,name']), 'activities' => $activities, 'opportunities' => $customer->opportunities()->latest('id')->get(), 'documents' => $customer->documents()->latest('id')->limit(25)->get(), 'users' => $this->staffUsers(), 'currency' => $this->access->configuration()['currency']]);
+        return Inertia::render('Sales/CustomerShow', ['callHistory'=>app(\App\Modules\Intelligence\Services\CrmCalls::class)->history($r->user(),$customer),'customer' => $customer->load(['organization', 'contact', 'owner:id,name']), 'activities' => $activities, 'opportunities' => $customer->opportunities()->latest('id')->get(), 'documents' => $customer->documents()->latest('id')->limit(25)->get(), 'users' => $this->staffUsers(), 'currency' => $this->access->configuration()['currency']]);
     }
 
     public function activity(Request $r, Customer $customer, CreateTaskAction $create, CreateTaskReminderAction $reminders)

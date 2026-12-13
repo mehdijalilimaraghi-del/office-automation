@@ -99,7 +99,7 @@ class DeviceAgentController
         }
 
         return response()->json(['configuration_revision' => $revision, 'configuration_ready' => $revision !== null,
-            'capabilities' => ['call_participants', 'extension_presence']])
+            'capabilities' => ['call_participants', 'extension_presence',...(app(\App\Modules\Intelligence\Services\CrmCalls::class)->enabled()?['crm_live_calls']:[])]])
             ->header('Cache-Control', 'no-store');
     }
 

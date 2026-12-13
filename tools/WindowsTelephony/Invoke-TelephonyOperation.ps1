@@ -8,9 +8,10 @@ $paired=$false;$metadata=$null;$status=$null
 try{
  if($Action -in @('Presence','LocalPresence')){
   Import-Module (Join-Path $PSScriptRoot 'TelephonyPresence.psm1') -DisableNameChecking
-  $snapshot=Get-TelephonyPresence -LabRoot $LabRoot
+  $includeCrm=$false;if($Action -eq 'Presence'){try{$meta=Get-TelephonyConnection -DataRoot $DataRoot;$includeCrm='crm_live_calls' -in @($meta.state.server_capabilities)}catch{}}
+  $snapshot=Get-TelephonyPresence -LabRoot $LabRoot -IncludeCrm:$includeCrm
   if($Action -eq 'LocalPresence'){[pscustomobject]@{success=$true;action=$Action;presence=$snapshot;connection=$null;pbx=$null;error_code=$null};return}
-  & (Get-Module TelephonyConnection) {param($root,$snapshot) $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $root);$null=Invoke-TelephonyHttp $connection 'presence' 'POST' $snapshot $null} $DataRoot $snapshot
+  & (Get-Module TelephonyConnection) {param($root,$snapshot) $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $root);$null=Invoke-TelephonyHttp $connection 'presence' 'POST' @{configuration_revision=$snapshot.configuration_revision;extensions=$snapshot.extensions} $null;if($null -ne $snapshot.PSObject.Properties['crm_calls']){try{$null=Invoke-TelephonyHttp $connection 'crm-calls' 'POST' @{configuration_revision=$snapshot.configuration_revision;calls=@($snapshot.crm_calls)} $null}catch{}}} $DataRoot $snapshot
   [pscustomobject]@{success=$true;action=$Action;connection=$null;pbx=$null;error_code=$null};return
  }
  if($Action -eq 'LocalFaxPrepare'){

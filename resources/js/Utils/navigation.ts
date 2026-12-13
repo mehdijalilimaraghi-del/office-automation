@@ -32,6 +32,9 @@ export function buildNavigation(abilities: AbilityMap, current: (pattern: string
     group('sales', 'مشتریان و فروش', [
         ['sales', 'مشتریان و فروش', 'Handshake', 'sales.index', can('sales_access'), ['sales.*']],
     ]);
+    group('intelligence', 'گزارش و خودکارسازی', [
+        ['intelligence', 'گزارش و خودکارسازی', 'SlidersHorizontal', 'intelligence.index', can('intelligence_access'), ['intelligence.*']],
+    ]);
     group('operations', 'منابع و عملیات', [
         ['operations', 'منابع و عملیات', 'Building2', 'operations.index', can('operations_access'), ['operations.*']],
     ]);
@@ -42,6 +45,7 @@ export function buildNavigation(abilities: AbilityMap, current: (pattern: string
         ['external', 'سازمان‌ها و مخاطبان بیرونی', 'Globe', 'external-parties.index', can('external_parties_view'), ['external-parties.*']],
     ]);
     group('settings', 'تنظیمات', [
+        ['system-health', 'سلامت سامانه', 'Activity', 'system.health', can('settings_manage'), ['system.health']],
         ['organization-settings', 'تنظیمات سازمان', 'Settings', 'settings.organization.edit', can('settings_manage'), ['settings.*']],
         ['custom-fields', 'فیلدهای سفارشی', 'SlidersHorizontal', 'custom-fields.index', can('custom_fields_manage'), ['custom-fields.*']],
         ['telephony-settings', 'تنظیمات تلفن', 'Phone', 'telephony.scenarios', can('telephony_manage'), ['telephony.scenarios', 'telephony.devices.*', 'telephony.fax-settings*', 'telephony.extensions.*']],

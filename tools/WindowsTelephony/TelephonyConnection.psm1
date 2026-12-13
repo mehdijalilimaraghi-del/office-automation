@@ -147,7 +147,7 @@ function Sync-TelephonyAutomation {
  try{
   $connection=Read-TelephonyPrivateConnection $root
   $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code;agent_protocol=3} $null
-  $heartbeat=$response.Content|ConvertFrom-Json;$state|Add-Member -NotePropertyName server_capabilities -NotePropertyValue @($heartbeat.capabilities|Where-Object {$_ -in @('call_participants','extension_presence')}) -Force;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
+  $heartbeat=$response.Content|ConvertFrom-Json;$state|Add-Member -NotePropertyName server_capabilities -NotePropertyValue @($heartbeat.capabilities|Where-Object {$_ -in @('call_participants','extension_presence','crm_live_calls')}) -Force;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_revision_invalid'}
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -ne $state.applied_revision -and ($state.pending_revision -ne $heartbeat.configuration_revision -or -not $state.pending_path -or -not (Test-Path -LiteralPath (Join-Path $state.pending_path 'office-telephony.json')))){
    $pending=Save-TelephonyPendingPackage $connection $root;$state.pending_revision=$pending.revision;$state.pending_path=$pending.path

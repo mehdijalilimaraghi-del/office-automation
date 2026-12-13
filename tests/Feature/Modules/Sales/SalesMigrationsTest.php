@@ -22,7 +22,7 @@ class SalesMigrationsTest extends TestCase
     public function test_empty_sales_schema_rolls_back_and_rebuilds_without_touching_core_records(): void
     {
         $user = User::factory()->create(['name' => 'Core record preserved']);
-        $files = ['2026_12_11_090000_create_sales_workspace', '2026_12_11_100000_create_sales_tax_profiles', '2026_12_11_110000_create_sales_tax_outbox', '2026_12_12_090000_add_referenced_sales_invoices'];
+        $files = ['2026_12_11_090000_create_sales_workspace', '2026_12_11_100000_create_sales_tax_profiles', '2026_12_11_110000_create_sales_tax_outbox', '2026_12_12_090000_add_referenced_sales_invoices', '2026_12_13_190000_create_intelligence_automation','2026_12_13_210000_add_production_query_indexes'];
         foreach (array_reverse($files) as $file) {
             $this->migration($file)->down();
         }

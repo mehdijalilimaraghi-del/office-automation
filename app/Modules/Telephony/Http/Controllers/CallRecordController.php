@@ -21,6 +21,7 @@ class CallRecordController
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:50'],
+            'record_id'=>['nullable','integer','min:1'],
             'direction' => ['nullable', 'in:incoming,outgoing,internal'],
             'result' => ['nullable', 'in:answered,missed,busy,cancelled,failed,abandoned,dialed,voicemail'],
             'from' => ['nullable', 'date_format:Y-m-d'],
@@ -30,6 +31,7 @@ class CallRecordController
         $mailbox = $request->boolean('mailbox');
         $timeZone = config('telephony.timezone');
         $query = $access->scope(CallRecord::query(), $request->user(), $mailbox)
+            ->when($filters['record_id']??null,fn(Builder $query,int $id)=>$query->whereKey($id))
             ->when($mailbox, fn (Builder $query) => $query->whereNotNull('voicemail_path'))
             ->when($filters['direction'] ?? null, fn (Builder $query, string $direction) => $query->where('direction', $direction))
             ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->where('started_at', '>=', CarbonImmutable::parse($from, $timeZone)->startOfDay()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')))
@@ -54,7 +56,14 @@ class CallRecordController
         $records = $query->orderByDesc('started_at')->orderByDesc('id')->paginate(25)->withQueryString();
         $audioIds = $access->scope(CallRecord::query()->whereIn('id', $records->pluck('id'))->whereNotNull('voicemail_path'), $request->user(), true)->pluck('id')->all();
         $records->getCollection()->load('participants');
+        $crm=app(\App\Modules\Intelligence\Services\CrmCalls::class)->projection($request->user(),$records->getCollection());
+        $taskLinks=app(\App\Modules\Intelligence\Services\CrmCalls::class)->enabled()?\App\Modules\Intelligence\Models\CrmCallLink::whereIn('call_id',$records->pluck('id'))->get()->keyBy('call_id'):collect();
+        $linkedTasks=\App\Modules\Tasks\Models\Task::whereIn('id',$taskLinks->pluck('task_id')->filter()->all())->get()->filter(fn($task)=>\Illuminate\Support\Facades\Gate::forUser($request->user())->allows('view',$task))->keyBy('id');
+        $canLinkTask=app(\App\Modules\Intelligence\Services\CrmCalls::class)->enabled()&&$request->user()->hasPermission('tasks.update');
         $records->through(fn (CallRecord $record) => [
+            'linked_task'=>isset($linkedTasks[$taskLinks[$record->id]->task_id??0])?$linkedTasks[$taskLinks[$record->id]->task_id]->only(['id','title']):null,
+            'can_link_task'=>$canLinkTask,
+            'customer'=>$crm[$record->id]??null,
             'id' => $record->id, 'direction' => $record->direction, 'result' => $record->result,
             'source_extension' => $record->source_extension, 'target_extension' => $record->target_extension,
             'caller_number' => $record->caller_number, 'dialed_number' => $record->dialed_number,

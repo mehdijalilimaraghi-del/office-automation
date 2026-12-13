@@ -21,10 +21,12 @@ foreach($gateway in $(if($ExpiredDirectory){@($true)}else{@($true,$false)})){
   while(-not $seen.IsSet -and -not $receiver.IsCompleted -and $watch.ElapsedMilliseconds -lt 8000){$sip.ReceiveAudio([byte[]](255)*160);$null=$sip.TransmitAudio(160);Start-Sleep -Milliseconds 20}
   if($receiver.IsFaulted){throw $receiver.Exception}
   $presenceWatch=[Diagnostics.Stopwatch]::StartNew()
-  do{$sip.ReceiveAudio([byte[]](255)*160);$null=$sip.TransmitAudio(160);$presence=Get-TelephonyPresence -LabRoot $root;if(@($presence.extensions|Where-Object {$_.number -eq '1002' -and $_.state -eq 'busy'}).Count){break};Start-Sleep -Milliseconds 100}while($presenceWatch.ElapsedMilliseconds -lt 2500)
+  do{$sip.ReceiveAudio([byte[]](255)*160);$null=$sip.TransmitAudio(160);$presence=Get-TelephonyPresence -LabRoot $root -IncludeCrm;if(@($presence.extensions|Where-Object {$_.number -eq '1002' -and $_.state -eq 'busy'}).Count){break};Start-Sleep -Milliseconds 100}while($presenceWatch.ElapsedMilliseconds -lt 2500)
   if(@($presence.extensions|Where-Object {$_.number -eq '1002' -and $_.state -eq 'busy'}).Count -ne 1){$debugChannels=Invoke-PbxLabCommand $state 'show channels as json'|ConvertFrom-Json;$debugChannels.rows|Select-Object name,state,callstate,direction|ConvertTo-Json -Compress|Write-Output; $presence.extensions|ConvertTo-Json -Compress|Write-Output}
   if(@($presence.extensions|Where-Object {$_.number -eq '1002' -and $_.state -eq 'busy'}).Count -ne 1){throw 'Native answered recipient was not shown as busy'}
   if(@($presence.extensions|Where-Object {$_.number -notin @('1001','1002')}).Count){throw 'A helper identity leaked into presence'}
+  if($gateway -and @($presence.crm_calls|Where-Object {$_.extension -eq '1002' -and $_.number -eq $displayNumber}).Count -ne 1){throw 'Native external caller did not reach isolated CRM projection'}
+  if(-not $gateway -and @($presence.crm_calls).Count){throw 'Internal caller leaked into CRM projection'}
   $sip.Dispose();$sip=$null
   if(-not $receiver.Wait(5000) -or -not $seen.IsSet){throw 'Recipient did not confirm caller identity'}
   $receiver.Result

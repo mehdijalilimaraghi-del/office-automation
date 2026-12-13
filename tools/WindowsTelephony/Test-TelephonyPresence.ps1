@@ -25,3 +25,8 @@ foreach($action in @('Presence','LocalPresence')){
  if($result.success -or $result.error_code -ne 'presence_unavailable' -or (Get-FileHash -LiteralPath $statePath).Hash -ne $before){throw 'Optional presence changed unrelated connection state'}
 }
 'PASS: both actual optional-presence worker failure paths preserve connection/configuration state.'
+
+$crmChannels=[pscustomobject]@{rows=@(@{uuid='11111111-1111-4111-8111-111111111111';name='sofia/office_lab/1002@127.0.0.1';direction='outbound';callstate='RINGING';state='CS_ROUTING';cid_num='989360000001'},@{uuid='22222222-2222-4222-8222-222222222222';name='sofia/office_lab/1001@127.0.0.1';direction='outbound';callstate='ACTIVE';state='CS_EXECUTE';cid_num='1002'})}
+$crm=@(ConvertTo-TelephonyCrmCalls $profile $crmChannels);if($crm.Count -ne 1 -or $crm[0].number -ne '989360000001' -or $crm[0].extension -ne '1002'){throw 'CRM projection must include only external recipient legs'}
+$crmChannels.rows[0].state='CS_HANGUP';if(@(ConvertTo-TelephonyCrmCalls $profile $crmChannels).Count){throw 'Ended CRM leg leaked'}
+'CRM live projection PASS'

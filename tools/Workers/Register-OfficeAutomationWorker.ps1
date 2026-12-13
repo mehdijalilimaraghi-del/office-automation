@@ -1,0 +1,7 @@
+[CmdletBinding(SupportsShouldProcess=$true)]
+param([Parameter(Mandatory)][string]$ApplicationPath,[Parameter(Mandatory)][string]$PhpPath,[Parameter(Mandatory)][string]$LogPath,[string]$TaskName='OfficeAutomation Queue Worker')
+$ErrorActionPreference='Stop'
+$principal=[Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent();if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Run in an elevated PowerShell session.'}
+$application=(Resolve-Path -LiteralPath $ApplicationPath).Path;$php=(Resolve-Path -LiteralPath $PhpPath).Path;$script=Join-Path $PSScriptRoot 'Invoke-OfficeAutomationWorker.ps1'
+foreach($value in @($application,$php,$LogPath,$script)){if($value -match '["\r\n]'){throw 'Invalid path characters.'}}
+if($PSCmdlet.ShouldProcess($TaskName,'Register boot-time queue supervisor')){$arguments='-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "'+$script+'" -ApplicationPath "'+$application+'" -PhpPath "'+$php+'" -LogPath "'+$LogPath+'"';$action=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments;$trigger=New-ScheduledTaskTrigger -AtStartup;$user=New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest;$settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1);Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $user -Settings $settings -Force|Out-Null}

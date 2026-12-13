@@ -1,0 +1,1 @@
+require('./run-workspace.cjs').run({name:'intelligence',dirVariable:'OFFICE_INTELLIGENCE_UI_DIR',originVariable:'OFFICE_INTELLIGENCE_UI_ORIGIN',suite:'tests/Feature/Modules/Intelligence',checker:'check-intelligence-workspace.cjs'});

@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user()?->load('profile'),
                 'abilities' => [
+                    'crm_live'=> $request->user()!==null && app(\App\Modules\Intelligence\Services\CrmCalls::class)->enabled() && app(\App\Modules\Sales\Services\SalesAccess::class)->staff($request->user()),
                     'cartable_view' => $request->user()?->hasPermission('cartable.view') ?? false,
                     'tasks_view' => $request->user()?->hasPermission('tasks.view') ?? false,
                     'correspondence_view' => $request->user()?->hasPermission('correspondence.view') ?? false,
@@ -62,6 +63,7 @@ class HandleInertiaRequests extends Middleware
                     'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(TelephonyAccessService::class)->canEnter($request->user()),
                     'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(FaxAccessService::class)->mayRead($request->user()),
                     'sales_tax' => $request->user() !== null && app(TaxAccess::class)->allowed($request->user(), 'inquire'),
+                    'intelligence_access'=>$request->user()?->isActive()&&\Illuminate\Support\Facades\Schema::hasTable('intelligence_settings'),
                     'operations_access' => $request->user() !== null && app(OperationsAccess::class)->enter($request->user()),
                     'planning_access' => $request->user()?->isActive() && app(MeetingAccess::class)->ready(),
                     'sales_access' => $request->user() !== null && app(SalesAccess::class)->enter($request->user()),

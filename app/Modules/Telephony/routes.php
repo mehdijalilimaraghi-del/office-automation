@@ -60,6 +60,7 @@ Route::middleware([EnsureTelephonyEnabled::class, 'throttle:12,1'])
     ->post('/telephony/agent/pair', [DeviceAgentController::class, 'pair'])->name('telephony.agent.pair');
 Route::middleware([EnsureTelephonyEnabled::class, AuthenticateTelephonyDevice::class, 'throttle:120,1'])
     ->prefix('telephony/agent')->name('telephony.agent.')->group(function (): void {
+        Route::post('/crm-calls',[\App\Modules\Intelligence\Http\Controllers\CrmCallsController::class,'report'])->name('crm-calls');
         Route::post('/presence', [\App\Modules\Telephony\Http\Controllers\PresenceController::class, 'report'])->name('presence');
         Route::post('/heartbeat', [DeviceAgentController::class, 'heartbeat'])->name('heartbeat');
         Route::get('/caller-directory', [DeviceAgentController::class, 'callerDirectory'])->name('caller-directory');

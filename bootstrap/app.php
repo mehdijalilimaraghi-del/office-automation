@@ -17,9 +17,11 @@ return Application::configure(
     ->withMiddleware(function (
         Middleware $middleware
     ): void {
-        $middleware->trimStrings(except: ['tax_key_password']);
+        $middleware->trimStrings(except: ['tax_key_password','imap_password','smtp_password','bearer_token','client_secret']);
 
         $middleware->web(append: [
+            \App\Http\Middleware\EnsureActiveUser::class,
+            \App\Http\Middleware\ResponseSecurityHeaders::class,
             HandleInertiaRequests::class,
         ]);
 
@@ -34,6 +36,6 @@ return Application::configure(
     ->withExceptions(function (
         Exceptions $exceptions
     ): void {
-        $exceptions->dontFlash(['imap_password', 'smtp_password', 'tax_key_password']);
+        $exceptions->dontFlash(['imap_password', 'smtp_password', 'tax_key_password','bearer_token','client_secret']);
     })
     ->create();

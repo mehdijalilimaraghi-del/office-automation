@@ -5,8 +5,8 @@ namespace App\Modules\Planning\Services;
 use App\Core\Audit\Services\AuditService;
 use App\Models\User;
 use App\Modules\Planning\Models\TaskRecurrence;
-use App\Modules\Tasks\Actions\CreateTaskAction;
 use App\Modules\Tasks\Models\Task;
+use App\Modules\Tasks\Services\TaskTemplateService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -54,16 +54,7 @@ final class TaskPlanning
         if (! empty($v['until_date']) && $v['until_date'] < $at->format('Y-m-d')) {
             throw ValidationException::withMessages(['until_date' => 'پایان تکرار نباید پیش از شروع آن باشد.']);
         }
-        $snapshot = $task->only(['title', 'description', 'project_id', 'section_id', 'department_id', 'assignee_id', 'priority', 'external_organization_id', 'external_department_id']);
-        $snapshot['custom_fields'] = $task->customFieldValues()->with('field')->get()->mapWithKeys(fn ($value) => [$value->field->key => $value->value])->all();
-        $snapshot['duration_days'] = $task->start_date && $task->due_date ? max(0, (int) $task->start_date->diffInDays($task->due_date, false)) : 0;
-        if ($task->section_id && $task->assignee_id) {
-            $section = $task->section()->with('department')->first();
-            if ($section && $section->department && (int) $section->department->manager_id !== (int) $task->assignee_id) {
-                $snapshot['delegate_to_employee'] = true;
-                $snapshot['delegate_assignee_id'] = $task->assignee_id;
-            }
-        }
+        $snapshot = app(TaskTemplateService::class)->snapshot($u, $task);
 
         return DB::transaction(function () use ($u, $task, $v, $at, $snapshot) {
             $locked = User::whereKey($u->id)->lockForUpdate()->firstOrFail();
@@ -129,15 +120,7 @@ final class TaskPlanning
                     if (DB::table('planning_occurrences')->where('recurrence_id', $r->id)->where('occurrence_at', $at)->exists()) {
                         return 0;
                     }
-                    $data = $r->snapshot;
-                    $assignee = User::find($data['delegate_assignee_id'] ?? $data['assignee_id']);
-                    if ($assignee && ! $assignee->isActive()) {
-                        throw ValidationException::withMessages(['assignee_id' => 'مسئول الگو غیرفعال است.']);
-                    }
-                    $data['start_date'] = $date;
-                    $data['due_date'] = $at->setTimezone('Asia/Tehran')->addDays($data['duration_days'])->format('Y-m-d');
-                    unset($data['duration_days']);
-                    $task = app(CreateTaskAction::class)->execute($data, $u);
+                    $task = app(TaskTemplateService::class)->create($u, $template, $r->snapshot, $at);
                     DB::table('planning_occurrences')->insert(['recurrence_id' => $r->id, 'task_id' => $task->id, 'occurrence_at' => $at, 'created_at' => now()]);
                     $next = $this->advance($r, $at);
                     for ($i = 0; $next->isPast() && $i < 3660; $i++) {
@@ -151,10 +134,10 @@ final class TaskPlanning
                     return 1;
                 });
             } catch (\InvalidArgumentException|ValidationException $e) {
-                TaskRecurrence::whereKey($item->id)->where('revision',$item->revision)->where('is_active',true)->update(['is_active' => false, 'paused_reason' => 'template_invalid', 'revision' => DB::raw('revision + 1')]);
+                TaskRecurrence::whereKey($item->id)->where('revision', $item->revision)->where('is_active', true)->update(['is_active' => false, 'paused_reason' => 'template_invalid', 'revision' => DB::raw('revision + 1')]);
             }
         }
 
-return $created;
+        return $created;
     }
 }

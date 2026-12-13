@@ -240,3 +240,5 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+Route::get('/system/health',\App\Http\Controllers\OperationalHealthController::class)->middleware(['auth','verified','throttle:10,1'])->name('system.health');

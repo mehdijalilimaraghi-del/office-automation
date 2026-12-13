@@ -202,6 +202,7 @@ class UnitEmailTest extends TestCase
         $this->manager->update(['status' => 'inactive']);
         $this->actingAs($this->manager)->getJson($url)->assertForbidden();
         $this->manager->update(['status' => 'active']);
+        $this->actingAs($this->manager); // Reactivation does not restore an invalidated session.
         $this->unit->update(['is_active' => false]);
         $this->getJson($url)->assertForbidden();
         $this->unit->update(['is_active' => true]);

@@ -9,6 +9,7 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 defineProps<{
+    organizationProviders?:Array<{id:number;name:string}>;
     canResetPassword?: boolean;
     status?: string;
 }>();
@@ -34,7 +35,7 @@ const submit = () => {
     <GuestLayout>
         <Head title="ورود به سامانه" />
 
-        <div class="space-y-8">
+        <div class="space-y-8"><div v-if="organizationProviders?.length" class="space-y-3"><a v-for="provider in organizationProviders" :key="provider.id" :href="route('intelligence.identity.start',provider.id)" class="flex min-h-11 items-center justify-center rounded-xl border border-indigo-200 px-4 py-3 font-semibold text-indigo-700">ورود سازمانی با {{provider.name}}</a></div>
             <div class="space-y-3 text-center">
                 <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-sm">
                     <svg
