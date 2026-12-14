@@ -1,3 +1,7 @@
+## Approved publication — 2026-12-14
+
+Owner authorized V5–V9 publication on2026-12-14. Release gates: source review, SQL Server regression, locked clean-worktree production build/audit, fast-forward master, artifact push, exact migration approvals/backup/IIS activation, runtime scheduler/worker checks and human acceptance. No unrelated feature scope is added.
+
 ## RC8.9 integrated maintenance — 2026-12-13
 
 RC8.9 follow-up closes the self-contained upgrade maintenance path. Preserve V4 physical acceptance gate: user installs the one stable EXE, confirms ready reception, then tests cold boot without signing into Windows. Other development-version scope and master/server gates are unchanged.

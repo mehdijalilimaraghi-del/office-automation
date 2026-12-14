@@ -1,3 +1,7 @@
+## Approved publication — 2026-12-14
+
+Use the existing development-PC deploy.ps1 after authorization. On2026-12-14 it was backed up and hardened to refuse dirty artifact changes rather than reset/clean, use npm ci plus audit/lock verification, retain a managed Codex build worktree and restrict recursive staging cleanup to its verified temp prefix. Exact full-suite/build/audit outcomes are in docs/RELEASE_20261214.md; server activation uses explicit C:\PHP84\php.exe and existing guarded script.
+
 ## RC8.9 integrated maintenance — 2026-12-13
 
 RC8.9 tests: Test-InstallerMaintenance exercises actual busy→ready requester exchange and strict fallback/refusal fixtures, including owner-like cancelled results; Test-TelephonyCleanPauseRecovery and Test-TelephonyMaintenanceRace cover old cleanup transitions. Build and Setup/Test-Installer must use the exact final single EXE before replacing the stable shared artifact. No frontend or database source changed.

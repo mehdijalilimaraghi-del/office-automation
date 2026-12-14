@@ -1,3 +1,7 @@
+## Approved publication — 2026-12-14
+
+The owner explicitly approved current master/server transfer on2026-12-14; do not ask for that same approval again. Preserve owner changes and fast-forward destination history only after review/QA. Keep server migration allowlist scoped to exact reviewed bytes and artifact commit; require backup verification through the existing script. Remote administrative access is not assumed, and artifact push must not be reported as verified activation.
+
 ## RC8.9 integrated maintenance — 2026-12-13
 
 Do not deliver separate maintenance helpers. RC8.9 installer is allowed to wait through transient busy only for bounded independently verified same-engine/same-instance/zero-call state; stop requires matching ready ACK or strict fresh pre-answer configuration-pause cleanup evidence. Do not equate CleanupConfirmed on a user_cancelled report with configuration-pause evidence.

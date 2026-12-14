@@ -1,3 +1,7 @@
+## Approved publication — 2026-12-14
+
+RC8.9 modem installer acceptance was confirmed by the owner; cold boot/fax acceptance remains distinct. The approved V5–V9 source is17 commits ahead of origin/master2c00ec2c, with16 new migrations. Server artifact baseline54e72db3. Publication is in progress, not yet activation-success. See docs/RELEASE_20261214.md for reviewed scope/evidence and exact artifact identity after build.
+
 ## RC8.9 integrated maintenance — 2026-12-13
 
 Owner RC8.8 install reached new staged StopForUpdate but received a busy maintenance acknowledgement. Later snapshot was ready; latest report was cancelled/user_cancelled/CleanupConfirmed=true, not configuration-pause evidence. RC8.9 keeps bounded requests alive through transient busy only with independent same-engine/instance/fresh zero-call observation; ready ACK remains required. Strict old-worker pause recovery is now integrated, not delivered as another script. Actual installation acceptance remains pending; see docs/V4_RC89_INSTALLER_MAINTENANCE_20261213.md.

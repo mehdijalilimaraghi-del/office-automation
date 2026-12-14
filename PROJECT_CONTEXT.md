@@ -1,3 +1,7 @@
+## Approved publication — 2026-12-14
+
+V5–V9 modules are being delivered together because the approved source branch contains the completed commercial, planning, operations and intelligence work. Configuration of real email/tax/external providers and physical-line/fax/cold-boot acceptance remains organization-specific; publication alone does not establish those outcomes.
+
 ## RC8.9 integrated maintenance — 2026-12-13
 
 An installer must handle a temporary receiver-cleanup transition internally, while still refusing active calls and unconfirmed line cleanup. Operators receive one EXE; internal diagnostic evidence belongs to the existing installer log, without caller identities or additional user-run tools.

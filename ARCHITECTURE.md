@@ -1,3 +1,7 @@
+## Approved publication — 2026-12-14
+
+Publication retains the existing clean source-commit worktree -> Composer production install -> locked npm build -> artifact repository -> server backup/migration approval/IIS switch pipeline. No framework/API/data architecture is changed for release. Existing data/private storage/APP_KEY are retained; migrations are additive and automatic down/restore is not part of activation.
+
 ## RC8.9 integrated maintenance — 2026-12-13
 
 TelephonyInstallerMaintenance composes existing normal request/acknowledgement and strict TelephonyCleanPauseRecovery proof. Optional ObservePending keeps the existing maintenance lease alive through temporary busy; it never grants stop permission. Default callers retain fail-fast behavior. Ownership, current engine, same service instance, active-call and cleanup guards remain mandatory.
