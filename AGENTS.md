@@ -1,3 +1,7 @@
+## Windows server package — 2026-12-14
+
+For Windows server packaging start at docs/WINDOWS_SERVER_INSTALLER.md. Owner refused HTTPS; keep cookie warning and current server untouched. Preserve APP_KEY/storage/credentials, refuse foreign database/site adoption, require SQL/file backup verification before migration and never claim VM/IIS/SQL acceptance from native mocks. No master/release publication is authorized merely by building the installer.
+
 ## Activation runtime follow-up — 2026-12-14
 
 Treat owner activation logs as confirmed: artifact5978a5e active,16 migrations completed, backup verified. Fix curl/gd/intl through the existing activation entry with a validated candidate and original ini backup; preserve environment/APP_KEY and cookie policy. Report local PS5.1 test success separately from pending server extension/readiness acceptance.

@@ -1,3 +1,7 @@
+## Windows server package — 2026-12-14
+
+A reusable server package supports a new organizational installation and stable GitHub upgrades. SQL Express is optional through its official wizard; an existing SQL host can supply a new dedicated database. Initial admin has no default password. Existing business data/APP_KEY are retained on registered upgrades; unrelated databases and legacy-server migration are excluded.
+
 ## Activation runtime follow-up — 2026-12-14
 
 Published features are active after verified backup and successful migrations. Functional acceptance remains separate from login HTTP200. Missing PHP runtime extensions are configuration readiness failures; they do not justify changing organization keys or restoring migrated data.

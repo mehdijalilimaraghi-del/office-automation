@@ -1,3 +1,7 @@
+## Windows server package — 2026-12-14
+
+Server package tests: Test-ServerDeployment.ps1, Test-ServerGitHub.ps1, Test-ServerDatabase.ps1, Test-NativePackage.ps1 under Windows PowerShell5.1; all pass locally. Build-Installer requires a clean reviewed checkout/artifact, pinned prerequisites and source identity; EXE --verify checks embedded files without installing. Actual Windows/IIS/SQL setup is a separate acceptance gate. Do not run installer backend on the development/production host as a test.
+
 ## Activation runtime follow-up — 2026-12-14
 
 Run tools/Deployment/Test-PS51RequiredPhpModules.ps1 in Windows PowerShell5.1 for native temporary-ini curl/gd/intl loading, unrelated-setting preservation, unsafe-path rejection and no-change rerun. Also run Test-PS51ActivationProbes against isolated Composer build and the release activation fixtures. These tests passed locally; server PHP8.4/IIS verification requires the operator rerun.

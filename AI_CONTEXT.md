@@ -1,3 +1,7 @@
+## Windows server package — 2026-12-14
+
+Owner declined HTTPS rollout. New scope: portable Windows server EXE and GitHub updater. Use tools/WindowsServer and docs/WINDOWS_SERVER_INSTALLER.md; preserve existing production and owner npm files. Treat native/package tests separately from unexecuted fresh Windows/IIS/SQL acceptance; no publication is implied.
+
 ## Activation runtime follow-up — 2026-12-14
 
 Owner server output confirms artifact5978a5e is active, all16 migrations passed after verified SQL backup, and login returned HTTP200. Current readiness failures are PHP curl/gd/intl; cookie is warning only. Same activation entry repairs only bundled missing modules with tested candidate ini, exact backup and target-pool recycle. Never change APP_KEY or claim full readiness before owner rerun.

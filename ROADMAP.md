@@ -1,3 +1,7 @@
+## Windows server package — 2026-12-14
+
+Current owner priority is the reusable Windows server installer. Next acceptance is a fresh independent Windows/IIS/SQL installation, then approved GitHub Release publishing and real upgrade verification. Do not silently migrate the existing E:\Deploy installation or change HTTPS policy.
+
 ## Activation runtime follow-up — 2026-12-14
 
 Release artifact5978a5e is active and migrations/backup/IIS gates passed. Next operational step: rerun the corrected same activation entry to enable bundled curl/gd/intl and recheck readiness, then functional acceptance. No application rebuild or database rollback is needed for this PHP-runtime follow-up.

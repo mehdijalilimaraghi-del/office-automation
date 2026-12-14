@@ -1,6 +1,10 @@
+## Windows server package — 2026-12-14
+
+Server installer source, Persian UI, native wrapper, isolated runtime, GitHub updater and build/publish workflow are implemented; safety/native/runtime tests pass. Final package build is recorded in docs/WINDOWS_SERVER_INSTALLER.md. Fresh Windows installation and real published-update acceptance remain pending. Current production5978a5e is unchanged; HTTPS was declined.
+
 ## Activation runtime follow-up — 2026-12-14
 
-Owner activated artifact5978a5e on2026-12-14:16 migrations DONE, verified backup retained, IIS switched and login HTTP200; scheduler checked, sync queue needs no worker. Final readiness failed on curl/gd/intl; cookie warning is separate. Integrated same-entry PHP-module fix passes native PS5.1 candidate/probe/regression checks; actual server repair/readiness is pending.
+Owner confirms artifact5978a5e active; all16 migrations passed after verified backup, login HTTP200, scheduler checked and sync queue needs no worker. Follow-up enabled curl/gd/intl with original ini backup and final ACTIVATED output. Only cookie warning remains: user uses http://host without an organization TLS certificate; actual HTTP probe confirms no Secure cookie and HTTPS IP probe times out. Approved migration/data state is retained. HTTPS/trust rollout is planned in docs/HTTPS_HOST_ROLLOUT.md; no TLS/cookie policy changes applied pending explicit approval.
 
 ## Approved publication — 2026-12-14
 

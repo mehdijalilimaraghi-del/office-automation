@@ -1,0 +1,24 @@
+# Windows server installer implementation map
+
+Owner scope2026-12-14: decline HTTPS rollout; create one reusable graphical server installer and GitHub updater. No installation on the current production server is authorized by this packaging task.
+
+- Native shell: reuse the existing .NET Framework x64/WinForms packaging approach from tools/WindowsTelephony/Setup, with Vazirmatn/RTL and proper product/Programs registration. Server code is separate from modem state/credentials.
+- Runtime: dedicated IIS pool/site + bundled PHP8.4 NTS x64, matching Microsoft SQLSRV/PDO driver, ODBC17, VC++ and URL Rewrite. PHP is isolated; existing machine-wide PHP/IIS sites are preserved.
+- Data: dedicated configurable local root, Shared/.env and storage separate from immutable Releases. New SQL Express instance is optional; existing SQL instance can host a NEW database. Refuse attaching/replacing a nonempty existing database without its canonical APP_KEY/data migration process.
+- Database/activation: original tools/Deployment/Activate-20261214-OnServer.ps1 is the reference for backup/VERIFYONLY/migration-before-IIS guards; its machine-specific paths/commit are not copied as defaults. Use exact package migration hashes and verified SQL backup before upgrade, no migration rollback/data deletion.
+- Runtime jobs: schedule:run every minute as SYSTEM against active release; queue initially sync, no unsolicited business-worker account changes. IIS pool AlwaysRunning/zero idle timeout avoids owner-reported first-load delay.
+- Admin bootstrap: database/seeders/{DatabaseSeeder,CoreRoleSeeder}. Bootstrap password is supplied only for a new empty database, never on update. No credential/default-password baked into package.
+- Updater: official GitHub Releases API for the configured project, stable asset OfficeAutomation-Server-Setup.exe; require API SHA256 digest, repo/asset identity and Windows x64 product metadata. Private repo token is DPAPI encrypted under admin/SYSTEM ACL, never commandline/logging. New versions use the same installer and preserve APP_KEY/storage/settings/users.
+- Acceptance: pure/native PS5.1 + .NET package/zip/env/backup/update failure tests; no production installation, Windows feature enabling, SQL setup or migration in tests. Fresh Windows VM/IIS/SQL installer acceptance is explicitly separate.
+## Implemented package checkpoint — 2026-12-14
+
+Native Launcher.cs, Persian ServerSetup.ps1, Install-Server.ps1, GitHub Get-Update.ps1, Build-Installer.ps1 and controlled CI/publishing workflow are implemented. The exact font loader is derived at build time from existing WindowsTelephony/DesktopFont.cs and includes its bundled OFL font. The package embeds approved application source f048382d/artifact5978a5e plus isolated PHP8.4.28 NTS and SQLSRV5.13.0; dependencies are pinned and signature/hash checked. Native JSON ArrayList and ZIP separator differences under .NET Framework were found in actual builds and fixed. PHP stdin uses UTF8 raw bytes because PS5.1 does not expose StandardInputEncoding.
+
+Safety gates: dedicated program/data roots, no foreign database adoption, preserved APP_KEY and connection configuration, SQL Backup+VERIFYONLY, shared backup readback hashes, only owned IIS/task state, no automatic downgrade, strict GitHub repo/asset/digest/redirect controls, DPAPI request/private connection storage and no durable GitHub token. The package has Programs registration/management shortcut; automatic uninstall/legacy-server import are explicitly not supplied.
+
+Executed: PS5.1 Test-ServerDeployment, Test-ServerGitHub, Test-ServerDatabase, Test-NativePackage all PASS; PHP syntax/PS parsing PASS; bundled PHP and9 DLLs load; actual embedded archive verification PASS. GUI was rendered to inspect Persian text/layout, without running installation. Full fresh Windows/IIS/SQL install/upgrade acceptance and real GitHub release/update remain unexecuted. No production service, database, IIS, firewall, certificate or Windows feature was changed.
+
+See WINDOWS_SERVER_INSTALL_GUIDE.fa.md for operating steps and acceptance limits. No master push, server deployment or GitHub Release publication was performed.
+Final locally verified EXE: artifacts/server-installer-1.0.0-final/OfficeAutomation-Server-Setup.exe;87,974,400bytes;SHA256 FC8B4AD62E8CC54CA0C7DC23182A5C04297A81BD0374B2A5B4CBB6574F795A72. Final payload matches current six deployment/UI/update scripts; all four safety test groups rerun successfully after final packaging.
+
+Network delivery was not performed: automatic approval review rejected copying this private application/runtime installer to the edarii share because this exact payload/destination lacked explicit user authorization. Local EXE remains available; request explicit approval before a new network-copy attempt. No workaround or second transfer was attempted.

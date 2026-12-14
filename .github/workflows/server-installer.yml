@@ -1,0 +1,74 @@
+name: Windows server installer
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Reviewed installer version (x.y.z)
+        required: true
+        default: '1.0.0'
+      publish:
+        description: Publish a stable GitHub Release after build and checks
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require reviewed master and successful CI
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.ref !== 'refs/heads/master') throw new Error('Build published installers from reviewed master only');
+            if (!/^\d+\.\d+\.\d+$/.test(context.payload.inputs.version)) throw new Error('Invalid version');
+            const runs = await github.rest.actions.listWorkflowRunsForRepo({ ...context.repo, head_sha: context.sha, status: 'success', per_page: 100 });
+            if (!runs.data.workflow_runs.some(r => r.name === 'CI' && r.head_sha === context.sha)) throw new Error('Successful CI for this exact commit is required');
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, gd, intl, mbstring, fileinfo, zip, pdo_sqlsrv, sqlsrv
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Production dependencies and frontend
+        shell: pwsh
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          composer audit --no-dev
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Native safety tests
+        shell: powershell
+        run: |
+          & tools/WindowsServer/Test-ServerDeployment.ps1
+          & tools/WindowsServer/Test-ServerGitHub.ps1
+          & tools/WindowsServer/Test-ServerDatabase.ps1
+          & tools/WindowsServer/Test-NativePackage.ps1
+      - name: Build and verify self-contained installer
+        shell: powershell
+        run: |
+          & tools/WindowsServer/Build-Installer.ps1 -Application $env:GITHUB_WORKSPACE -Dependencies "$env:RUNNER_TEMP\server-prerequisites" -Output "$env:RUNNER_TEMP\server-package" -Version '${{ inputs.version }}' -SourceCommit $env:GITHUB_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OfficeAutomation-Server-Setup
+          path: ${{ runner.temp }}/server-package/OfficeAutomation-Server-Setup.exe
+          if-no-files-found: error
+      - name: Publish approved stable release
+        if: inputs.publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create 'server-${{ inputs.version }}' "$env:RUNNER_TEMP\server-package\OfficeAutomation-Server-Setup.exe" --target $env:GITHUB_SHA --title 'Office Automation Server ${{ inputs.version }}' --notes 'Windows x64 server installer. Review the installation guide and verify backups before updating.'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

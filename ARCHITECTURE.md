@@ -1,3 +1,7 @@
+## Windows server package — 2026-12-14
+
+WindowsServer uses the existing native .NET Framework wrapper/PowerShell approach. One EXE embeds verified application/runtime/prerequisite files; programs and shared data are separate. IIS activation follows verified backups and exact migration bytes. GitHub updates require stable official asset metadata/digest and scoped HTTPS redirects. Request/connection secrets use DPAPI/admin-SYSTEM storage; no GitHub token is persisted.
+
 ## Activation runtime follow-up — 2026-12-14
 
 Activation retains protected PHP probes and adds validated bundled curl/gd/intl directives only when absent. Candidate php.ini is loaded before installation; original bytes are backed up and restored if post-write load fails. Only pools hosting this OfficeAutomation release tree are recycled using IIS ServerManager; reruns recycle again to refresh FastCGI. No dependency versions or cookie settings change.
