@@ -1,3 +1,7 @@
+## PS5.1 activation probe fix — 2026-12-14
+
+Test activation under the same Windows PowerShell5.1 used on the server. Do not treat PHP execution/quoting failures as env/APP_KEY mismatch, do not request secret values and do not change env/key settings to repair command-line quoting. The corrected activation entry is versioned under tools/Deployment and mirrored on the existing server Git share, not as an additional user-run helper.
+
 ## Approved publication — 2026-12-14
 
 The owner explicitly approved current master/server transfer on2026-12-14; do not ask for that same approval again. Preserve owner changes and fast-forward destination history only after review/QA. Keep server migration allowlist scoped to exact reviewed bytes and artifact commit; require backup verification through the existing script. Remote administrative access is not assumed, and artifact push must not be reported as verified activation.

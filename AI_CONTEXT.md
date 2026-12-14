@@ -1,3 +1,7 @@
+## PS5.1 activation probe fix — 2026-12-14
+
+Publication masterf048382d/server artifact5978a5e is transferred; activation is still awaiting server confirmation. PS5.1 strips embedded quotes from PHP -r probes. Use tools/Deployment/Activate-20261214-OnServer.ps1 (same bytes as the server activation entry) and Test-PS51ActivationProbes with an isolated Composer build. Never conclude APP_KEY/env mismatch from a failed PHP process.
+
 ## Approved publication — 2026-12-14
 
 Owner explicitly authorized transfer of the completed development changes to master/server on 2026-12-14. This supersedes historical no-publication notes for this exact release only. Preserve unstaged owner npm/Jalali/allowScripts and generated/private files. Publish only reviewed committed source, then verify exact artifact/migration hashes and existing backup/IIS guards.

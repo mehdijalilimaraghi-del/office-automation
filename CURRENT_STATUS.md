@@ -1,3 +1,7 @@
+## PS5.1 activation probe fix — 2026-12-14
+
+Master and development were published atf048382d and artifact5978a5e was pushed to the server. Owner activation verified private-file backup but stopped before migrations/IIS at a legacy PHP -r parse error. Both configuration probes now execute protected temporary PHP files, distinguish process failure from actual env/key differences, and pass actual Windows PowerShell5.1 tests. Corrected entry was delivered to the same server path with hash verification; actual activation acceptance is pending.
+
 ## Approved publication — 2026-12-14
 
 RC8.9 modem installer acceptance was confirmed by the owner; cold boot/fax acceptance remains distinct. The approved V5–V9 source is17 commits ahead of origin/master2c00ec2c, with16 new migrations. Server artifact baseline54e72db3. Publication is in progress, not yet activation-success. See docs/RELEASE_20261214.md for reviewed scope/evidence and exact artifact identity after build.

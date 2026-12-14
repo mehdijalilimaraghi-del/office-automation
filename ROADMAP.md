@@ -1,3 +1,7 @@
+## PS5.1 activation probe fix — 2026-12-14
+
+Release transfer is complete for sourcef048382d/artifact5978a5e. Remaining operational gate: run the corrected pinned activation entry on the server and verify backup/migrations/IIS/runtime health, then functional acceptance. This follow-up changes deployment probes only; the application artifact does not require rebuilding.
+
 ## Approved publication — 2026-12-14
 
 Owner authorized V5–V9 publication on2026-12-14. Release gates: source review, SQL Server regression, locked clean-worktree production build/audit, fast-forward master, artifact push, exact migration approvals/backup/IIS activation, runtime scheduler/worker checks and human acceptance. No unrelated feature scope is added.

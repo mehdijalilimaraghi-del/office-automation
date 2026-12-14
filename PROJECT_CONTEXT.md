@@ -1,3 +1,7 @@
+## PS5.1 activation probe fix — 2026-12-14
+
+A deployment-process error must be reported as a process error, not as evidence that organizational keys/configuration differ. Private configuration values remain untouched and are never printed; only proven equivalent/different/key-mismatch tokens guide activation.
+
 ## Approved publication — 2026-12-14
 
 V5–V9 modules are being delivered together because the approved source branch contains the completed commercial, planning, operations and intelligence work. Configuration of real email/tax/external providers and physical-line/fax/cold-boot acceptance remains organization-specific; publication alone does not establish those outcomes.

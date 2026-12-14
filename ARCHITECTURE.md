@@ -1,3 +1,7 @@
+## PS5.1 activation probe fix — 2026-12-14
+
+Server activation PHP probes now use a DACL-protected local temporary script and an explicit ProcessStartInfo file/argument invocation, not inline -r code. Owner/SYSTEM/Administrators alone access probe storage; bounded child execution captures only safe error type and cleans its own temporary file. Existing app source, migration whitelist, backup and IIS controls are unchanged.
+
 ## Approved publication — 2026-12-14
 
 Publication retains the existing clean source-commit worktree -> Composer production install -> locked npm build -> artifact repository -> server backup/migration approval/IIS switch pipeline. No framework/API/data architecture is changed for release. Existing data/private storage/APP_KEY are retained; migrations are additive and automatic down/restore is not part of activation.
