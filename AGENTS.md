@@ -1,6 +1,6 @@
-## PS5.1 activation probe fix — 2026-12-14
+## Activation runtime follow-up — 2026-12-14
 
-Test activation under the same Windows PowerShell5.1 used on the server. Do not treat PHP execution/quoting failures as env/APP_KEY mismatch, do not request secret values and do not change env/key settings to repair command-line quoting. The corrected activation entry is versioned under tools/Deployment and mirrored on the existing server Git share, not as an additional user-run helper.
+Treat owner activation logs as confirmed: artifact5978a5e active,16 migrations completed, backup verified. Fix curl/gd/intl through the existing activation entry with a validated candidate and original ini backup; preserve environment/APP_KEY and cookie policy. Report local PS5.1 test success separately from pending server extension/readiness acceptance.
 
 ## Approved publication — 2026-12-14
 

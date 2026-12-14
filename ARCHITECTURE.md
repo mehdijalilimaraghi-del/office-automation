@@ -1,6 +1,6 @@
-## PS5.1 activation probe fix — 2026-12-14
+## Activation runtime follow-up — 2026-12-14
 
-Server activation PHP probes now use a DACL-protected local temporary script and an explicit ProcessStartInfo file/argument invocation, not inline -r code. Owner/SYSTEM/Administrators alone access probe storage; bounded child execution captures only safe error type and cleans its own temporary file. Existing app source, migration whitelist, backup and IIS controls are unchanged.
+Activation retains protected PHP probes and adds validated bundled curl/gd/intl directives only when absent. Candidate php.ini is loaded before installation; original bytes are backed up and restored if post-write load fails. Only pools hosting this OfficeAutomation release tree are recycled using IIS ServerManager; reruns recycle again to refresh FastCGI. No dependency versions or cookie settings change.
 
 ## Approved publication — 2026-12-14
 

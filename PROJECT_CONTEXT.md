@@ -1,6 +1,6 @@
-## PS5.1 activation probe fix — 2026-12-14
+## Activation runtime follow-up — 2026-12-14
 
-A deployment-process error must be reported as a process error, not as evidence that organizational keys/configuration differ. Private configuration values remain untouched and are never printed; only proven equivalent/different/key-mismatch tokens guide activation.
+Published features are active after verified backup and successful migrations. Functional acceptance remains separate from login HTTP200. Missing PHP runtime extensions are configuration readiness failures; they do not justify changing organization keys or restoring migrated data.
 
 ## Approved publication — 2026-12-14
 

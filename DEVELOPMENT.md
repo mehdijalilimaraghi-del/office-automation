@@ -1,6 +1,6 @@
-## PS5.1 activation probe fix — 2026-12-14
+## Activation runtime follow-up — 2026-12-14
 
-For the server Windows PowerShell5.1 boundary, run powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Deployment/Test-PS51ActivationProbes.ps1 -BootstrapDirectory <isolated prepared Composer build>. It exercises the exact env/queue probes, Unicode/spaced/apostrophe arguments, error secrecy, actual private DACL and cleanup. PS7 success alone is not PS5.1 coverage. No PHP/Laravel/Vue application change in this fix.
+Run tools/Deployment/Test-PS51RequiredPhpModules.ps1 in Windows PowerShell5.1 for native temporary-ini curl/gd/intl loading, unrelated-setting preservation, unsafe-path rejection and no-change rerun. Also run Test-PS51ActivationProbes against isolated Composer build and the release activation fixtures. These tests passed locally; server PHP8.4/IIS verification requires the operator rerun.
 
 ## Approved publication — 2026-12-14
 

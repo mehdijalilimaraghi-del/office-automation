@@ -122,6 +122,57 @@ function Invoke-PrivatePhpProbe {
   try{if(Test-Path -LiteralPath $file){[IO.File]::Delete($file)};if(Test-Path -LiteralPath $folder){[IO.Directory]::Delete($folder,$false)}}catch{Write-Warning 'Private PHP probe cleanup is pending; no application data was deleted.'}
  }
 }
+function Add-RequiredPhpModules([string]$IniText,[string[]]$DllPaths){
+ $directives=@('; Office Automation: verified required PHP modules')
+ foreach($dll in $DllPaths){if($dll -match '["\r\n\x00]'){throw 'Invalid extension path.'};$directives+='extension="'+$dll+'"'}
+ return ($directives -join "`r`n")+"`r`n"+$IniText
+}
+function Enable-RequiredPhpModules([string]$Php,[string]$OfficeRoot){
+ $loaded=@(& $Php -m);if($LASTEXITCODE -ne 0){throw 'PHP module inspection failed.'}
+ $missing=@('curl','gd','intl'|Where-Object {$_ -notin $loaded})
+ if(-not $missing.Count){return}
+ $iniLines=@(& $Php --ini);if($LASTEXITCODE -ne 0){throw 'PHP ini inspection failed.'}
+ $match=[regex]::Match(($iniLines -join "`n"),'(?m)^Loaded Configuration File:\s*([^\r\n]+)')
+ if(-not $match.Success){throw 'Loaded PHP ini file was not identified.'}
+ $ini=$match.Groups[1].Value.Trim();if(-not(Test-Path -LiteralPath $ini -PathType Leaf)){throw 'Loaded PHP ini file is missing.'}
+ if(([IO.File]::GetAttributes($ini) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Redirected PHP ini file refused.'}
+ $private=Join-Path $OfficeRoot 'Backups/ActivationRuntime'
+ $extensionDir=Invoke-PrivatePhpProbe -Php $Php -Code 'echo ini_get("extension_dir");' -PrivateRoot $private -WorkingDirectory ([IO.Path]::GetDirectoryName($ini))
+ if(-not [IO.Path]::IsPathRooted($extensionDir)){throw 'Relative extension_dir requires review; no configuration changed.'}
+ $dlls=@(foreach($name in $missing){$dll=Join-Path $extensionDir ('php_'+$name+'.dll');if(-not(Test-Path -LiteralPath $dll -PathType Leaf)){throw ('Required bundled DLL missing: '+$dll)};$dll})
+ $original=[IO.File]::ReadAllBytes($ini);$originalHash=(Get-FileHash -LiteralPath $ini).Hash
+ $text=[IO.File]::ReadAllText($ini);$candidate=Add-RequiredPhpModules $text $dlls
+ $temp=$ini+'.office-'+[guid]::NewGuid().ToString('N')+'.new'
+ $backup=Join-Path $private ('php.ini.before-extensions-'+[guid]::NewGuid().ToString('N')+'.bak')
+ $changed=$false
+ try{
+  [IO.File]::WriteAllText($temp,$candidate,[Text.UTF8Encoding]::new($false))
+  $modules=@(& $Php -c $temp -m);if($LASTEXITCODE -ne 0 -or @($missing|Where-Object {$_ -notin $modules}).Count){throw 'Candidate PHP configuration failed; original ini unchanged.'}
+  [IO.File]::WriteAllBytes($backup,$original)
+  if((Get-FileHash $backup).Hash -ne $originalHash -or (Get-FileHash $ini).Hash -ne $originalHash){throw 'PHP ini changed during preparation; no replacement performed.'}
+  [IO.File]::Replace($temp,$ini,[Management.Automation.Language.NullString]::Value);$changed=$true
+  $verified=@(& $Php -m);if($LASTEXITCODE -ne 0 -or @($missing|Where-Object {$_ -notin $verified}).Count){throw 'New PHP modules did not load.'}
+ }catch{
+  if($changed){[IO.File]::Copy($backup,$ini,$true)}
+  throw
+ }finally{if(Test-Path -LiteralPath $temp){[IO.File]::Delete($temp)}}
+ Write-Host ('PHP modules enabled: '+($missing -join ', '));Write-Host ('Original ini backup: '+$backup)
+}
+function Restart-OfficeApplicationPools([string]$OfficeRoot){
+ Import-Module WebAdministration
+ Add-Type -Path (Join-Path $env:WINDIR 'System32/inetsrv/Microsoft.Web.Administration.dll')
+ $manager=New-Object Microsoft.Web.Administration.ServerManager
+ try{
+  $pools=@(@(foreach($site in $manager.Sites){
+   $application=$site.Applications['/'];if(-not $application){continue}
+   $directory=$application.VirtualDirectories['/'];if(-not $directory){continue}
+   $physical=[Environment]::ExpandEnvironmentVariables([string]$directory.PhysicalPath)
+   if($physical.StartsWith(($OfficeRoot+'\Releases\'),[StringComparison]::OrdinalIgnoreCase)){$application.ApplicationPoolName}
+  })|Select-Object -Unique)
+ }finally{$manager.Dispose()}
+ if(-not $pools.Count){throw 'Office Automation application pool was not identified; no unrelated pools recycled.'}
+ foreach($pool in $pools){Restart-WebAppPool -Name $pool;Write-Host ('Recycled application pool: '+$pool)}
+}
 function Assert-CanonicalEnvironment([string]$OfficeRoot,[string]$Php){
  $sharedEnv=Join-Path $OfficeRoot 'Shared/.env'
  if(-not(Test-Path -LiteralPath $sharedEnv)){throw 'Canonical Shared/.env is missing; existing configuration was not guessed or replaced.'}
@@ -192,6 +243,8 @@ try{
  foreach($watcher in $watchers){if($watcher.enabled){Disable-ScheduledTask -TaskName $watcher.name -TaskPath $watcher.path|Out-Null};$wait=[Diagnostics.Stopwatch]::StartNew();while((Get-ScheduledTask -TaskName $watcher.name -TaskPath $watcher.path).State -eq 'Running'){if($wait.ElapsedMilliseconds -gt 120000){throw 'An existing deployment is still running. No process was killed.'};Start-Sleep -Milliseconds 500}}
  $fileBackup=Backup-PrivateFiles $office $expectedArtifact
  Assert-CanonicalEnvironment $office $php
+ Enable-RequiredPhpModules $php $office
+ Restart-OfficeApplicationPools $office
  $release=Join-Path $office ('Releases/'+$expectedArtifact.Substring(0,12))
  $prepared=Test-Path -LiteralPath (Join-Path $release 'database/migrations/2026_12_13_210000_add_production_query_indexes.php')
  $activated=$false

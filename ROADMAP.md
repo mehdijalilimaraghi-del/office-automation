@@ -1,6 +1,6 @@
-## PS5.1 activation probe fix — 2026-12-14
+## Activation runtime follow-up — 2026-12-14
 
-Release transfer is complete for sourcef048382d/artifact5978a5e. Remaining operational gate: run the corrected pinned activation entry on the server and verify backup/migrations/IIS/runtime health, then functional acceptance. This follow-up changes deployment probes only; the application artifact does not require rebuilding.
+Release artifact5978a5e is active and migrations/backup/IIS gates passed. Next operational step: rerun the corrected same activation entry to enable bundled curl/gd/intl and recheck readiness, then functional acceptance. No application rebuild or database rollback is needed for this PHP-runtime follow-up.
 
 ## Approved publication — 2026-12-14
 

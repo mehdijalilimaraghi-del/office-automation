@@ -1,6 +1,6 @@
-## PS5.1 activation probe fix — 2026-12-14
+## Activation runtime follow-up — 2026-12-14
 
-Publication masterf048382d/server artifact5978a5e is transferred; activation is still awaiting server confirmation. PS5.1 strips embedded quotes from PHP -r probes. Use tools/Deployment/Activate-20261214-OnServer.ps1 (same bytes as the server activation entry) and Test-PS51ActivationProbes with an isolated Composer build. Never conclude APP_KEY/env mismatch from a failed PHP process.
+Owner server output confirms artifact5978a5e is active, all16 migrations passed after verified SQL backup, and login returned HTTP200. Current readiness failures are PHP curl/gd/intl; cookie is warning only. Same activation entry repairs only bundled missing modules with tested candidate ini, exact backup and target-pool recycle. Never change APP_KEY or claim full readiness before owner rerun.
 
 ## Approved publication — 2026-12-14
 
