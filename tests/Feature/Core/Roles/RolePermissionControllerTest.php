@@ -6,6 +6,7 @@ use App\Core\Permissions\Enums\PermissionScope;
 use App\Core\Permissions\Models\Permission;
 use App\Core\Roles\Models\Role;
 use App\Models\User;
+use Database\Seeders\CorePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Core\Concerns\InteractsWithPermissions;
 use Tests\TestCase;
@@ -130,6 +131,43 @@ class RolePermissionControllerTest extends TestCase
         $this->actingAs($user)
             ->get(route('roles.permissions.edit', $role))
             ->assertInertia(fn ($page) => $page->where('role.permissions', fn ($assigned) => collect($assigned)->pluck('code')->sort()->values()->all() === $permissions->pluck('code')->sort()->values()->all()));
+    }
+
+    public function test_every_active_catalog_permission_round_trips_through_role_editor(): void
+    {
+        $this->seed(CorePermissionSeeder::class);
+
+        $user = User::factory()->create();
+        $this->grantPermissions($user, ['roles.manage_permissions']);
+        $role = Role::create([
+            'name' => 'نقش جامع مجوزها',
+            'code' => 'ALL_PERMISSION_EDITOR',
+            'description' => null,
+            'is_active' => true,
+            'is_system' => false,
+        ]);
+        $permissions = Permission::query()->where('is_active', true)->orderBy('id')->get();
+
+        $this->actingAs($user)
+            ->put(route('roles.permissions.update', $role), [
+                'permissions' => $permissions->map(fn (Permission $permission) => [
+                    'permission_id' => $permission->id,
+                    'scope' => PermissionScope::defaultForPermission($permission->code)->value,
+                ])->all(),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            $permissions->pluck('id')->sort()->values()->all(),
+            $role->fresh()->permissions()->pluck('permissions.id')->sort()->values()->all(),
+        );
+
+        $this->actingAs($user)
+            ->get(route('roles.permissions.edit', $role))
+            ->assertInertia(fn ($page) => $page
+                ->where('role.permissions', fn ($assigned) => collect($assigned)->pluck('id')->sort()->values()->all() === $permissions->pluck('id')->sort()->values()->all())
+                ->where('permissions', fn ($catalog) => collect($catalog)->where('is_active', true)->count() === $permissions->count()));
     }
 
     public function test_non_scope_aware_permission_rejects_non_organization_scope(): void

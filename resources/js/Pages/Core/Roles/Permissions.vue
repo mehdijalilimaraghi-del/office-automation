@@ -105,6 +105,13 @@ function updateScope(permissionId: number, scope: string): void {
 }
 function submit(): void {
     if (props.role.is_system) return;
+
+    form.transform((data) => ({
+        permissions: data.permissions.map((permission) => ({
+            permission_id: Number(permission.permission_id),
+            scope: String(permission.scope),
+        })),
+    }));
     form.put(route('roles.permissions.update', props.role.id), { preserveScroll: true });
 }
 </script>
