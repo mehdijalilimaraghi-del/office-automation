@@ -165,7 +165,9 @@ class TaskPolicy
 
     public function comment(User $user, Task $task): bool
     {
-        return ! $task->isFinalized() && $task->review_status !== 'pending' && $this->taskAccessService->canAccess($user, $task, 'tasks.view');
+        return ! $task->isFinalized()
+            && $task->review_status !== 'pending'
+            && $this->taskAccessService->canAccess($user, $task, 'tasks.comment');
     }
 
     public function logWork(User $user, Task $task): bool

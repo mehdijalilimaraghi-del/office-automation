@@ -608,7 +608,7 @@ class TaskController extends Controller
 
     public function updateComment(Request $request, Task $task, \App\Modules\Tasks\Models\TaskComment $comment): RedirectResponse
     {
-        Gate::authorize('view', $task);
+        Gate::authorize('comment', $task);
         abort_unless((int) $comment->task_id === (int) $task->id, 404);
         abort_unless((int) $comment->user_id === (int) $request->user()->id, 403);
 
@@ -625,7 +625,7 @@ class TaskController extends Controller
 
     public function destroyComment(Request $request, Task $task, \App\Modules\Tasks\Models\TaskComment $comment): RedirectResponse
     {
-        Gate::authorize('view', $task);
+        Gate::authorize('comment', $task);
         abort_unless((int) $comment->task_id === (int) $task->id, 404);
         abort_unless((int) $comment->user_id === (int) $request->user()->id, 403);
 

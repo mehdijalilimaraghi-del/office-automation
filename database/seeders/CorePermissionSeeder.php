@@ -263,7 +263,14 @@ class CorePermissionSeeder extends Seeder
         // Retire permissions that have no active route or UI action. Keep the
         // records for audit/history, but prevent them from being granted.
         $retiredCodes = [
+            // Notifications are a personal system service, not an administrative
+            // capability. Keeping this permission grantable made the UI imply a
+            // restriction that the notification routes never enforced.
+            'notifications.view',
             'notifications.manage',
+            // Final registration is deliberately decided by the correspondence
+            // workflow (secretariat/manager/creator), not by a broad role grant.
+            'correspondence.register',
             'permissions.create',
             'permissions.edit',
             'permissions.delete',

@@ -25,7 +25,7 @@ class TaskActivityHttpTest extends TestCase
 
     public function test_authorized_user_can_create_comment(): void
     {
-        $user = $this->userWithPermission('tasks.view');
+        $user = $this->userWithPermission('tasks.comment');
         $task = $this->createTask($user);
 
         $this->actingAs($user)
@@ -39,6 +39,24 @@ class TaskActivityHttpTest extends TestCase
             'task_id' => $task->id,
             'user_id' => $user->id,
             'body' => 'کامنت ثبت شده از طریق HTTP',
+        ]);
+    }
+
+    public function test_task_viewer_without_comment_permission_cannot_create_comment(): void
+    {
+        $viewer = $this->userWithPermission('tasks.view');
+        $owner = User::factory()->create(['status' => 'active']);
+        $task = $this->createTask($owner);
+
+        $this->actingAs($viewer)
+            ->post(route('tasks.comments.store', $task), [
+                'body' => 'نباید ثبت شود',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('task_comments', [
+            'task_id' => $task->id,
+            'body' => 'نباید ثبت شود',
         ]);
     }
 

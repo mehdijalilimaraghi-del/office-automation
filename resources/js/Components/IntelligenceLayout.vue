@@ -43,14 +43,14 @@ const active = (name: string) =>
         <main class="intelligence-space mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
             <nav
                 aria-label="گزارش و خودکارسازی"
-                class="flex flex-wrap gap-2 rounded-2xl border bg-white p-2"
+                class="module-tabs"
             >
                 <Link
                     v-for="tab in tabs"
                     :key="tab.name"
                     :href="route(tab.name)"
                     :aria-current="active(tab.name) ? 'page' : undefined"
-                    class="rounded-xl px-4 py-3 text-sm"
+                    class="module-tab"
                     :class="
                         active(tab.name)
                             ? 'bg-indigo-50 text-indigo-800'

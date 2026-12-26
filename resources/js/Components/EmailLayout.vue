@@ -21,10 +21,11 @@ defineProps<{ title: string; description?: string }>();
                         {{ description }}
                     </p>
                 </div>
-                <nav aria-label="بخش‌های ایمیل" class="flex gap-2">
+                <nav aria-label="بخش‌های ایمیل" class="module-tabs">
                     <Link
                         :href="route('email.index')"
-                        class="rounded-xl px-4 py-2 text-sm font-semibold"
+                        :aria-current="route().current('email.settings') ? undefined : 'page'"
+                        class="module-tab"
                         :class="
                             route().current('email.settings')
                                 ? 'text-slate-600 hover:bg-slate-100'
@@ -33,7 +34,8 @@ defineProps<{ title: string; description?: string }>();
                         >صندوق ایمیل</Link
                     ><Link
                         :href="route('email.settings')"
-                        class="rounded-xl px-4 py-2 text-sm font-semibold"
+                        :aria-current="route().current('email.settings') ? 'page' : undefined"
+                        class="module-tab"
                         :class="
                             route().current('email.settings')
                                 ? 'bg-indigo-50 text-indigo-700'

@@ -1,3 +1,7 @@
+## ممیزی نسخه‌های ۱ و ۲ — مجوز، دسترسی و UI — ۲۰۲۶/۱۲/۲۶
+
+ممیزی کامل کد واقعی V1/V2 انجام شد. مجوز نظر دستورکار اصلاح شد تا `tasks.comment` واقعاً اعمال شود و مشاهدهٔ صرف برای ثبت/ویرایش/حذف نظر کافی نباشد. مجوزهای بلااستفادهٔ `notifications.view` و `correspondence.register` در seeder بازنشسته شدند؛ ثبت نهایی مکاتبات همچنان workflowمحور است. تب‌های پنج layout ماژولی با کلاس مشترک و حالت فعال/RTL/responsive یکدست شدند. تست هدفمند۱۴۶/۱۴۴۷، کل Feature suite۷۶۲/۵۸۷۰ و build فرانت‌اند موفق‌اند. جزئیات و مرز پذیرش دستی در `docs/V1_V2_AUTHORIZATION_UI_AUDIT_20261226.md` است. این تغییرات هنوز به master یا سرور منتقل نشده‌اند.
+
 ## Windows server package — 2026-12-14
 
 Server installer source, Persian UI, native wrapper, isolated runtime, GitHub updater and build/publish workflow are implemented; safety/native/runtime tests pass. Final package build is recorded in docs/WINDOWS_SERVER_INSTALLER.md. Fresh Windows installation and real published-update acceptance remain pending. Current production5978a5e is unchanged; HTTPS was declined.

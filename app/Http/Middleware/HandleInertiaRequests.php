@@ -58,7 +58,6 @@ class HandleInertiaRequests extends Middleware
                     'departments_view' => $request->user()?->hasPermission('departments.view') ?? false,
                     'roles_view' => $request->user()?->hasPermission('roles.view') ?? false,
                     'external_parties_view' => $request->user()?->hasPermission('external_parties.view') ?? false,
-                    'notification_view' => $request->user()?->hasPermission('notifications.view') ?? false,
                     'telephony_manage' => config('telephony.enabled', false) && $request->user()?->isActive() && $request->user()->hasPermission('settings.manage'),
                     'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(TelephonyAccessService::class)->canEnter($request->user()),
                     'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(FaxAccessService::class)->mayRead($request->user()),

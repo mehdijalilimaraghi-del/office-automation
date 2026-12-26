@@ -156,6 +156,56 @@
     padding: 0;
 }
 
+/* Shared module tabs keep all secondary navigation readable and predictable. */
+.module-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    border: 1px solid #e5e2eb;
+    border-radius: 1rem;
+    background: #fff;
+    padding: 0.35rem;
+}
+
+.module-tab {
+    min-height: 2.65rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    padding: 0.6rem 1rem;
+    color: #58565c;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.module-tab:hover {
+    background: #f8f6ff;
+    color: #5e4cb0;
+}
+
+.module-tab[aria-current='page'] {
+    background: #f0edff;
+    color: #4c3b9b;
+    box-shadow: inset 0 0 0 1px rgb(198 183 255 / 55%);
+}
+
+@media (max-width: 640px) {
+    .module-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+    }
+
+    .module-tab {
+        flex: 0 0 auto;
+    }
+}
+
 
 /* Shared Zaga-inspired components: rounded surfaces, quiet borders and lavender emphasis. */
 [data-slot="button"] {

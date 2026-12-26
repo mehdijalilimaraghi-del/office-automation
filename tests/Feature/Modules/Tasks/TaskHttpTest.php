@@ -438,7 +438,7 @@ class TaskHttpTest extends TestCase
 
     public function test_task_comment_can_be_updated_and_deleted(): void
     {
-        $user = $this->userWithPermission('tasks.update');
+        $user = $this->userWithPermission('tasks.comment');
         $project = $this->createProject($user);
         $task = $this->createTask($project, $user);
         $comment = $task->comments()->create([

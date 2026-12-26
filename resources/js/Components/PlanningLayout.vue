@@ -42,14 +42,14 @@ const tabs = [
         <div class="planning-space mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
             <nav
                 aria-label="برنامه‌ریزی"
-                class="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2"
+                class="module-tabs"
             >
                 <Link
                     v-for="tab in tabs"
                     :key="tab.name"
                     :href="route(tab.name)"
                     :aria-current="active(tab.name) ? 'page' : undefined"
-                    class="rounded-xl px-4 py-3 text-sm font-medium"
+                    class="module-tab"
                     :class="
                         active(tab.name)
                             ? 'bg-indigo-50 text-indigo-800'

@@ -39,14 +39,14 @@ const tabs = [
         <main class="operations-space mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
             <nav
                 aria-label="منابع و عملیات"
-                class="flex flex-wrap gap-2 rounded-2xl border bg-white p-2"
+                class="module-tabs"
             >
                 <Link
                     v-for="tab in tabs"
                     :key="tab.name"
                     :href="route(tab.name)"
                     :aria-current="active(tab.name) ? 'page' : undefined"
-                    class="rounded-xl px-4 py-3 text-sm text-slate-700 hover:bg-indigo-50 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-800"
+                    class="module-tab"
                     >{{ tab.label }}</Link
                 >
             </nav>

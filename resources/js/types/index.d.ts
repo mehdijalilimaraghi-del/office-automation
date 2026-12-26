@@ -24,7 +24,6 @@ export interface AuthAbilities {
     departments_view?: boolean;
     roles_view?: boolean;
     cartable_view?: boolean;
-    notification_view?: boolean;
     settings_manage?: boolean;
     departments_create?: boolean;
     departments_edit?: boolean;
