@@ -76,6 +76,27 @@ class ExternalPartyControllerTest extends TestCase
         $this->assertDatabaseMissing('external_contacts', ['id' => $contact->id]);
     }
 
+    public function test_external_party_index_uses_role_permissions_for_action_visibility(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $this->grantPermissions($user, [
+            'external_parties.view',
+            'external_parties.create',
+            'external_parties.edit',
+            'external_parties.delete',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/external-parties')
+            ->assertInertia(fn ($page) => $page
+                ->where('canCreate', true)
+                ->where('canEdit', true)
+                ->where('canDelete', true)
+                ->where('canCreateContacts', true)
+                ->where('canEditContacts', true)
+                ->where('canDeleteContacts', true));
+    }
+
     public function test_contact_endpoint_does_not_accept_unit_level_addressing_fields(): void
     {
         $user = User::factory()->create(['status' => 'active']);

@@ -168,6 +168,15 @@ function submit(): void {
                     <p class="mt-2">هر مجوزی را که این نقش باید اضافه کند انتخاب کنید؛ این شامل مجوزهای عملیاتی مانند مشاهده یا ایجاد دستورکار نیز می‌شود. محدودهٔ هر مجوز را به کوچک‌ترین سطح موردنیاز محدود کنید.</p>
                 </section>
 
+                <section
+                    v-if="Object.keys(form.errors).length"
+                    class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm leading-7 text-rose-800"
+                    role="alert"
+                >
+                    <p class="font-extrabold">مجوزها ذخیره نشدند.</p>
+                    <p v-for="(message, key) in form.errors" :key="key">{{ message }}</p>
+                </section>
+
                 <form @submit.prevent="submit">
                     <section class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
                         <div class="border-b border-slate-100 p-5 sm:p-6">

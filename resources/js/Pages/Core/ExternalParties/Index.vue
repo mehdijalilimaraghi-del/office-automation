@@ -28,9 +28,13 @@ const props=defineProps<{
     organizations: Organization[];
     departments: Department[];
     contacts: Contact[];
+    canCreate: boolean;
+    canEdit: boolean;
+    canDelete: boolean;
     canCreateContacts: boolean;
     canEditContacts: boolean;
     canDeleteContacts: boolean;
+    contactsManagedByPhonebook: boolean;
     customFields: {
         organization: CustomField[];
         department: CustomField[];
@@ -190,7 +194,7 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
     </div>
 
     <section v-if="tab==='organizations'" class="grid gap-6 lg:grid-cols-[360px_1fr]">
-      <form @submit.prevent="submit(orgForm,'external-parties.organizations')" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <form v-if="props.canCreate || (orgForm.id && props.canEdit)" @submit.prevent="submit(orgForm,'external-parties.organizations')" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         <div class="mb-5"><h2 class="font-black text-slate-900">{{ orgForm.id?'ویرایش سازمان':'سازمان جدید' }}</h2><p class="mt-1 text-xs text-slate-500">اطلاعات پایه طرف خارجی</p></div>
         <div class="space-y-3">
           <label class="block text-sm font-semibold text-slate-700">نام سازمان</label>
@@ -211,20 +215,21 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
         />
         <div class="mt-5 flex gap-2"><button :disabled="saving" class="flex-1 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{{saving?'در حال ذخیره…':orgForm.id?'ذخیره تغییرات':'ثبت سازمان'}}</button><button v-if="orgForm.id" type="button" @click="reset(orgForm)" class="rounded-xl border px-4 py-2.5 text-sm">انصراف</button></div>
       </form>
+      <aside v-else class="self-start rounded-3xl border border-slate-200 bg-white p-6 text-sm leading-8 text-slate-600">برای ایجاد سازمان، مجوز «ایجاد طرف خارجی» و برای ویرایش آن مجوز «ویرایش طرف خارجی» لازم است.</aside>
       <div class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
         <div class="border-b p-5"><div class="flex items-center justify-between"><h2 class="font-black">فهرست سازمان‌ها</h2><span class="text-xs text-slate-400">{{ activeOrgCount }} فعال</span></div></div>
         <div v-if="!organizations.length" class="p-12 text-center text-sm text-slate-400">هنوز سازمانی ثبت نشده است.</div>
         <div v-else class="divide-y divide-slate-100">
           <div v-for="o in organizations" :key="o.id" class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0"><div class="flex items-center gap-2"><h3 class="truncate font-bold text-slate-900">{{o.name}}</h3><span class="rounded-full px-2 py-0.5 text-[10px] font-bold" :class="o.status==='active'?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'">{{o.status==='active'?'فعال':'غیرفعال'}}</span></div><p class="mt-1 text-xs text-slate-500">{{o.phone||'بدون تلفن'}} · {{o.departments_count}} واحد · {{o.contacts_count}} فرد</p><p class="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">کد سیستمی: {{o.code||'—'}}</p></div>
-            <div class="flex flex-wrap gap-2"><button type="button" @click="viewOrganization(o, 'departments')" class="rounded-lg border px-3 py-2 text-xs">ساختار واحدها</button><button type="button" @click="viewOrganization(o, 'contacts')" class="rounded-lg border px-3 py-2 text-xs">مخاطبان</button><button @click="edit(orgForm,o)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button @click="destroy('external-parties.organizations.destroy',o.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div>
+            <div class="flex flex-wrap gap-2"><button type="button" @click="viewOrganization(o, 'departments')" class="rounded-lg border px-3 py-2 text-xs">ساختار واحدها</button><button type="button" @click="viewOrganization(o, 'contacts')" class="rounded-lg border px-3 py-2 text-xs">مخاطبان</button><button v-if="props.canEdit" @click="edit(orgForm,o)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button v-if="props.canDelete" @click="destroy('external-parties.organizations.destroy',o.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div>
           </div>
         </div>
       </div>
     </section>
 
     <section v-if="tab==='departments'" class="grid gap-6 lg:grid-cols-[360px_1fr]">
-      <form @submit.prevent="submit(depForm,'external-parties.departments')" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <form v-if="props.canCreate || (depForm.id && props.canEdit)" @submit.prevent="submit(depForm,'external-parties.departments')" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         <div class="mb-5"><h2 class="font-black text-slate-900">{{depForm.id?'ویرایش واحد':'واحد جدید'}}</h2></div>
         <div class="space-y-3">
           <label class="block text-sm font-semibold text-slate-700">سازمان</label>
@@ -255,6 +260,7 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
         />
         <div class="mt-5 flex gap-2"><button :disabled="saving" class="flex-1 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{{saving?'در حال ذخیره…':depForm.id?'ذخیره تغییرات':'ثبت واحد'}}</button><button v-if="depForm.id" type="button" @click="reset(depForm)" class="rounded-xl border px-4 py-2.5 text-sm">انصراف</button></div>
       </form>
+      <aside v-else class="self-start rounded-3xl border border-slate-200 bg-white p-6 text-sm leading-8 text-slate-600">برای ایجاد واحد، مجوز «ایجاد طرف خارجی» و برای ویرایش آن مجوز «ویرایش طرف خارجی» لازم است.</aside>
       <div class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
         <div class="border-b p-5"><h2 class="font-black">ساختار واحدهای {{ selectedOrganization?.name }}</h2></div>
         <div v-if="!departmentTreeRows.length" class="p-12 text-center text-sm text-slate-400">واحدی برای این سازمان ثبت نشده است.</div>
@@ -269,7 +275,7 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
               <p v-if="d.managerContact || d.position || d.organizational_title_prefix" class="mt-1 text-xs text-teal-700">مدیر: {{d.managerContact?.name||'تعیین نشده'}} · {{[d.organizational_title_prefix,d.position,d.personal_salutation,d.professional_title].filter(Boolean).join(' ')}}</p>
               <p class="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">کد سیستمی: {{d.code||'—'}}</p>
             </div>
-            <div class="flex gap-2"><button @click="edit(depForm,d)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button @click="destroy('external-parties.departments.destroy',d.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div>
+            <div class="flex gap-2"><button v-if="props.canEdit" @click="edit(depForm,d)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button v-if="props.canDelete" @click="destroy('external-parties.departments.destroy',d.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div>
           </div>
         </div>
       </div>
@@ -298,7 +304,10 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
         />
         <div class="mt-5 flex gap-2"><button :disabled="saving" class="flex-1 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{{saving?'در حال ذخیره…':contactForm.id?'ذخیره تغییرات':'ثبت فرد'}}</button><button v-if="contactForm.id" type="button" @click="reset(contactForm)" class="rounded-xl border px-4 py-2.5 text-sm">انصراف</button></div>
       </form>
-      <aside v-else class="self-start rounded-3xl border border-slate-200 bg-white p-6 text-sm leading-8 text-slate-600">ثبت و ویرایش مخاطبان توسط مدیر و مسئول مجاز دفتر تلفن انجام می‌شود. در صورت داشتن مجوز ویرایش، مخاطب موردنظر را از فهرست انتخاب کنید.</aside>
+      <aside v-else class="self-start rounded-3xl border border-slate-200 bg-white p-6 text-sm leading-8 text-slate-600">
+        <template v-if="props.contactsManagedByPhonebook">ثبت و ویرایش مخاطبان توسط مدیر و مسئول مجاز دفتر تلفن انجام می‌شود. در صورت داشتن مجوز طرف خارجی اما نداشتن دسترسی دفتر تلفن، ابتدا مدیر واحد مسئول دفتر تلفن باید شما را به‌عنوان مسئول تعیین کند.</template>
+        <template v-else>برای ثبت و ویرایش مخاطبان، مجوز مربوط به طرف‌های خارجی را به نقش کاربر بدهید.</template>
+      </aside>
       <div class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
         <div class="border-b p-5"><h2 class="font-black">مخاطبان {{ selectedOrganization?.name }}</h2></div>
         <div v-if="!organizationContacts.length" class="p-12 text-center text-sm text-slate-400">مخاطبی برای این سازمان ثبت نشده است.</div>
