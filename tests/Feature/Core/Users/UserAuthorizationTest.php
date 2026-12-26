@@ -5,6 +5,7 @@ namespace Tests\Feature\Core\Users;
 use App\Core\Permissions\Models\Permission;
 use App\Core\Roles\Models\Role;
 use App\Models\User;
+use Database\Seeders\CorePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -253,6 +254,25 @@ class UserAuthorizationTest extends TestCase
 
         $this->assertFalse($user->hasPermission('users.view'));
         $this->assertSame([], $user->permissionScopes('tasks.view'));
+    }
+
+    public function test_user_role_grants_every_active_catalog_permission_at_runtime(): void
+    {
+        $this->seed(CorePermissionSeeder::class);
+
+        $user = User::factory()->create(['status' => 'active']);
+        $role = $this->role();
+        $permissions = Permission::query()->where('is_active', true)->get();
+
+        $role->permissions()->sync($permissions->pluck('id')->all());
+        $user->roles()->attach($role->id);
+
+        foreach ($permissions as $permission) {
+            $this->assertTrue(
+                $user->hasPermission($permission->code),
+                "Permission [{$permission->code}] was not resolved for an active role."
+            );
+        }
     }
 
 }

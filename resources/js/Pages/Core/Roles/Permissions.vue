@@ -19,6 +19,9 @@ interface PermissionGroup {
 }
 
 const props = defineProps<{ role: Role; permissions: Permission[]; scopes: ScopeOption[] }>();
+function normalizedPermissionId(value: unknown): number {
+    return Number(value);
+}
 function defaultScope(permission: Permission): string {
     if (permission.code === 'projects.create') return 'department';
     return permission.code.startsWith('tasks.') || permission.code.startsWith('projects.')
@@ -43,7 +46,7 @@ const activeAssignablePermissions = computed(() => props.permissions.filter(
 const form = useForm({
     permissions: props.role.permissions
         .filter((permission) => permission.is_active)
-        .map((permission) => ({ permission_id: permission.id, scope: existingScope(permission) })),
+        .map((permission) => ({ permission_id: normalizedPermissionId(permission.id), scope: existingScope(permission) })),
 });
 const search = ref('');
 function permissionGroup(code: string): string {
@@ -88,15 +91,16 @@ const groupedPermissions = computed<PermissionGroup[]>(() => {
 const assignedCount = computed(() => form.permissions.length);
 const activeCount = computed(() => activeAssignablePermissions.value.length);
 function assignedPermission(permissionId: number): AssignedPermission | undefined {
-    return form.permissions.find((permission) => permission.permission_id === permissionId);
+    return form.permissions.find((permission) => normalizedPermissionId(permission.permission_id) === normalizedPermissionId(permissionId));
 }
 function isAssigned(permissionId: number): boolean {
-    return form.permissions.some((permission) => permission.permission_id === permissionId);
+    return form.permissions.some((permission) => normalizedPermissionId(permission.permission_id) === normalizedPermissionId(permissionId));
 }
 function togglePermission(permission: Permission): void {
     if (props.role.is_system || !permission.is_active) return;
-    const index = form.permissions.findIndex((item) => item.permission_id === permission.id);
-    if (index === -1) form.permissions.push({ permission_id: permission.id, scope: defaultScope(permission) });
+    const permissionId = normalizedPermissionId(permission.id);
+    const index = form.permissions.findIndex((item) => normalizedPermissionId(item.permission_id) === permissionId);
+    if (index === -1) form.permissions.push({ permission_id: permissionId, scope: defaultScope(permission) });
     else form.permissions.splice(index, 1);
 }
 function updateScope(permissionId: number, scope: string): void {
