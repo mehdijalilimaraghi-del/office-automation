@@ -3114,3 +3114,7 @@ Validation:full dedicated SQL Server test suite passed606 tests/4377 assertions 
 ## Fax destination extension — 2026-12-09
 
 See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.
+## قالب نامه — اصلاح موقعیت و عرض — 2026-12-14
+
+موقعیت افقی شماره صفحه در طراح قالب اصلاح شد و عرض المان‌ها تا عرض واقعی کاغذ قابل تنظیم است. ساخت خروجی و پذیرش چاپ واقعی همچنان نیازمند آزمون مرورگر/چاپ است.
+

@@ -1241,3 +1241,7 @@ Incoming registration/edit now exposes the existing appendix controls and preser
 ## Fax destination extension — 2026-12-09
 
 See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.
+## بررسی قالب نامه — 2026-12-14
+
+برای تغییرات طراح قالب، `npx vue-tsc --noEmit` و تست مرورگر `tests/Browser/template-pagination.js` را اجرا کنید. صحت چاپ فیزیکی پس از بررسی مرورگر باید دستی تأیید شود.
+

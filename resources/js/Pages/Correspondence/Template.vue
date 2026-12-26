@@ -103,6 +103,8 @@ function updateCoordinateMm(field:'x'|'y'|'width',event:Event):void {
 }
 function normalizeSelectedBounds():void {
  if(!selected.value)return;
+ // Element coordinates are percentages of the physical paper, not the safe text area.
+ // Keeping the full 100% range allows headers/page counters to span the complete sheet.
  selected.value.width=Math.max(5,Math.min(100,roundCoordinate(Number(selected.value.width)||5)));
  selected.value.x=Math.max(0,Math.min(100-selected.value.width,roundCoordinate(Number(selected.value.x)||0)));
  selected.value.y=Math.max(0,Math.min(100,roundCoordinate(Number(selected.value.y)||0)));
@@ -159,18 +161,20 @@ onBeforeUnmount(()=>previewLayoutObserver?.disconnect());
 function issuerPreviewStyle(item:ElementBox):Record<string,string> { return { width:item.width+'%', marginTop:item.spacing+'mm', marginRight:`calc(${item.x*pageWidthMm.value/100}mm - ${props.pageLayout.right}mm)`, fontSize:item.font_size+'px', fontFamily:resolvedFont(item), fontWeight:item.bold?'700':'400', textAlign:item.align }; }
 function pageNumberPreview(item:ElementBox):string { return formatPageNumber(item.page_format,1,item.role==='appendix_page_number'?3:5,item.role==='appendix_page_number', item.page_prefix === undefined ? undefined : item.page_prefix ?? ''); }
 function pageNumberElementStyle(item:ElementBox):Record<string,string> {
- const topEdge=Math.max(form.page_layout.top,form.page_layout.header_height??0);
- const requestedY=item.y*pageHeightMm.value/100;
- const mappedY=requestedY;
- const anchorX=item.align==='right'?item.x:item.align==='left'?item.x+item.width:item.x+(item.width/2);
- const slot=anchorX<33.333?'right':anchorX>66.667?'left':'center';
- const slotRight=slot==='right'?0:slot==='center'?33.333:66.667;
- const slotLeft=slotRight+33.333;
- const style:Record<string,string>={right:slotRight+'%',top:(mappedY/pageHeightMm.value*100)+'%',width:'33.333%',fontSize:item.font_size+'pt',fontFamily:resolvedFont(item),fontWeight:item.bold?'700':'400',textAlign:item.align,direction:item.page_format==='slash'?'ltr':'rtl',padding:'0',whiteSpace:'nowrap'};
- if(item.align==='right')style.paddingRight=Math.max(0,anchorX-slotRight)*pageWidthMm.value/100+'mm';
- if(item.align==='left')style.paddingLeft=Math.max(0,slotLeft-anchorX)*pageWidthMm.value/100+'mm';
- if(item.align==='center')style.transform='translateX('+((slotRight+16.6665-anchorX)*pageWidthMm.value/100)+'mm)';
- return style;
+ // Do not snap counters to thirds of the page. The saved x/y/width values are
+ // the source of truth and must be reflected in both editor and print previews.
+ return {
+  right:item.x+'%',
+  top:item.y+'%',
+  width:item.width+'%',
+  fontSize:item.font_size+'pt',
+  fontFamily:resolvedFont(item),
+  fontWeight:item.bold?'700':'400',
+  textAlign:item.align,
+  direction:item.page_format==='slash'?'ltr':'rtl',
+  padding:'0',
+  whiteSpace:'nowrap',
+ };
 }
 </script>
 
@@ -215,7 +219,7 @@ function pageNumberElementStyle(item:ElementBox):Record<string,string> {
       <p v-if="selected.role==='issuer'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">این بخش پس از متن نامه قرار می‌گیرد. برای المان متنی این بخش، متغیرهای نام تنظیم‌کننده، عنوان و نام واحد ایجادکننده، نام مدیر واحد و سمت/عنوان سازمانی مدیر در دسترس است. فاصله منفی باعث هم‌پوشانی با بخش قبلی می‌شود؛ برای قرار گرفتن مهر یا امضا روی نام تنظیم‌کننده از مقدار منفی استفاده کنید.</p>
       <p v-if="selected.role==='repeat'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">این بخش در مختصات تعیین‌شده در تمام صفحات تکرار می‌شود؛ برای هدر آن را نزدیک بالای صفحه و برای فوتر نزدیک پایین صفحه قرار دهید. محدوده بدنه چاپ با حاشیه‌ها و ناحیه‌های رزروشده سربرگ و پاصفحه محافظت می‌شود.</p>
       <div class="grid grid-cols-2 gap-2">
-       <label class="text-xs">عرض (mm)<input :value="coordinateMm('width')" type="number" min="10" :max="pageWidthMm-coordinateMm('x')" step="0.5" @change="updateCoordinateMm('width',$event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-xs">عرض (mm)<input :value="coordinateMm('width')" type="number" min="10" :max="pageWidthMm" step="0.5" @change="updateCoordinateMm('width',$event)" class="mt-1 w-full rounded-lg border-slate-300"/><span class="mt-1 block text-[11px] font-normal text-slate-500">با افزایش عرض، موقعیت از راست در صورت نیاز خودکار اصلاح می‌شود تا المان از صفحه بیرون نزند.</span></label>
        <label v-if="selected.role==='issuer' || selected.role==='body'" class="text-xs">فاصله از بخش قبل (mm)<input v-model.number="selected.spacing" type="number" :min="selected.role==='body'?0:-80" max="80" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
        <label v-if="['meta','heading','header','footer','repeat','page_number','appendix_page_number'].includes(selected.role)" class="text-xs">موقعیت از بالای صفحه (mm)<input :value="coordinateMm('y')" type="number" min="0" :max="pageHeightMm" step="0.5" @change="updateCoordinateMm('y',$event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>
        <label v-if="selected.role!=='body'" class="text-xs">موقعیت از راست صفحه (mm)<input :value="coordinateMm('x')" type="number" min="0" :max="pageWidthMm-coordinateMm('width')" step="0.5" @change="updateCoordinateMm('x',$event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>

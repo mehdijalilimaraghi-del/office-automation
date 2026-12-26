@@ -1968,3 +1968,7 @@ Incoming registration/edit now exposes the existing appendix controls and preser
 ## Fax destination extension — 2026-12-09
 
 See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.
+## Correspondence template positioning fix — 2026-12-14
+
+Page-number elements now use their saved x/y/width coordinates directly; the editor no longer snaps them to fixed thirds. Width input accepts the full physical page width and clamps the x position safely when necessary.
+

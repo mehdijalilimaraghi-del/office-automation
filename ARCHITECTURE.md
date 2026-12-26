@@ -1335,3 +1335,7 @@ Incoming registration/edit now exposes the existing appendix controls and preser
 ## Fax destination extension — 2026-12-09
 
 See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destination keypad and bounded wait in automation and standalone composer; direct-number behavior is preserved. New additive migration is test-only until approved deployment. Unit email implementation and acceptance boundaries are recorded in docs/UNIT_EMAIL_20261209.md; the owner accepted manager/delegate access.
+## اصلاح طراح قالب مکاتبات — 2026-12-14
+
+پیش‌نمایش طراح قالب از مختصات درصدی صفحه استفاده می‌کند و شماره صفحه نیز از همان مسیر عمومی المان‌ها رندر می‌شود تا پیش‌نمایش و خروجی هم‌راستا بمانند.
+
