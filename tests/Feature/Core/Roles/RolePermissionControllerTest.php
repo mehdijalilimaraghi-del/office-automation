@@ -95,6 +95,43 @@ class RolePermissionControllerTest extends TestCase
         );
     }
 
+    public function test_external_party_permissions_survive_save_and_permission_page_reload(): void
+    {
+        $user = User::factory()->create();
+        $this->grantPermissions($user, ['roles.manage_permissions']);
+
+        $role = Role::create([
+            'name' => 'External directory manager',
+            'code' => 'EXTERNAL_DIRECTORY_MANAGER',
+            'description' => null,
+            'is_active' => true,
+            'is_system' => false,
+        ]);
+
+        $permissions = collect(['external_parties.create', 'external_parties.edit'])
+            ->map(fn (string $code) => Permission::create([
+                'name' => $code,
+                'code' => $code,
+                'description' => null,
+                'is_active' => true,
+                'is_system' => true,
+            ]));
+
+        $this->actingAs($user)
+            ->put(route('roles.permissions.update', $role), [
+                'permissions' => $permissions->map(fn (Permission $permission) => [
+                    'permission_id' => $permission->id,
+                    'scope' => PermissionScope::Organization->value,
+                ])->all(),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->get(route('roles.permissions.edit', $role))
+            ->assertInertia(fn ($page) => $page->where('role.permissions', fn ($assigned) => collect($assigned)->pluck('code')->sort()->values()->all() === $permissions->pluck('code')->sort()->values()->all()));
+    }
+
     public function test_non_scope_aware_permission_rejects_non_organization_scope(): void
     {
         $user = User::factory()->create();
