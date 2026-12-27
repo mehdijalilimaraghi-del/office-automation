@@ -1,3 +1,7 @@
+## Telephony filter layout
+
+Keep the call-history date pickers within responsive grid columns. Check the picker’s minimum width when changing the filter layout.
+
 ## Role permission persistence
 
 When diagnosing missing permission checks, verify the role pivot and the returned editor props. Non-scoped permissions use organization scope. Contact editing also follows phonebook ownership.

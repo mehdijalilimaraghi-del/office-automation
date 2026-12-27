@@ -53,12 +53,12 @@ onBeforeUnmount(()=>{if(taskTimer)clearTimeout(taskTimer);taskRequest?.abort();}
                 <div class="flex gap-1 rounded-xl bg-slate-100 p-1" aria-label="نوع فهرست"><button type="button" :aria-pressed="!filters.mailbox" class="min-h-11 rounded-lg px-4 text-sm font-semibold" :class="!filters.mailbox ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'" @click="tab(0)">همهٔ تماس‌ها</button><button type="button" :aria-pressed="Boolean(filters.mailbox)" class="min-h-11 rounded-lg px-4 text-sm font-semibold" :class="filters.mailbox ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'" @click="tab(1)">پیام‌های صوتی</button></div>
             </header>
             <section aria-label="خلاصهٔ فهرست" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"><div v-for="card in [{ title: 'تماس‌های این فهرست', value: stats.total }, { title: 'پاسخ داده‌شده', value: stats.answered }, { title: 'پاسخ نداد', value: stats.missed }, { title: 'اشغال بود', value: stats.busy }, { title: 'پایان بدون مکالمه', value: stats.abandoned }]" :key="card.title" class="rounded-2xl border bg-white p-5"><p class="text-sm text-slate-500">{{ card.title }}</p><p class="mt-3 text-2xl font-bold text-slate-900">{{ numberFormat.format(card.value) }}</p></div></section>
-            <form class="grid items-end gap-4 rounded-2xl border bg-white p-5 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_8rem_10rem_10rem_10rem_auto]" @submit.prevent="apply">
+            <form class="call-filters grid grid-cols-1 items-end gap-x-5 gap-y-4 rounded-2xl border bg-white p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(12rem,1fr)_minmax(8rem,0.65fr)_minmax(10rem,0.8fr)_minmax(12rem,1fr)_minmax(12rem,1fr)_auto]" @submit.prevent="apply">
                 <label class="text-sm font-semibold">شماره یا نام تماس‌گیرنده<div class="mt-2 flex items-center gap-2 rounded-xl border px-3"><Search class="size-4 shrink-0 text-slate-400" /><input v-model="filters.search" maxlength="50" placeholder="شمارهٔ تلفن یا داخلی" class="min-h-11 w-full border-0 px-0 text-sm focus:ring-0" /></div></label>
                 <label class="text-sm font-semibold">نوع تماس<select v-model="filters.direction" class="mt-2 min-h-11 w-full rounded-xl border-slate-300 text-sm"><option value="">همه</option><option value="incoming">ورودی</option><option value="outgoing">خروجی</option><option value="internal">داخلی</option></select></label>
                 <label class="text-sm font-semibold">نتیجه تماس<select v-model="filters.result" class="mt-2 min-h-11 w-full rounded-xl border-slate-300 text-sm"><option value="">همه نتیجه‌ها</option><option v-for="(label, value) in results" :key="value" :value="value">{{ label }}</option></select></label>
-                <label class="space-y-2 text-sm font-semibold"><span class="block">از تاریخ</span><JalaliDatePicker v-model="filters.from" /></label>
-                <label class="space-y-2 text-sm font-semibold"><span class="block">تا تاریخ</span><JalaliDatePicker v-model="filters.to" /></label>
+                <label class="flex min-w-0 flex-col gap-2 text-sm font-semibold"><span>از تاریخ</span><JalaliDatePicker v-model="filters.from" /></label>
+                <label class="flex min-w-0 flex-col gap-2 text-sm font-semibold"><span>تا تاریخ</span><JalaliDatePicker v-model="filters.to" /></label>
                 <button :disabled="pending" class="min-h-11 rounded-xl bg-indigo-700 px-5 font-semibold text-white disabled:opacity-50">{{ pending ? 'در حال دریافت…' : 'جست‌وجو' }}</button>
             </form>
             <p v-if="filterError" role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-700">{{ filterError }}</p>
@@ -72,3 +72,16 @@ onBeforeUnmount(()=>{if(taskTimer)clearTimeout(taskTimer);taskRequest?.abort();}
 <Modal :show="Boolean(linking)" @close="!taskForm.processing&&(linking=null)"><form class="max-h-[85dvh] space-y-5 overflow-y-auto p-6" @submit.prevent="saveTaskLink"><h2 class="text-lg font-bold">دستورکار مرتبط با تماس</h2><p class="text-sm leading-7 text-slate-500">فقط دستورکارهایی که اجازهٔ ویرایش آن‌ها را دارید نمایش داده می‌شوند. ارتباط تماس، دسترسی تازه‌ای به محتوا یا پیام صوتی نمی‌دهد.</p><label class="block">جست‌وجوی عنوان<input v-model="taskQuery" autofocus class="mt-2 w-full rounded-xl border-slate-200" placeholder="حداقل دو حرف" /></label><p v-if="taskLoading" role="status" class="text-sm text-slate-500">در حال جست‌وجو…</p><p v-if="taskError" role="alert" class="text-sm text-red-700">{{taskError}}</p><label class="block">انتخاب دستورکار<select v-model.number="taskForm.task_id" required class="mt-2 w-full rounded-xl border-slate-200"><option :value="0" disabled>انتخاب کنید</option><option v-for="task in taskOptions" :key="task.id" :value="task.id">{{task.title}}</option></select></label><p v-for="(error,key) in taskForm.errors" :key="key" role="alert" class="text-sm text-red-700">{{error}}</p><div class="flex justify-end gap-3"><button type="button" :disabled="taskForm.processing" class="rounded-xl border px-4 py-3" @click="linking=null">انصراف</button><button :disabled="taskForm.processing||!taskForm.task_id" class="rounded-xl bg-indigo-600 px-5 py-3 text-white disabled:opacity-50">{{taskForm.processing?'در حال ثبت…':'ثبت ارتباط'}}</button></div></form></Modal>
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.call-filters :deep([data-jalali-datepicker-root]),
+.call-filters :deep([data-jalali-datepicker-input]) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.call-filters :deep([data-jalali-datepicker-input]) {
+    min-height: 2.75rem;
+}
+</style>

@@ -1,3 +1,7 @@
+## Call history filter spacing
+
+The date filters now have responsive columns and full-width controls with separate row and column gaps. Browser acceptance at the reported viewport remains pending.
+
 ## Role permission save verification
 
 The role editor now submits organization scope for non-scoped permissions, reloads selections from the saved role response, and verifies the stored pivot inside the sync transaction. The production cause remains unconfirmed without a role-save result from that environment.

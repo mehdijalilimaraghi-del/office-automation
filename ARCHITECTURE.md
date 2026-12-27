@@ -1,3 +1,7 @@
+## Telephony date controls
+
+Call history uses the shared JalaliDatePicker. Its layout sizing is scoped to the call filter form.
+
 ## Role permission persistence
 
 Role synchronization locks the role and verifies permission IDs and scopes inside the database transaction before recording the audit event. The editor reloads the saved role response.

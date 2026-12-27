@@ -1,3 +1,7 @@
+## Call history layout verification
+
+Run `npm run build` and inspect the call filters at mobile, tablet and desktop widths with RTL enabled. Confirm the calendar opens without overlapping adjacent controls.
+
 ## Role permission verification
 
 Run `php -d memory_limit=512M vendor/phpunit/phpunit/phpunit tests/Feature/Core/Roles/RolePermissionControllerTest.php` against the dedicated SQL Server test database, then run `npm run build`. Verify the editor after a full reload with a custom role.

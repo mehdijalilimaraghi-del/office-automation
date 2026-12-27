@@ -1,3 +1,7 @@
+## Call history filters
+
+The call history supports a start and end date alongside search, direction and result filters. The layout must remain usable in RTL at different screen widths.
+
 ## Role permissions
 
 External organization and department edits require `external_parties.edit`. Contact edits also require phonebook management when a responsible unit is configured.

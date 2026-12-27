@@ -1,3 +1,7 @@
+## Telephony layout acceptance
+
+Verify date filter spacing on narrow and desktop screens in RTL.
+
 ## Permission acceptance
 
 Verify role save, reload, and external organization edit with a non-admin account. Contact access additionally depends on the configured phonebook owner.
