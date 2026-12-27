@@ -24,6 +24,7 @@ interface ExistingCorrespondence {
     subject: string; attachment_pages: number | null; letter_number: string | null; body: string | null;
     sender_name: string | null; recipient_name: string | null; received_at: string | null; sent_at: string | null;
     created_department_id: number | null; recipient_department_id: number | null;
+    organization_recipient?: boolean;
     external_organization_id: number | null; external_department_id: number | null; external_contact_id: number | null;
     related_letters: ReplyOption[]; copy_department_ids: number[];
     original_documents: Array<{ id: number; title: string }>;
@@ -34,6 +35,7 @@ const props = defineProps<{
     types: Array<{ value: string; label: string }>;
     classifications: Array<{ value: string; label: string }>;
     departments: Department[];
+    internalOrganization: { name: string | null; manager: { id: number; name: string } | null; position: string | null; organizational_title_prefix: string | null };
     externalOrganizations: ExternalOrganization[];
     externalDepartments: ExternalDepartment[];
     externalContacts: ExternalContact[];
@@ -139,6 +141,7 @@ const form = useForm({
     received_at: existing?.received_at ?? '',
     sent_at: existing?.sent_at ?? '',
     recipient_department_id: existing?.recipient_department_id ?? '' as number | '',
+    organization_recipient: existing?.organization_recipient ?? false,
     copy_department_ids: existing?.copy_department_ids ?? [] as number[],
     reply_to_id: existing?.related_letters?.[0]?.id ?? props.sourceCorrespondence?.id ?? '' as number | '',
     reply_to_ids: existing?.related_letters?.map((letter) => letter.id) ?? (props.sourceCorrespondence ? [props.sourceCorrespondence.id] : []) as number[],
@@ -149,6 +152,19 @@ const form = useForm({
     appendix_files: [] as File[],
 });
 selectedRelatedLetters.value = existing?.related_letters ?? (props.sourceCorrespondence ? [props.sourceCorrespondence] : []);
+const internalOrganizationOption = computed(() => {
+    const org = props.internalOrganization;
+    if (!org.manager) return [];
+    const title = org.position?.trim() || org.organizational_title_prefix?.trim() || 'مدیر سازمان';
+    return [{ value: 'organization_manager', label: `${title} — ${org.name || 'سازمان'} · ${org.manager.name}` }];
+});
+const internalRecipientSelection = computed<number | string | null>({
+    get: () => form.organization_recipient ? 'organization_manager' : form.recipient_department_id || null,
+    set: (value) => {
+        form.organization_recipient = value === 'organization_manager';
+        form.recipient_department_id = typeof value === 'number' ? value : value && value !== 'organization_manager' ? Number(value) : '';
+    },
+});
 const isDirectRegistration = computed(() => !props.isEditing
     && !props.sourceCorrespondenceId
     && props.approvalSettings?.[form.type] === 'direct');
@@ -170,7 +186,10 @@ watch(() => form.type, (type, previousType) => {
         scannerSession.value = null;
     }
     if (type !== 'incoming') form.letter_number = '';
-    if (type !== 'internal') form.recipient_department_id = '';
+    if (type === 'outgoing' || previousType === 'outgoing') {
+        form.recipient_department_id = '';
+        form.organization_recipient = false;
+    }
     if (type === 'internal') {
         form.external_organization_id = '';
         form.external_department_id = '';
@@ -587,9 +606,11 @@ async function openOutgoingPreview(): Promise<void> {
                             <InputError class="mt-1" :message="form.errors.created_department_id" />
                         </div>
                         <div v-if="form.type === 'incoming' || form.type === 'internal'" class="min-w-0 lg:col-span-2">
-                            <label for="recipient_department_id" class="mb-1.5 block text-sm font-semibold text-slate-700">واحد دریافت‌کننده <span class="text-rose-600">*</span></label>
-                            <DepartmentTreeSelect v-model="form.recipient_department_id" :departments="departments" placeholder="انتخاب واحد دریافت‌کننده" :clearable="false" />
+                            <label for="recipient_department_id" class="mb-1.5 block text-sm font-semibold text-slate-700">مخاطب دریافت‌کننده <span class="text-rose-600">*</span></label>
+                            <DepartmentTreeSelect id="recipient_department_id" v-model="internalRecipientSelection" :departments="departments" :special-options="internalOrganizationOption" placeholder="انتخاب واحد یا مدیر سازمان" :clearable="false" />
                             <InputError class="mt-1" :message="form.errors.recipient_department_id" />
+                            <InputError class="mt-1" :message="form.errors.organization_recipient" />
+                            <p v-if="!internalOrganizationOption.length" class="mt-1 text-xs text-slate-500">برای خطاب مستقیم، مدیر فعال را در تنظیمات سازمان تعیین کنید.</p>
                         </div>
                         <div v-if="form.type === 'internal'" class="min-w-0 lg:col-span-2">
                             <label for="subject" class="mb-1.5 block text-sm font-semibold text-slate-700">موضوع</label>

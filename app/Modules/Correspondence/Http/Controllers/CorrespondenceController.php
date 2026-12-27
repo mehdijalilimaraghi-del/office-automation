@@ -14,6 +14,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Services\RecipientAddressing;
+use App\Core\Settings\Services\InternalOrganizationAddressing;
 use App\Modules\Correspondence\Models\CorrespondenceAction;
 use App\Modules\Tasks\Models\Task;
 use App\Modules\Projects\Models\Project;
@@ -296,8 +297,7 @@ class CorrespondenceController extends Controller
 
         $taskInstructionUrl = null;
         $currentDepartmentId = $correspondence->current_department_id === null ? null : (int) $correspondence->current_department_id;
-        $isCurrentDepartmentManager = $currentDepartmentId !== null
-            && (int) Department::query()->whereKey($currentDepartmentId)->value('manager_id') === (int) $request->user()->id;
+        $isCurrentDepartmentManager = $correspondence->isResponsibleManager($request->user());
 
         $generalRequestTypes = [
             CorrespondenceAction::EMPLOYEE_REQUEST_NONE,
@@ -552,8 +552,7 @@ class CorrespondenceController extends Controller
                 && (int) $correspondence->current_user_id === (int) $request->user()->id,
             'canManageWorkflow' => ! $isAwaitingApprovedTaskInstruction
                 && ! in_array($correspondence->workflow_state, ['completed_with_result', 'project_request_approved', 'letter_draft_pending_manager', 'workflow_completed', 'letter_registered'], true)
-                && $correspondence->current_department_id !== null
-                && (int) Department::query()->whereKey($correspondence->current_department_id)->value('manager_id') === (int) $request->user()->id
+                && $isCurrentDepartmentManager
                 && (($correspondence->status === Correspondence::STATUS_DRAFT
                         && $correspondence->workflow_state === 'awaiting_manager_approval')
                     || ($correspondence->status === Correspondence::STATUS_REGISTERED
@@ -782,6 +781,7 @@ class CorrespondenceController extends Controller
             'approvalSettings' => app(\App\Modules\Correspondence\Services\CorrespondenceCompositionSettings::class)->get()['approval'],
             'createdDepartment' => $createdDepartment,
             'createdDepartments' => $createdDepartments,
+            'internalOrganization' => app(InternalOrganizationAddressing::class)->options(),
             'externalOrganizations' => ExternalOrganization::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'manager_contact_id', 'position', 'organizational_title_prefix']),
             'externalDepartments' => ExternalDepartment::query()->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'parent_id', 'manager_contact_id', 'name', 'position', 'organizational_title_prefix']),
             'externalContacts' => ExternalContact::query()->whereNotNull('external_organization_id')->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'external_department_id', 'name', 'position', 'organizational_title_prefix', 'personal_salutation', 'professional_title', 'is_default']),
@@ -841,7 +841,8 @@ class CorrespondenceController extends Controller
             'external_contact_id' => ['nullable', 'integer', RecipientAddressing::contactRule($request->input('external_organization_id'), $request->input('external_department_id'))],
             'received_at' => ['nullable', 'required_if:type,'.Correspondence::TYPE_INCOMING, 'date'],
             'sent_at' => ['nullable', 'required_if:type,'.Correspondence::TYPE_OUTGOING, 'date'],
-            'recipient_department_id' => ['nullable', 'required_if:type,internal', 'required_if:type,incoming', 'integer', 'exists:departments,id'],
+            'organization_recipient' => ['sometimes', 'boolean'],
+            'recipient_department_id' => [Rule::requiredIf(in_array($request->input('type'), ['internal', 'incoming'], true) && ! $request->boolean('organization_recipient')), 'nullable', 'integer', 'exists:departments,id'],
             'reply_to_id' => ['nullable', 'integer', Rule::exists('correspondences', 'id')->where('status', Correspondence::STATUS_REGISTERED)],
             'source_correspondence_id' => ['nullable', 'integer', Rule::exists('correspondences', 'id')->where('status', Correspondence::STATUS_REGISTERED)],
             'task_id' => ['nullable', 'integer', 'exists:tasks,id'],
@@ -1002,6 +1003,7 @@ class CorrespondenceController extends Controller
                         ? app(OrganizationDepartmentRoleService::class)->activeDepartmentId(OrganizationDepartmentRoleService::SECRETARIAT)
                         : ($data['created_department_id'] ?? null),
                     'recipient_department_id' => $data['recipient_department_id'] ?? null,
+                    'organization_recipient' => $data['organization_recipient'] ?? false,
                     'external_organization_id' => $data['external_organization_id'] ?? null,
                     'external_department_id' => $data['external_department_id'] ?? null,
                     'external_contact_id' => $data['external_contact_id'] ?? null,
@@ -1126,6 +1128,7 @@ class CorrespondenceController extends Controller
             ]),
             'createdDepartment' => $createdDepartment,
             'createdDepartments' => $createdDepartments,
+            'internalOrganization' => app(InternalOrganizationAddressing::class)->options(),
             'externalOrganizations' => ExternalOrganization::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'manager_contact_id', 'position', 'organizational_title_prefix']),
             'externalDepartments' => ExternalDepartment::query()->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'parent_id', 'manager_contact_id', 'name', 'position', 'organizational_title_prefix']),
             'externalContacts' => ExternalContact::query()->whereNotNull('external_organization_id')->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'external_department_id', 'name', 'position', 'organizational_title_prefix', 'personal_salutation', 'professional_title', 'is_default']),
@@ -1146,6 +1149,7 @@ class CorrespondenceController extends Controller
                 'sender_name' => $correspondence->sender_name, 'recipient_name' => $correspondence->recipient_name,
                 'received_at' => $correspondence->received_at?->toDateString(), 'sent_at' => $correspondence->sent_at?->toDateString(),
                 'created_department_id' => $correspondence->created_department_id, 'recipient_department_id' => $correspondence->recipient_department_id,
+                'organization_recipient' => (bool) ($correspondence->recipient_addressing_snapshot['internal_organization'] ?? false),
                 'external_organization_id' => $correspondence->external_organization_id, 'external_department_id' => $correspondence->external_department_id,
                 'external_contact_id' => $correspondence->external_contact_id,
                 'related_letters' => $correspondence->relatedLetters->map(fn (Correspondence $letter): array => [
@@ -1182,7 +1186,8 @@ class CorrespondenceController extends Controller
             'sender_name' => ['nullable', 'string', 'max:255'], 'recipient_name' => ['nullable', 'string', 'max:255'],
             'received_at' => [Rule::requiredIf($correspondence->type === Correspondence::TYPE_INCOMING), 'nullable', 'date'],
             'sent_at' => [Rule::requiredIf($correspondence->type === Correspondence::TYPE_OUTGOING), 'nullable', 'date'],
-            'recipient_department_id' => [Rule::requiredIf(in_array($correspondence->type, [Correspondence::TYPE_INCOMING, Correspondence::TYPE_INTERNAL], true)), 'nullable', 'integer', 'exists:departments,id'],
+            'organization_recipient' => ['sometimes', 'boolean'],
+            'recipient_department_id' => [Rule::requiredIf(in_array($correspondence->type, [Correspondence::TYPE_INCOMING, Correspondence::TYPE_INTERNAL], true) && ! $request->boolean('organization_recipient')), 'nullable', 'integer', 'exists:departments,id'],
             'external_organization_id' => ['nullable', Rule::requiredIf(in_array($correspondence->type, [Correspondence::TYPE_INCOMING, Correspondence::TYPE_OUTGOING], true)), 'integer', Rule::exists('external_organizations', 'id')->where('status', 'active')],
             'external_department_id' => ['nullable', 'integer', Rule::exists('external_departments', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $request->input('external_organization_id')))],
             'external_contact_id' => ['nullable', 'integer', RecipientAddressing::contactRule($request->input('external_organization_id'), $request->input('external_department_id'))],
@@ -1238,13 +1243,20 @@ class CorrespondenceController extends Controller
         if (count($originalLetters) + $existingOriginalCount > 10) return back()->withErrors(['original_letters' => 'حداکثر ۱۰ فایل برای اصل نامه قابل نگهداری است.'])->withInput();
         if (count($attachments) + $correspondence->documents()->where('purpose', 'correspondence_attachment')->count() > 10) return back()->withErrors(['attachments' => 'حداکثر ۱۰ فایل پیوست قابل نگهداری است.'])->withInput();
 
-        DB::transaction(function () use ($correspondence, $data, $body, $appendixMode, $appendixBody, $relatedLetterIds, $originalLetters, $attachments, $appendixFiles, $documents, $access, $request): void {
+        $internalAddress = app(InternalOrganizationAddressing::class)->forRecipient(
+            (bool) ($data['organization_recipient'] ?? false),
+            isset($data['recipient_department_id']) ? (int) $data['recipient_department_id'] : null,
+            $correspondence->type,
+        );
+        DB::transaction(function () use ($correspondence, $data, $body, $appendixMode, $appendixBody, $relatedLetterIds, $originalLetters, $attachments, $appendixFiles, $documents, $access, $request, $internalAddress): void {
             $locked = Correspondence::query()->whereKey($correspondence->id)->lockForUpdate()->firstOrFail();
             abort_unless($access->canManageBeforeAction($locked, $request->user()), 403);
             $locked->fill([
                 'subject' => $data['subject'], 'attachment_pages' => $data['attachment_pages'] ?? $locked->attachment_pages, 'appendix_mode' => $appendixMode, 'appendix_body' => $appendixBody, 'classification' => $data['classification'],
                 'letter_number' => $locked->type === Correspondence::TYPE_INCOMING ? $data['letter_number'] : $locked->letter_number,
-                'body' => $body !== '' ? $body : null, 'sender_name' => $data['sender_name'] ?? null, 'recipient_name' => $data['recipient_name'] ?? null,
+                'body' => $body !== '' ? $body : null, 'sender_name' => $data['sender_name'] ?? null, 'recipient_name' => $internalAddress['name'] ?? $data['recipient_name'] ?? null,
+                ...($internalAddress !== null || ($locked->recipient_addressing_snapshot['internal_organization'] ?? false)
+                    ? ['recipient_addressing_snapshot' => $internalAddress] : []),
                 'received_at' => $data['received_at'] ?? null, 'sent_at' => $data['sent_at'] ?? null,
                 'created_department_id' => $data['created_department_id'] ?? $locked->created_department_id,
                 'recipient_department_id' => $data['recipient_department_id'] ?? null,

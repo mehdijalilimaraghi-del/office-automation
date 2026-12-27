@@ -168,6 +168,44 @@ class CorrespondenceHttpTest extends TestCase
         $this->assertDatabaseHas('correspondences', ['subject' => 'نامه مدیرعامل', 'external_contact_id' => $manager->id, 'external_department_id' => null]);
     }
 
+    public function test_internal_organization_manager_can_receive_a_letter_without_a_department(): void
+    {
+        $creator = $this->userWithPermission('correspondence.create');
+        $manager = $this->userWithPermission('correspondence.view');
+        $department = Department::query()->create(['name' => 'واحد ایجاد', 'code' => 'ORG-'.Str::random(8), 'is_active' => true]);
+        $creator->departments()->attach($department->id, ['is_primary' => true, 'joined_at' => now()]);
+        app(SystemSettingsService::class)->set([
+            'organization.name' => 'سازمان داخلی', 'organization.manager_user_id' => (string) $manager->id,
+            'organization.organizational_title_prefix' => 'مدیرعامل', 'organization.position' => 'مدیرعامل سازمان',
+            'organization.personal_salutation' => 'جناب آقای', 'organization.professional_title' => 'مهندس',
+            'correspondence.approval.internal' => 'direct',
+        ]);
+
+        $this->actingAs($creator)->post(route('correspondence.store'), [
+            'type' => Correspondence::TYPE_INTERNAL, 'subject' => 'نامه مستقیم مدیر سازمان',
+            'composition_mode' => 'editor', 'body' => '<p>متن نامه</p>',
+            'created_department_id' => $department->id, 'organization_recipient' => true,
+        ])->assertSessionHasNoErrors();
+        $letter = Correspondence::query()->where('subject', 'نامه مستقیم مدیر سازمان')->firstOrFail();
+        $this->assertNull($letter->recipient_department_id);
+        $this->assertNull($letter->current_department_id);
+        $this->assertEquals($manager->id, $letter->current_user_id);
+        $this->assertTrue($letter->authorizedUsers()->where('users.id', $manager->id)->exists());
+        $this->assertSame('مدیرعامل', $letter->recipient_addressing_snapshot['organizational_title_prefix']);
+        $this->assertTrue($letter->isResponsibleManager($manager));
+        $this->assertFalse($letter->isResponsibleManager($creator));
+        $this->actingAs($manager)->get(route('correspondence.show', $letter))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('canManageWorkflow', true));
+        app(SystemSettingsService::class)->set(['organization.position' => 'سمت جدید']);
+        $this->assertSame('مدیرعامل سازمان', $letter->fresh()->recipient_addressing_snapshot['position']);
+        $target = Department::query()->create(['name' => 'واحد ارجاع', 'code' => 'REF-'.Str::random(8), 'is_active' => true]);
+        app(\App\Modules\Correspondence\Services\CorrespondenceWorkflowService::class)->handleAction($letter, $manager, [
+            'action_type' => \App\Modules\Correspondence\Models\CorrespondenceAction::MANAGER_REFER,
+            'target_type' => 'department', 'to_department_id' => $target->id, 'note' => 'ارجاع برای بررسی',
+        ]);
+        $this->assertEquals($target->id, $letter->fresh()->current_department_id);
+    }
+
     public function test_editor_images_survive_save_and_reopen_in_body_and_appendix(): void
     {
         $user = $this->userWithPermission('correspondence.create');

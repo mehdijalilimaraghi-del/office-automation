@@ -3,6 +3,7 @@
 namespace App\Core\Settings\Http\Controllers;
 
 use App\Core\Settings\Services\SystemSettingsService;
+use App\Models\User;
 use App\Core\Settings\Services\OrganizationDepartmentRoleService;
 use App\Core\Departments\Models\Department;
 use App\Http\Controllers\Controller;
@@ -18,6 +19,11 @@ class OrganizationSettingsController extends Controller
 {
     private const KEYS = [
         'organization.name' => 'نام سازمان',
+        'organization.manager_user_id' => null,
+        'organization.organizational_title_prefix' => null,
+        'organization.position' => null,
+        'organization.personal_salutation' => null,
+        'organization.professional_title' => null,
         'organization.short_name' => null,
         'organization.national_id' => null,
         'organization.registration_number' => null,
@@ -67,6 +73,11 @@ class OrganizationSettingsController extends Controller
         return Inertia::render('Core/Settings/Organization', [
             'settings' => [
                 'name' => $stored['organization.name'],
+                'manager_user_id' => $stored['organization.manager_user_id'],
+                'organizational_title_prefix' => $stored['organization.organizational_title_prefix'],
+                'position' => $stored['organization.position'],
+                'personal_salutation' => $stored['organization.personal_salutation'],
+                'professional_title' => $stored['organization.professional_title'],
                 'short_name' => $stored['organization.short_name'],
                 'national_id' => $stored['organization.national_id'],
                 'registration_number' => $stored['organization.registration_number'],
@@ -105,6 +116,7 @@ class OrganizationSettingsController extends Controller
             'departments' => Department::query()
                 ->orderBy('name')
                 ->get(['id', 'name', 'parent_id', 'icon', 'is_active']),
+            'organizationManagers' => User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -132,6 +144,12 @@ class OrganizationSettingsController extends Controller
 
         $this->settings->set([
             'organization.name' => $data['name'],
+            ...(array_key_exists('manager_user_id', $data) ? [
+                'organization.manager_user_id' => $data['manager_user_id'] === null ? null : (string) $data['manager_user_id'],
+            ] : []),
+            ...collect(['organizational_title_prefix', 'position', 'personal_salutation', 'professional_title'])
+                ->filter(fn ($key) => array_key_exists($key, $data))
+                ->mapWithKeys(fn ($key) => ['organization.'.$key => $data[$key]])->all(),
             'organization.short_name' => $data['short_name'] ?? null,
             'organization.national_id' => $data['national_id'] ?? null,
             'organization.registration_number' => $data['registration_number'] ?? null,

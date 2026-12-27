@@ -2565,3 +2565,5 @@ Recipient heading uses organizational prefix, position, personal salutation and 
 ## External organization addressing — 2026-12-27
 
 An external organization can have a manager without a unit. Direct outgoing letters default to that manager; unit letters use the selected unit addressing.
+
+The internal organization has a separately configured manager and addressing titles. Incoming and internal letters may be addressed directly to that manager or to a department.

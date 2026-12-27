@@ -3150,3 +3150,9 @@ Correspondence heading variables are visible by key in the template editor. Draf
 ## External organization addressing — 2026-12-27
 
 External organizations now support a manager and addressing fields independently of units. The correspondence selector offers the organization manager and displays unit titles. Draft creation preserves the selected contact. Additive migration 2026_12_27_090000_add_external_organization_addressing is required. Full SQL Server suite passed 806 tests / 6173 assertions; TypeScript/Vite build passed. Browser acceptance remains pending.
+
+## Internal organization addressing — 2026-12-27
+
+Organization settings now support a direct manager and addressing titles. Incoming and internal letters can select the organization manager without a recipient unit. Registered letters retain the address and grant the direct recipient access. Browser acceptance remains pending.
+
+SQL Server suite passed 807 tests / 6212 assertions. TypeScript/Vite build passed and the Graphify code graph was updated.

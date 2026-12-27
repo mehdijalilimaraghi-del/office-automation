@@ -7,6 +7,7 @@ namespace App\Modules\Correspondence\Services;
 use App\Core\Audit\Contracts\AuditServiceInterface;
 use App\Core\Departments\Models\Department;
 use App\Core\Settings\Services\OrganizationDepartmentRoleService;
+use App\Core\Settings\Services\InternalOrganizationAddressing;
 use App\Models\User;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Models\CorrespondenceAction;
@@ -81,8 +82,7 @@ class CorrespondenceWorkflowService
             $roles = app(OrganizationDepartmentRoleService::class);
             $isSecretariat = $actor->isSystemAdmin() || $roles->userBelongsTo($actor, OrganizationDepartmentRoleService::SECRETARIAT);
             $currentDepartmentId = $letter->current_department_id === null ? null : (int) $letter->current_department_id;
-            $isManager = $currentDepartmentId !== null
-                && (int) Department::query()->whereKey($currentDepartmentId)->value('manager_id') === (int) $actor->id;
+            $isManager = $letter->isResponsibleManager($actor);
             $isDepartmentMember = $currentDepartmentId !== null && (
                 $actor->departments()->where('departments.id', $currentDepartmentId)->exists()
                 || $actor->managedDepartments()->whereKey($currentDepartmentId)->exists()
@@ -868,6 +868,27 @@ class CorrespondenceWorkflowService
                         'current_user_id' => null,
                     ])->save();
                 }
+            }
+
+            if (($letter->recipient_addressing_snapshot['internal_organization'] ?? false)
+                && in_array($letter->type, [Correspondence::TYPE_INCOMING, Correspondence::TYPE_INTERNAL], true)) {
+                $managerId = (int) $letter->recipient_addressing_snapshot['manager_user_id'];
+                $currentAddress = app(InternalOrganizationAddressing::class)->snapshot();
+                if ($currentAddress['manager_user_id'] !== $managerId) {
+                    throw new InvalidArgumentException('مدیر سازمان تغییر کرده است؛ مخاطب پیش‌نویس را دوباره بررسی و ذخیره کنید.');
+                }
+                $manager = User::query()->whereKey($managerId)->where('status', 'active')->first();
+                if ($manager === null) {
+                    throw new InvalidArgumentException('مدیر انتخاب‌شده سازمان فعال نیست؛ مخاطب نامه را اصلاح کنید.');
+                }
+                $letter->authorizedUsers()->syncWithoutDetaching([
+                    $managerId => ['granted_by' => $actor->id, 'reason' => 'مخاطب مستقیم سازمان'],
+                ]);
+                $letter->forceFill(['recipient_addressing_snapshot' => $currentAddress, 'recipient_name' => $currentAddress['name']])->save();
+                $this->record($letter, $actor, CorrespondenceAction::SECRETARIAT_INITIAL_REFERRAL, 'ارجاع مستقیم به مدیر سازمان', null, null, null, $managerId);
+                $letter->forceFill(['current_department_id' => null, 'current_user_id' => $managerId, 'workflow_state' => 'in_progress'])->save();
+                app(NotificationService::class)->correspondenceAction($letter, $manager, 'correspondence.referred', 'نامه جدید به شما ارجاع شد');
+                return;
             }
 
             if ($letter->type === Correspondence::TYPE_INCOMING && $letter->recipient_department_id !== null) {

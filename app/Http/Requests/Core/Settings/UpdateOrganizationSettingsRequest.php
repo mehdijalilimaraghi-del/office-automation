@@ -23,6 +23,11 @@ class UpdateOrganizationSettingsRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:150'],
+            'manager_user_id' => ['sometimes', 'nullable', 'integer', Rule::exists('users', 'id')->where('status', 'active')],
+            'organizational_title_prefix' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'position' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'personal_salutation' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'professional_title' => ['sometimes', 'nullable', 'string', 'max:100'],
             'short_name' => ['nullable', 'string', 'max:100'],
             'national_id' => ['nullable', 'string', 'max:20'],
             'registration_number' => ['nullable', 'string', 'max:50'],
@@ -107,6 +112,11 @@ class UpdateOrganizationSettingsRequest extends FormRequest
     {
         return [
             'name' => 'نام سازمان',
+            'manager_user_id' => 'مدیر سازمان',
+            'organizational_title_prefix' => 'پیشوند عنوان سازمانی',
+            'position' => 'سمت سازمانی',
+            'personal_salutation' => 'پیشوند شخصی',
+            'professional_title' => 'عنوان حرفه‌ای',
             'short_name' => 'نام اختصاری',
             'national_id' => 'شناسه ملی',
             'registration_number' => 'شماره ثبت',

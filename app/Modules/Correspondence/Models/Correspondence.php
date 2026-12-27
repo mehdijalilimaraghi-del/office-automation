@@ -115,6 +115,17 @@ class Correspondence extends Model
         return $this->belongsTo(Department::class, 'recipient_department_id');
     }
 
+    public function isResponsibleManager(User $user): bool
+    {
+        if ($this->current_department_id !== null) {
+            return (int) $this->currentDepartment()->value('manager_id') === (int) $user->id;
+        }
+
+        return (bool) ($this->recipient_addressing_snapshot['internal_organization'] ?? false)
+            && (int) ($this->recipient_addressing_snapshot['manager_user_id'] ?? 0) === (int) $user->id
+            && (int) $this->current_user_id === (int) $user->id;
+    }
+
     public function currentDepartment(): BelongsTo
     {
         return $this->belongsTo(Department::class, 'current_department_id');

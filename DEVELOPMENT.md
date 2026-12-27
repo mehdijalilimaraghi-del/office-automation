@@ -1265,3 +1265,5 @@ For correspondence heading changes, run the correspondence HTTP and numbering te
 ## External organization addressing — 2026-12-27
 
 Test organization-manager assignment, cross-organization rejection, direct letter preview/registration and unit selection. The additive SQL Server migration adds nullable columns and a no-action FK; rollback drops only these new fields and loses their values.
+
+For internal organization addressing, run organization settings and correspondence HTTP tests, the SQL Server suite and the frontend build. Check direct manager routing and the printed heading in the browser.

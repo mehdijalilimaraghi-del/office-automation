@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Correspondence\Services;
 
 use App\Models\User;
+use App\Core\Settings\Services\InternalOrganizationAddressing;
 use App\Core\Departments\Models\Department;
 use App\Core\ExternalParties\Models\ExternalOrganization;
 use App\Core\ExternalParties\Models\ExternalDepartment;
@@ -36,6 +37,12 @@ class CorrespondenceService
             throw new InvalidArgumentException('شماره نامه وارده باید عیناً از روی نامه اصلی وارد شود.');
         }
 
+        $internalAddress = app(InternalOrganizationAddressing::class)->forRecipient(
+            (bool) ($data['organization_recipient'] ?? false),
+            isset($data['recipient_department_id']) ? (int) $data['recipient_department_id'] : null,
+            $type,
+        );
+
         $externalOrganizationId = isset($data['external_organization_id']) && $data['external_organization_id'] !== ''
             ? (int) $data['external_organization_id'] : null;
         $externalDepartmentId = isset($data['external_department_id']) && $data['external_department_id'] !== ''
@@ -62,7 +69,7 @@ class CorrespondenceService
             throw new InvalidArgumentException('مخاطب انتخاب‌شده با سازمان یا واحد مطابقت ندارد.');
         }
 
-        return DB::transaction(function () use ($data, $creator, $type, $subject, $externalOrganizationId, $externalDepartmentId, $externalContactId): Correspondence {
+        return DB::transaction(function () use ($data, $creator, $type, $subject, $externalOrganizationId, $externalDepartmentId, $externalContactId, $internalAddress): Correspondence {
             $createdDepartmentId = $data['created_department_id'] ?? null;
             $allowedDepartmentIds = $creator->departments()
                 ->where('departments.is_active', true)
@@ -122,7 +129,8 @@ class CorrespondenceService
                 'sender_name' => $type === Correspondence::TYPE_INTERNAL
                     ? $creator->name
                     : ($data['sender_name'] ?? null),
-                'recipient_name' => $data['recipient_name'] ?? null,
+                'recipient_name' => $internalAddress['name'] ?? $data['recipient_name'] ?? null,
+                'recipient_addressing_snapshot' => $internalAddress,
                 'received_at' => $data['received_at'] ?? null,
                 'sent_at' => $data['sent_at'] ?? null,
                 'created_by' => $creator->id,

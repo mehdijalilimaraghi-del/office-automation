@@ -22,6 +22,7 @@ class OrganizationSettingsTest extends TestCase
     {
         Storage::fake('local');
         $admin = User::factory()->create();
+        $organizationManager = User::factory()->create(['status' => 'active']);
         $this->grantPermissions($admin, ['settings.manage']);
         $management = Department::query()->create([
             'name' => 'ساختار اداری',
@@ -47,6 +48,11 @@ class OrganizationSettingsTest extends TestCase
 
         $response = $this->actingAs($admin)->put(route('settings.organization.update'), [
             'name' => 'شرکت نمونه',
+            'manager_user_id' => $organizationManager->id,
+            'organizational_title_prefix' => 'مدیرعامل',
+            'position' => 'مدیرعامل شرکت',
+            'personal_salutation' => 'جناب آقای',
+            'professional_title' => 'مهندس',
             'short_name' => 'نمونه',
             'national_id' => '1234567890',
             'registration_number' => '1001',
@@ -80,6 +86,13 @@ class OrganizationSettingsTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
+        $this->assertDatabaseHas('system_settings', ['key' => 'organization.manager_user_id', 'value' => (string) $organizationManager->id]);
+        $this->assertDatabaseHas('system_settings', ['key' => 'organization.organizational_title_prefix', 'value' => 'مدیرعامل']);
+        $this->get(route('settings.organization.edit'))->assertInertia(fn ($page) => $page
+            ->where('settings.position', 'مدیرعامل شرکت')
+            ->where('settings.personal_salutation', 'جناب آقای')
+            ->where('settings.professional_title', 'مهندس')
+            ->where('organizationManagers', fn ($list) => collect($list)->contains('id', $organizationManager->id)));
         $this->assertDatabaseHas('system_settings', ['key' => 'correspondence.archive.incoming_category', 'value' => 'نامه‌های وارده']);
         $this->get(route('settings.organization.edit'))->assertInertia(fn ($page) => $page->where('settings.incoming_archive_category', 'نامه‌های وارده'));
         $this->assertDatabaseHas('system_settings', ['key' => 'organization.department_roles.central_archive', 'value' => (string) $secretariat->id]);

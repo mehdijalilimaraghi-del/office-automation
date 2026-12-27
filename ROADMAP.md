@@ -1949,3 +1949,5 @@ Correspondence heading: verify recipient variables with a real letter in browser
 ## External organization addressing — 2026-12-27
 
 Verify direct organization-manager addressing and unit title selection in the browser after the additive migration is deployed.
+
+Verify internal organization manager selection, direct routing and printed heading in browser acceptance.

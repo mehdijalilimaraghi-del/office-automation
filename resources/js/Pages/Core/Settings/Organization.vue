@@ -10,6 +10,11 @@ import { computed, ref, watch } from 'vue';
 
 interface OrganizationSettings {
     name: string | null;
+    manager_user_id?: string | null;
+    organizational_title_prefix?: string | null;
+    position?: string | null;
+    personal_salutation?: string | null;
+    professional_title?: string | null;
     short_name: string | null;
     national_id: string | null;
     registration_number: string | null;
@@ -53,6 +58,7 @@ interface OrganizationDepartment {
 
 const props = defineProps<{
     settings: OrganizationSettings;
+    organizationManagers: Array<{ id: number; name: string }>;
     departments: OrganizationDepartment[];
     archiveCategoryOptions: Record<string, string[]>;
 }>();
@@ -65,6 +71,11 @@ const colorPalette = ['#000000','#1f1f1f','#404040','#595959','#7f7f7f','#a6a6a6
 
 const form = useForm({
     name: props.settings.name ?? '',
+    manager_user_id: props.settings.manager_user_id ?? '',
+    organizational_title_prefix: props.settings.organizational_title_prefix ?? '',
+    position: props.settings.position ?? '',
+    personal_salutation: props.settings.personal_salutation ?? '',
+    professional_title: props.settings.professional_title ?? '',
     short_name: props.settings.short_name ?? '',
     national_id: props.settings.national_id ?? '',
     registration_number: props.settings.registration_number ?? '',
@@ -151,6 +162,27 @@ function submit(): void {
                             <button type="button" role="tab" :aria-selected="activeTab === 'correspondence'" :class="activeTab === 'correspondence' ? 'bg-teal-700 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-100'" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition" @click="activeTab = 'correspondence'">مکاتبات</button>
                         </div>
                         <div v-show="activeTab === 'organization'" class="space-y-6">
+                        <section class="space-y-4 rounded-2xl border border-teal-100 bg-teal-50/40 p-5">
+                            <div>
+                                <h3 class="font-bold text-slate-900">مدیر و اطلاعات خطاب سازمان</h3>
+                                <p class="mt-1 text-sm leading-6 text-slate-600">برای خطاب مستقیم به مدیر سازمان در نامه‌ها، شخص و عنوان او را تعیین کنید. انتخاب واحد برای این خطاب لازم نیست.</p>
+                            </div>
+                            <div class="grid gap-4 md:grid-cols-2">
+                                <div class="md:col-span-2">
+                                    <label for="organization_manager" class="mb-2 block text-sm font-semibold text-slate-700">مدیر سازمان</label>
+                                    <AppSelect id="organization_manager" v-model="form.manager_user_id" class="w-full rounded-xl border-slate-300">
+                                        <option value="">انتخاب مدیر سازمان</option>
+                                        <option v-for="manager in organizationManagers" :key="manager.id" :value="String(manager.id)">{{ manager.name }}</option>
+                                    </AppSelect>
+                                    <InputError class="mt-1" :message="form.errors.manager_user_id" />
+                                </div>
+                                <div v-for="field in ([{key:'organizational_title_prefix',label:'پیشوند عنوان سازمانی',hint:'مثلاً مدیرعامل'}, {key:'position',label:'سمت سازمانی',hint:'مثلاً مدیرعامل شرکت'}, {key:'personal_salutation',label:'پیشوند شخصی',hint:'مثلاً جناب آقای'}, {key:'professional_title',label:'عنوان حرفه‌ای',hint:'مثلاً مهندس'}] as const)" :key="field.key">
+                                    <label :for="field.key" class="mb-2 block text-sm font-semibold text-slate-700">{{ field.label }}</label>
+                                    <TextInput :id="field.key" v-model="form[field.key]" :placeholder="field.hint" class="block min-h-11 w-full rounded-xl text-right" />
+                                    <InputError class="mt-1" :message="form.errors[field.key]" />
+                                </div>
+                            </div>
+                        </section>
                         <div class="grid gap-5 md:grid-cols-2">
                             <div>
                                 <label for="organization_name" class="mb-2 block text-sm font-semibold text-slate-700">نام سازمان</label>
