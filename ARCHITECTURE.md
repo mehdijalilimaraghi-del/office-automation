@@ -1,3 +1,7 @@
+## External party response
+
+The external-party service eager-loads the department’s manager contact and custom fields. The Vue page consumes Eloquent’s snake-case relationship keys.
+
 ## Telephony date controls
 
 Call history uses the shared JalaliDatePicker. Its layout sizing is scoped to the call filter form.

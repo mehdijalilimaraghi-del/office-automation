@@ -1,3 +1,7 @@
+## External department acceptance
+
+Verify that a saved manager remains visible after reopening the unit and that custom fields retain their values when editing.
+
 ## Telephony layout acceptance
 
 Verify date filter spacing on narrow and desktop screens in RTL.

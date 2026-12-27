@@ -1,3 +1,7 @@
+## External department display
+
+Eloquent serializes `managerContact` and `customFieldValues` as `manager_contact` and `custom_field_values`. Keep the external-party editor aligned with the response.
+
 ## Telephony filter layout
 
 Keep the call-history date pickers within responsive grid columns. Check the picker’s minimum width when changing the filter layout.

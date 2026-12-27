@@ -1,3 +1,7 @@
+## External manager verification
+
+Run the external-party controller tests against the dedicated SQL Server test database and `npm run build`. Check the manager name after a full page reload.
+
 ## Call history layout verification
 
 Run `npm run build` and inspect the call filters at mobile, tablet and desktop widths with RTL enabled. Confirm the calendar opens without overlapping adjacent controls.

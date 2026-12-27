@@ -20,9 +20,9 @@ type CustomFieldValue = {
     field: { key: string; type: string };
 };
 
-type Organization={id:number;name:string;code:string|null;phone:string|null;email:string|null;address:string|null;status:string;departments_count:number;contacts_count:number;customFieldValues?:CustomFieldValue[]};
-type Department={id:number;external_organization_id:number;parent_id:number|null;manager_contact_id:number|null;name:string;code:string|null;phone:string|null;extension:string|null;email:string|null;organizational_title_prefix:string|null;position:string|null;personal_salutation:string|null;professional_title:string|null;managerContact?:{id:number;name:string};status:string;organization?:{id:number;name:string};customFieldValues?:CustomFieldValue[]};
-type Contact={id:number;external_organization_id:number;external_department_id:number|null;code:string|null;name:string;mobile:string|null;phone:string|null;extension:string|null;email:string|null;notes:string|null;status:string;organization?:{id:number;name:string};department?:{id:number;name:string};customFieldValues?:CustomFieldValue[]};
+type Organization={id:number;name:string;code:string|null;phone:string|null;email:string|null;address:string|null;status:string;departments_count:number;contacts_count:number;custom_field_values?:CustomFieldValue[]};
+type Department={id:number;external_organization_id:number;parent_id:number|null;manager_contact_id:number|null;name:string;code:string|null;phone:string|null;extension:string|null;email:string|null;organizational_title_prefix:string|null;position:string|null;personal_salutation:string|null;professional_title:string|null;manager_contact?:{id:number;name:string}|null;status:string;organization?:{id:number;name:string};custom_field_values?:CustomFieldValue[]};
+type Contact={id:number;external_organization_id:number;external_department_id:number|null;code:string|null;name:string;mobile:string|null;phone:string|null;extension:string|null;email:string|null;notes:string|null;status:string;organization?:{id:number;name:string};department?:{id:number;name:string};custom_field_values?:CustomFieldValue[]};
 
 const props=defineProps<{
     organizations: Organization[];
@@ -131,10 +131,10 @@ function customFieldValueMap(values?: CustomFieldValue[]): Record<string, string
 
 function edit(f:any,item:any){
     Object.assign(f,item);
-    f.custom_fields = customFieldValueMap(item.customFieldValues);
-    delete f.customFieldValues;
+    f.custom_fields = customFieldValueMap(item.custom_field_values);
+    delete f.custom_field_values;
     delete f.code;
-    delete f.managerContact;
+    delete f.manager_contact;
     if(f===depForm) { f.parent_id=item.parent_id??''; f.manager_contact_id=item.manager_contact_id??''; }
     if(f===contactForm) {
         f.external_department_id=item.external_department_id??'';
@@ -272,7 +272,7 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
                 <h3 class="font-bold text-slate-900">{{d.name}}</h3>
               </div>
               <p class="mt-1 text-xs text-slate-500">{{d.organization?.name||'—'}}<span v-if="d.parent_id"> · زیرمجموعه واحد بالادست</span> · {{d.phone||'بدون تلفن'}}<span v-if="d.extension"> · داخلی {{d.extension}}</span></p>
-              <p v-if="d.managerContact || d.position || d.organizational_title_prefix" class="mt-1 text-xs text-teal-700">مدیر: {{d.managerContact?.name||'تعیین نشده'}} · {{[d.organizational_title_prefix,d.position,d.personal_salutation,d.professional_title].filter(Boolean).join(' ')}}</p>
+              <p v-if="d.manager_contact || d.position || d.organizational_title_prefix" class="mt-1 text-xs text-teal-700">مدیر: {{d.manager_contact?.name||'تعیین نشده'}}<template v-if="d.organizational_title_prefix || d.position || d.personal_salutation || d.professional_title"> · {{[d.organizational_title_prefix,d.position,d.personal_salutation,d.professional_title].filter(Boolean).join(' ')}}</template></p>
               <p class="mt-1 font-mono text-[10px] text-slate-400" dir="ltr">کد سیستمی: {{d.code||'—'}}</p>
             </div>
             <div class="flex gap-2"><button v-if="props.canEdit" @click="edit(depForm,d)" class="rounded-lg px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50">ویرایش</button><button v-if="props.canDelete" @click="destroy('external-parties.departments.destroy',d.id)" class="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50">حذف</button></div>

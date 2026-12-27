@@ -1,3 +1,7 @@
+## External department manager display
+
+The external-party page now reads the serialized manager relation and custom-field values using Laravel’s response keys. A regression test checks both in the Inertia response. Earlier edits could have cleared optional custom fields; historical values require backup or audit review if affected.
+
 ## Call history filter spacing
 
 The date filters now have responsive columns and full-width controls with separate row and column gaps. Browser acceptance at the reported viewport remains pending.

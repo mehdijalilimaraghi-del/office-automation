@@ -170,6 +170,26 @@ class ExternalPartyControllerTest extends TestCase
             'personal_salutation' => 'جناب آقای',
             'professional_title' => 'دکتر',
         ]);
+
+        $field = \App\Core\CustomFields\Models\CustomField::create([
+            'entity_type' => ExternalDepartment::class, 'key' => 'office', 'label' => 'دفتر',
+            'type' => 'text', 'is_required' => false, 'is_active' => true,
+        ]);
+        \App\Core\CustomFields\Models\CustomFieldValue::create([
+            'custom_field_id' => $field->id, 'entity_type' => ExternalDepartment::class,
+            'entity_id' => $department->id, 'value' => 'دفتر مالی',
+        ]);
+
+        $this->actingAs($user)->get(route('external-parties.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('departments.0.id', $department->id)
+                ->where('departments.0.manager_contact_id', fn ($id) => (int) $id === $manager->id)
+                ->where('departments.0.manager_contact.id', $manager->id)
+                ->where('departments.0.manager_contact.name', 'علی رضایی')
+                ->where('departments.0.custom_field_values.0.field.key', 'office')
+                ->where('departments.0.custom_field_values.0.value', 'دفتر مالی')
+                ->missing('departments.0.managerContact'));
     }
 
 

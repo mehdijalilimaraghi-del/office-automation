@@ -1,3 +1,7 @@
+## External department manager
+
+An external department may have one active contact from that department as its manager. Display the selected contact’s name on the department card.
+
 ## Call history filters
 
 The call history supports a start and end date alongside search, direction and result filters. The layout must remain usable in RTL at different screen widths.
