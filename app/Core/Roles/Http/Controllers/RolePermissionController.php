@@ -43,7 +43,7 @@ class RolePermissionController extends Controller
             $request->validated('permissions')
         );
 
-        return back()->with(
+        return redirect()->route('roles.permissions.edit', $role)->with(
             'success',
             'مجوزهای نقش با موفقیت به‌روزرسانی شد.'
         );

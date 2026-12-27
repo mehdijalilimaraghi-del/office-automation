@@ -78,7 +78,7 @@ class RolePermissionControllerTest extends TestCase
             );
 
         $response
-            ->assertRedirect()
+            ->assertRedirect(route('roles.permissions.edit', $role))
             ->assertSessionHas(
                 'success',
                 'مجوزهای نقش با موفقیت به‌روزرسانی شد.'
@@ -94,6 +94,26 @@ class RolePermissionControllerTest extends TestCase
             PermissionScope::Organization->value,
             $assignedPermission->pivot->scope
         );
+    }
+
+    public function test_permission_sync_rolls_back_if_audit_fails(): void
+    {
+        $role = Role::create(['name' => 'نقش آزمایشی', 'code' => 'ROLLBACK_ROLE', 'is_active' => true, 'is_system' => false]);
+        $first = Permission::create(['name' => 'مشاهده', 'code' => 'external_parties.view', 'is_active' => true]);
+        $second = Permission::create(['name' => 'ویرایش', 'code' => 'external_parties.edit', 'is_active' => true]);
+        $role->permissions()->attach($first->id, ['scope' => 'organization']);
+        $audit = \Mockery::mock(\App\Core\Audit\Contracts\AuditServiceInterface::class);
+        $audit->shouldReceive('record')->once()->andThrow(new \RuntimeException('audit failed'));
+        $action = new \App\Core\Roles\Actions\SyncRolePermissionsAction($audit);
+
+        try {
+            $action->execute($role, [['permission_id' => $second->id, 'scope' => 'organization']]);
+            $this->fail('Expected audit failure.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('audit failed', $exception->getMessage());
+        }
+
+        $this->assertSame([$first->id], $role->fresh()->permissions()->pluck('permissions.id')->all());
     }
 
     public function test_external_party_permissions_survive_save_and_permission_page_reload(): void

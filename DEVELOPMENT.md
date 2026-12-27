@@ -1,3 +1,7 @@
+## Role permission verification
+
+Run `php -d memory_limit=512M vendor/phpunit/phpunit/phpunit tests/Feature/Core/Roles/RolePermissionControllerTest.php` against the dedicated SQL Server test database, then run `npm run build`. Verify the editor after a full reload with a custom role.
+
 ## Windows server package — 2026-12-14
 
 Server package tests: Test-ServerDeployment.ps1, Test-ServerGitHub.ps1, Test-ServerDatabase.ps1, Test-NativePackage.ps1 under Windows PowerShell5.1; all pass locally. Build-Installer requires a clean reviewed checkout/artifact, pinned prerequisites and source identity; EXE --verify checks embedded files without installing. Actual Windows/IIS/SQL setup is a separate acceptance gate. Do not run installer backend on the development/production host as a test.

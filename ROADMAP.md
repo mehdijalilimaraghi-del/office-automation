@@ -1,3 +1,7 @@
+## Permission acceptance
+
+Verify role save, reload, and external organization edit with a non-admin account. Contact access additionally depends on the configured phonebook owner.
+
 ## Windows server package — 2026-12-14
 
 Current owner priority is the reusable Windows server installer. Next acceptance is a fresh independent Windows/IIS/SQL installation, then approved GitHub Release publishing and real upgrade verification. Do not silently migrate the existing E:\Deploy installation or change HTTPS policy.

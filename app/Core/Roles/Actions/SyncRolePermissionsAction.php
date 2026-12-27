@@ -5,7 +5,7 @@ namespace App\Core\Roles\Actions;
 use App\Core\Permissions\Enums\PermissionScope;
 use App\Core\Roles\Models\Role;
 use App\Core\Audit\Contracts\AuditServiceInterface;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -19,6 +19,15 @@ class SyncRolePermissionsAction
         Role $role,
         array $permissions
     ): Role {
+        return DB::transaction(function () use ($role, $permissions): Role {
+            $lockedRole = Role::query()->lockForUpdate()->findOrFail($role->id);
+
+            return $this->syncPermissions($lockedRole, $permissions);
+        });
+    }
+
+    private function syncPermissions(Role $role, array $permissions): Role
+    {
         if ($role->is_system) {
             throw new HttpException(
                 403,
@@ -72,7 +81,17 @@ class SyncRolePermissionsAction
 
         $role->permissions()->sync($syncData);
 
-        $role = $role->load('permissions');
+        $role->load('permissions');
+        $stored = $role->permissions->mapWithKeys(fn ($permission) => [
+            (int) $permission->id => ['scope' => (string) $permission->pivot->scope],
+        ])->all();
+        ksort($stored);
+        ksort($syncData);
+        if ($stored !== $syncData) {
+            throw ValidationException::withMessages([
+                'permissions' => 'ذخیرهٔ مجوزها تأیید نشد. تغییرات اعمال نشدند؛ دوباره تلاش کنید.',
+            ]);
+        }
         $this->audit->record('role.permissions_synced', $role, ['permission_ids' => $oldPermissionIds], ['permission_ids' => array_values(array_map(fn ($id) => (int) $id, array_keys($syncData)))]);
         return $role;
     }

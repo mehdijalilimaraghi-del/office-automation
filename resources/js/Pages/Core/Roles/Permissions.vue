@@ -3,6 +3,7 @@ import AppSelect from '@/Components/AppSelect.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { computed, ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { defaultPermissionScope, permissionScopeOptions, resolvePermissionScope, supportsScopeSelection as supportsScope } from '@/Utils/permissionScopes';
 
 interface Permission {
     id: number; name: string; code: string; description: string | null;
@@ -23,22 +24,16 @@ function normalizedPermissionId(value: unknown): number {
     return Number(value);
 }
 function defaultScope(permission: Permission): string {
-    if (permission.code === 'projects.create') return 'department';
-    return permission.code.startsWith('tasks.') || permission.code.startsWith('projects.')
-        ? 'project' : 'organization';
+    return defaultPermissionScope(permission.code);
 }
 function supportsScopeSelection(permission: Permission): boolean {
-    return permission.code.startsWith('tasks.') || permission.code.startsWith('projects.');
+    return supportsScope(permission.code);
 }
 function scopeOptions(permission: Permission): ScopeOption[] {
-    if (permission.code === 'projects.create') {
-        return props.scopes.filter((scope) => ['department', 'department_tree', 'organization'].includes(scope.value));
-    }
-    return props.scopes;
+    return permissionScopeOptions(permission.code, props.scopes);
 }
 function existingScope(permission: Permission): string {
-    const scope = permission.pivot?.scope ?? defaultScope(permission);
-    return scopeOptions(permission).some((option) => option.value === scope) ? scope : defaultScope(permission);
+    return resolvePermissionScope(permission.code, permission.pivot?.scope, props.scopes);
 }
 const activeAssignablePermissions = computed(() => props.permissions.filter(
     (permission) => permission.is_active,
@@ -116,7 +111,16 @@ function submit(): void {
             scope: String(permission.scope),
         })),
     }));
-    form.put(route('roles.permissions.update', props.role.id), { preserveScroll: true });
+    form.put(route('roles.permissions.update', props.role.id), {
+        preserveScroll: true,
+        onSuccess: (page) => {
+            const role = page.props.role as Role | undefined;
+            if (!role || normalizedPermissionId(role.id) !== normalizedPermissionId(props.role.id)) return;
+            form.permissions = role.permissions.filter((permission) => permission.is_active)
+                .map((permission) => ({ permission_id: normalizedPermissionId(permission.id), scope: existingScope(permission) }));
+            form.defaults();
+        },
+    });
 }
 </script>
 

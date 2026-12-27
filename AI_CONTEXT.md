@@ -1,3 +1,7 @@
+## Role permission persistence
+
+When diagnosing missing permission checks, verify the role pivot and the returned editor props. Non-scoped permissions use organization scope. Contact editing also follows phonebook ownership.
+
 ## Windows server package — 2026-12-14
 
 Owner declined HTTPS rollout. New scope: portable Windows server EXE and GitHub updater. Use tools/WindowsServer and docs/WINDOWS_SERVER_INSTALLER.md; preserve existing production and owner npm files. Treat native/package tests separately from unexecuted fresh Windows/IIS/SQL acceptance; no publication is implied.

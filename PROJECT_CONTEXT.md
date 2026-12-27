@@ -1,3 +1,7 @@
+## Role permissions
+
+External organization and department edits require `external_parties.edit`. Contact edits also require phonebook management when a responsible unit is configured.
+
 ## Windows server package — 2026-12-14
 
 A reusable server package supports a new organizational installation and stable GitHub upgrades. SQL Express is optional through its official wizard; an existing SQL host can supply a new dedicated database. Initial admin has no default password. Existing business data/APP_KEY are retained on registered upgrades; unrelated databases and legacy-server migration are excluded.

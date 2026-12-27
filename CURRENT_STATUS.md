@@ -1,3 +1,7 @@
+## Role permission save verification
+
+The role editor now submits organization scope for non-scoped permissions, reloads selections from the saved role response, and verifies the stored pivot inside the sync transaction. The production cause remains unconfirmed without a role-save result from that environment.
+
 ## اصلاح مجوز طرف‌های خارجی — ۲۰۲۶/۱۲/۲۶
 
 در ممیزی پس از پذیرش نسخهٔ قبلی مشخص شد صفحهٔ طرف‌های خارجی برای محاسبهٔ وضعیت دکمه‌ها از Gateهای تعریف‌نشده برای `external_parties.*` استفاده می‌کرد؛ در نتیجه مجوز نقش در رابط کاربری به‌درستی منعکس نمی‌شد و برخی دکمه‌های افراد پنهان می‌ماندند. اکنون وضعیت ایجاد/ویرایش/حذف با `User::hasPermission()` محاسبه می‌شود، دکمه‌های سازمان و واحد فقط در صورت داشتن مجوز نمایش داده می‌شوند و خطای ذخیرهٔ مجوز نقش در صفحهٔ مجوزها آشکار نمایش داده می‌شود. محدودیت مستقل دفتر تلفن (مدیر واحد/مسئول تعیین‌شده) برای مخاطبان حفظ شده است. تست‌های متمرکز نقش، طرف خارجی و تشخیص runtime برای کل کاتالوگ ۲۸/۱۷۵ و کل Feature suite پس از اصلاح ۷۶۶/۵۹۷۰ موفق‌اند؛ Build فرانت‌اند موفق است. این اصلاح هنوز به `master` یا سرور منتقل نشده است.

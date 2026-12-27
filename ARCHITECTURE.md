@@ -1,3 +1,7 @@
+## Role permission persistence
+
+Role synchronization locks the role and verifies permission IDs and scopes inside the database transaction before recording the audit event. The editor reloads the saved role response.
+
 ## Windows server package — 2026-12-14
 
 WindowsServer uses the existing native .NET Framework wrapper/PowerShell approach. One EXE embeds verified application/runtime/prerequisite files; programs and shared data are separate. IIS activation follows verified backups and exact migration bytes. GitHub updates require stable official asset metadata/digest and scoped HTTPS redirects. Request/connection secrets use DPAPI/admin-SYSTEM storage; no GitHub token is persisted.
