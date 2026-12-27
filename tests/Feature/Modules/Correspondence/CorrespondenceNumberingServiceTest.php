@@ -275,6 +275,32 @@ class CorrespondenceNumberingServiceTest extends TestCase
         $this->assertSame('مدیریت مالی', $snapshot['department_name']);
     }
 
+    public function test_outgoing_organization_manager_snapshot_does_not_require_a_unit(): void
+    {
+        $creator = User::factory()->create(['status' => 'active']);
+        $organization = ExternalOrganization::query()->create([
+            'name' => 'شرکت مقصد', 'status' => 'active', 'organizational_title_prefix' => 'مدیرعامل',
+            'personal_salutation' => 'جناب آقای', 'professional_title' => 'مهندس',
+        ]);
+        $manager = ExternalContact::query()->create([
+            'external_organization_id' => $organization->id, 'name' => 'رضایی', 'status' => 'active',
+        ]);
+        $organization->update(['manager_contact_id' => $manager->id]);
+        $letter = Correspondence::query()->create([
+            'type' => Correspondence::TYPE_OUTGOING, 'subject' => 'نامه مستقیم', 'status' => Correspondence::STATUS_DRAFT,
+            'created_by' => $creator->id, 'external_organization_id' => $organization->id,
+        ]);
+        $registered = app(CorrespondenceNumberingService::class)->register($letter, $this->createSecretariatUser());
+        $snapshot = $registered->recipient_addressing_snapshot;
+        $this->assertSame('مدیرعامل', $snapshot['organizational_title_prefix']);
+        $this->assertSame('جناب آقای', $snapshot['personal_salutation']);
+        $this->assertSame('مهندس', $snapshot['professional_title']);
+        $this->assertSame('رضایی', $snapshot['name']);
+        $this->assertNull($snapshot['department_name']);
+        $organization->update(['organizational_title_prefix' => 'عنوان جدید']);
+        $this->assertSame('مدیرعامل', $registered->fresh()->recipient_addressing_snapshot['organizational_title_prefix']);
+    }
+
     private function createSecretariatUser(): User
     {
         $user = User::factory()->create(['status' => 'active']);

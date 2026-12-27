@@ -1355,3 +1355,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 ## Recipient heading variables — 2026-12-26
 
 RecipientAddressing resolves external recipient data for previews and the registration snapshot; registered print uses the stored snapshot.
+
+## External organization addressing — 2026-12-27
+
+ExternalOrganization has a nullable manager contact FK and nullable addressing fields. RecipientAddressing resolves direct and unit addresses and validates contact scope; registered snapshots stay immutable.

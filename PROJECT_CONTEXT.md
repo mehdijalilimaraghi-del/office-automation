@@ -2561,3 +2561,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 ## Recipient heading variables — 2026-12-26
 
 Recipient heading uses organizational prefix, position, personal salutation and professional title from the selected external unit/contact. Registered letters retain their addressing snapshot.
+
+## External organization addressing — 2026-12-27
+
+An external organization can have a manager without a unit. Direct outgoing letters default to that manager; unit letters use the selected unit addressing.

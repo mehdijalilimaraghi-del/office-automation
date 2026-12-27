@@ -20,7 +20,7 @@ type CustomFieldValue = {
     field: { key: string; type: string };
 };
 
-type Organization={id:number;name:string;code:string|null;phone:string|null;email:string|null;address:string|null;status:string;departments_count:number;contacts_count:number;custom_field_values?:CustomFieldValue[]};
+type Organization={id:number;name:string;code:string|null;phone:string|null;email:string|null;address:string|null;status:string;departments_count:number;contacts_count:number;manager_contact_id:number|null;manager_contact?:{id:number;name:string}|null;organizational_title_prefix:string|null;position:string|null;personal_salutation:string|null;professional_title:string|null;custom_field_values?:CustomFieldValue[]};
 type Department={id:number;external_organization_id:number;parent_id:number|null;manager_contact_id:number|null;name:string;code:string|null;phone:string|null;extension:string|null;email:string|null;organizational_title_prefix:string|null;position:string|null;personal_salutation:string|null;professional_title:string|null;manager_contact?:{id:number;name:string}|null;status:string;organization?:{id:number;name:string};custom_field_values?:CustomFieldValue[]};
 type Contact={id:number;external_organization_id:number;external_department_id:number|null;code:string|null;name:string;mobile:string|null;phone:string|null;extension:string|null;email:string|null;notes:string|null;status:string;organization?:{id:number;name:string};department?:{id:number;name:string};custom_field_values?:CustomFieldValue[]};
 
@@ -48,13 +48,14 @@ const organizationSelection = ref<string | number>('');
 const selectedOrganization = computed(() => props.organizations.find(item => String(item.id) === String(organizationSelection.value)) ?? props.organizations[0]);
 const organizationDepartments = computed(() => props.departments.filter(item => String(item.external_organization_id) === String(selectedOrganization.value?.id)));
 const organizationContacts = computed(() => props.contacts.filter(item => String(item.external_organization_id) === String(selectedOrganization.value?.id)));
-const orgForm=reactive<any>({id:null,name:'',phone:'',email:'',address:'',status:'active',custom_fields:{}});
+const orgForm=reactive<any>({id:null,name:'',phone:'',email:'',address:'',manager_contact_id:'',organizational_title_prefix:'',position:'',personal_salutation:'',professional_title:'',status:'active',custom_fields:{}});
 const depForm=reactive<any>({id:null,external_organization_id:'',parent_id:'',manager_contact_id:'',name:'',phone:'',extension:'',email:'',organizational_title_prefix:'',position:'',personal_salutation:'',professional_title:'',status:'active',custom_fields:{}});
 const contactForm=reactive<any>({id:null,external_organization_id:'',external_department_id:'',name:'',mobile:'',phone:'',extension:'',email:'',notes:'',status:'active',custom_fields:{}});
 
 const departmentsForContact=computed(()=>props.departments.filter(d=>String(d.external_organization_id)===String(contactForm.external_organization_id)));
 const departmentsForEdit=computed(()=>props.departments.filter(d=>String(d.external_organization_id)===String(depForm.external_organization_id) && d.id!==depForm.id));
 const contactsForDepartment=computed(()=>props.contacts.filter(c=>String(c.external_organization_id)===String(depForm.external_organization_id) && String(c.external_department_id)===String(depForm.id) && c.status==='active'));
+const contactsForOrganization=computed(()=>props.contacts.filter(c=>String(c.external_organization_id)===String(orgForm.id) && c.status==='active'));
 
 type DepartmentTreeRow = Department & { depth: number };
 
@@ -203,6 +204,15 @@ const tabs=[['organizations','سازمان‌ها'],['departments','واحدها
           <input v-model="orgForm.phone" placeholder="تلفن" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-teal-500" dir="ltr">
           <input v-model="orgForm.email" type="email" placeholder="ایمیل" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-teal-500" dir="ltr">
           <textarea v-model="orgForm.address" rows="3" placeholder="نشانی" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-teal-500"></textarea>
+          <div class="mt-5 border-t border-slate-100 pt-5"><h3 class="font-bold text-slate-800">مدیر و اطلاعات خطاب سازمان</h3><p class="mt-1 text-xs leading-5 text-slate-500">برای خطاب مستقیم به مدیر سازمان، بدون انتخاب واحد، این اطلاعات را ثبت کنید.</p></div>
+          <label for="organization-manager" class="block text-sm font-semibold text-slate-700">مدیر سازمان</label>
+          <AppSelect v-if="orgForm.id" id="organization-manager" v-model="orgForm.manager_contact_id" class="w-full rounded-xl border border-slate-200 px-3 py-2.5"><option value="">انتخاب مدیر سازمان</option><option v-for="c in contactsForOrganization" :key="c.id" :value="c.id">{{c.name}}</option></AppSelect>
+          <p v-else class="text-xs text-amber-700">پس از ثبت سازمان و افزودن مخاطب، مدیر را در ویرایش سازمان انتخاب کنید.</p>
+          <label class="block text-xs font-semibold text-slate-700">پیشوند عنوان سازمانی<input v-model="orgForm.organizational_title_prefix" placeholder="مثلاً مدیرعامل" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"></label>
+          <label class="block text-xs font-semibold text-slate-700">سمت سازمانی<input v-model="orgForm.position" placeholder="مثلاً مدیرعامل شرکت" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"></label>
+          <label class="block text-xs font-semibold text-slate-700">پیشوند شخصی<input v-model="orgForm.personal_salutation" placeholder="مثلاً جناب آقای" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"></label>
+          <label class="block text-xs font-semibold text-slate-700">عنوان حرفه‌ای<input v-model="orgForm.professional_title" placeholder="مثلاً مهندس" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5"></label>
+          <p v-if="errors.manager_contact_id" class="text-xs text-red-600">{{errors.manager_contact_id}}</p>
           <p v-if="errors.name" class="text-xs text-red-600">{{ errors.name }}</p>
         </div>
                 <CustomFieldsForm

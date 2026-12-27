@@ -11,6 +11,7 @@ use App\Core\ExternalParties\Models\ExternalDepartment;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Services\CorrespondenceNumberingService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
 class CorrespondenceService
@@ -39,8 +40,10 @@ class CorrespondenceService
             ? (int) $data['external_organization_id'] : null;
         $externalDepartmentId = isset($data['external_department_id']) && $data['external_department_id'] !== ''
             ? (int) $data['external_department_id'] : null;
+        $externalContactId = isset($data['external_contact_id']) && $data['external_contact_id'] !== ''
+            ? (int) $data['external_contact_id'] : null;
 
-        if ($type === Correspondence::TYPE_INTERNAL && ($externalOrganizationId !== null || $externalDepartmentId !== null)) {
+        if ($type === Correspondence::TYPE_INTERNAL && ($externalOrganizationId !== null || $externalDepartmentId !== null || $externalContactId !== null)) {
             throw new InvalidArgumentException('برای مکاتبه داخلی نباید طرف برون‌سازمانی انتخاب شود.');
         }
         if ($externalDepartmentId !== null && $externalOrganizationId === null) {
@@ -52,8 +55,14 @@ class CorrespondenceService
         if ($externalDepartmentId !== null && ! ExternalDepartment::query()->whereKey($externalDepartmentId)->where('external_organization_id', $externalOrganizationId)->where('status', 'active')->exists()) {
             throw new InvalidArgumentException('واحد بیرونی انتخاب‌شده متعلق به سازمان انتخاب‌شده نیست یا فعال نیست.');
         }
+        if ($externalContactId !== null && ($externalOrganizationId === null || Validator::make(
+            ['contact' => $externalContactId],
+            ['contact' => [RecipientAddressing::contactRule($externalOrganizationId, $externalDepartmentId)]],
+        )->fails())) {
+            throw new InvalidArgumentException('مخاطب انتخاب‌شده با سازمان یا واحد مطابقت ندارد.');
+        }
 
-        return DB::transaction(function () use ($data, $creator, $type, $subject, $externalOrganizationId, $externalDepartmentId): Correspondence {
+        return DB::transaction(function () use ($data, $creator, $type, $subject, $externalOrganizationId, $externalDepartmentId, $externalContactId): Correspondence {
             $createdDepartmentId = $data['created_department_id'] ?? null;
             $allowedDepartmentIds = $creator->departments()
                 ->where('departments.is_active', true)
@@ -121,6 +130,7 @@ class CorrespondenceService
                 'recipient_department_id' => $data['recipient_department_id'] ?? null,
                 'external_organization_id' => $externalOrganizationId,
                 'external_department_id' => $externalDepartmentId,
+                'external_contact_id' => $externalContactId,
                 'reply_to_id' => $data['reply_to_id'] ?? null,
             ]);
 

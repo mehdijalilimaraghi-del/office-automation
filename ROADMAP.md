@@ -1945,3 +1945,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 ## Recipient heading variables — 2026-12-26
 
 Correspondence heading: verify recipient variables with a real letter in browser and print preview during acceptance.
+
+## External organization addressing — 2026-12-27
+
+Verify direct organization-manager addressing and unit title selection in the browser after the additive migration is deployed.

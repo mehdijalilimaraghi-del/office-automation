@@ -20,7 +20,7 @@ class ExternalPartyService implements ExternalPartyServiceInterface
     public function organizations(): Collection
     {
         return ExternalOrganization::query()
-            ->with(['customFieldValues.field'])
+            ->with(['managerContact:id,name', 'customFieldValues.field'])
             ->withCount(['departments', 'contacts'])
             ->orderBy('name')
             ->get();
@@ -117,6 +117,9 @@ class ExternalPartyService implements ExternalPartyServiceInterface
     {
         return DB::transaction(function () use ($organization, $data): ExternalOrganization {
             
+                    if (! empty($data['manager_contact_id']) && ! $organization->contacts()->whereKey($data['manager_contact_id'])->where('status', 'active')->exists()) {
+                        throw ValidationException::withMessages(['manager_contact_id' => 'مدیر باید شخص فعال همین سازمان باشد.']);
+                    }
                     $customFields = $data['custom_fields'] ?? [];
                     unset($data['code'], $data['custom_fields']);
                     $organization->update($data);
@@ -220,6 +223,11 @@ class ExternalPartyService implements ExternalPartyServiceInterface
                         ->where('manager_contact_id', $contact->id)
                         ->exists();
 
+                    $isOrganizationManager = ExternalOrganization::query()->where('manager_contact_id', $contact->id)->exists();
+                    if ($isOrganizationManager && (($data['status'] ?? $contact->status) !== 'active'
+                        || (int) ($data['external_organization_id'] ?? 0) !== (int) $contact->external_organization_id)) {
+                        throw ValidationException::withMessages(['contact' => 'ابتدا مدیر سازمان را تغییر دهید.']);
+                    }
                     if ($isAssignedManager
                         && (($data['status'] ?? $contact->status) !== 'active'
                             || (int) ($data['external_department_id'] ?? 0) !== (int) $contact->external_department_id
@@ -259,7 +267,8 @@ class ExternalPartyService implements ExternalPartyServiceInterface
     {
         if (DB::table('task_external_contacts')->where('external_contact_id', $contact->id)->exists()
             || Correspondence::query()->where('external_contact_id', $contact->id)->exists()
-            || ExternalDepartment::query()->where('manager_contact_id', $contact->id)->exists()) {
+            || ExternalDepartment::query()->where('manager_contact_id', $contact->id)->exists()
+            || ExternalOrganization::query()->where('manager_contact_id', $contact->id)->exists()) {
             throw ValidationException::withMessages([
                 'contact' => 'این شخص خارجی به فعالیت یا مکاتبه ثبت‌شده متصل است و قابل حذف نیست؛ در صورت نیاز وضعیت آن را غیرفعال کنید.',
             ]);

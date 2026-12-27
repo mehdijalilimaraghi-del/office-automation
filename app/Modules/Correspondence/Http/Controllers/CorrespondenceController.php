@@ -13,6 +13,7 @@ use App\Core\ExternalParties\Models\ExternalDepartment;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Correspondence\Models\Correspondence;
+use App\Modules\Correspondence\Services\RecipientAddressing;
 use App\Modules\Correspondence\Models\CorrespondenceAction;
 use App\Modules\Tasks\Models\Task;
 use App\Modules\Projects\Models\Project;
@@ -781,8 +782,8 @@ class CorrespondenceController extends Controller
             'approvalSettings' => app(\App\Modules\Correspondence\Services\CorrespondenceCompositionSettings::class)->get()['approval'],
             'createdDepartment' => $createdDepartment,
             'createdDepartments' => $createdDepartments,
-            'externalOrganizations' => ExternalOrganization::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
-            'externalDepartments' => ExternalDepartment::query()->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'parent_id', 'manager_contact_id', 'name']),
+            'externalOrganizations' => ExternalOrganization::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'manager_contact_id', 'position', 'organizational_title_prefix']),
+            'externalDepartments' => ExternalDepartment::query()->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'parent_id', 'manager_contact_id', 'name', 'position', 'organizational_title_prefix']),
             'externalContacts' => ExternalContact::query()->whereNotNull('external_organization_id')->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'external_department_id', 'name', 'position', 'organizational_title_prefix', 'personal_salutation', 'professional_title', 'is_default']),
             'types' => $types,
             'classifications' => [
@@ -837,7 +838,7 @@ class CorrespondenceController extends Controller
             'recipient_name' => ['nullable', 'string', 'max:255'],
             'external_organization_id' => ['nullable', Rule::requiredIf(in_array($request->input('type'), [Correspondence::TYPE_INCOMING, Correspondence::TYPE_OUTGOING], true)), 'integer', Rule::exists('external_organizations', 'id')->where('status', 'active')],
             'external_department_id' => ['nullable', 'integer', Rule::exists('external_departments', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $request->input('external_organization_id')))],
-            'external_contact_id' => ['nullable', 'integer', Rule::exists('external_contacts', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $request->input('external_organization_id'))->where(function ($scope) use ($request): void { $departmentId = $request->input('external_department_id'); $departmentId ? $scope->where('external_department_id', $departmentId) : $scope->whereNull('external_department_id'); }))],
+            'external_contact_id' => ['nullable', 'integer', RecipientAddressing::contactRule($request->input('external_organization_id'), $request->input('external_department_id'))],
             'received_at' => ['nullable', 'required_if:type,'.Correspondence::TYPE_INCOMING, 'date'],
             'sent_at' => ['nullable', 'required_if:type,'.Correspondence::TYPE_OUTGOING, 'date'],
             'recipient_department_id' => ['nullable', 'required_if:type,internal', 'required_if:type,incoming', 'integer', 'exists:departments,id'],
@@ -1125,8 +1126,8 @@ class CorrespondenceController extends Controller
             ]),
             'createdDepartment' => $createdDepartment,
             'createdDepartments' => $createdDepartments,
-            'externalOrganizations' => ExternalOrganization::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
-            'externalDepartments' => ExternalDepartment::query()->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'parent_id', 'manager_contact_id', 'name']),
+            'externalOrganizations' => ExternalOrganization::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'manager_contact_id', 'position', 'organizational_title_prefix']),
+            'externalDepartments' => ExternalDepartment::query()->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'parent_id', 'manager_contact_id', 'name', 'position', 'organizational_title_prefix']),
             'externalContacts' => ExternalContact::query()->whereNotNull('external_organization_id')->where('status', 'active')->orderBy('name')->get(['id', 'external_organization_id', 'external_department_id', 'name', 'position', 'organizational_title_prefix', 'personal_salutation', 'professional_title', 'is_default']),
             'types' => [
                 ['value' => Correspondence::TYPE_INCOMING, 'label' => 'وارده'],
@@ -1184,7 +1185,7 @@ class CorrespondenceController extends Controller
             'recipient_department_id' => [Rule::requiredIf(in_array($correspondence->type, [Correspondence::TYPE_INCOMING, Correspondence::TYPE_INTERNAL], true)), 'nullable', 'integer', 'exists:departments,id'],
             'external_organization_id' => ['nullable', Rule::requiredIf(in_array($correspondence->type, [Correspondence::TYPE_INCOMING, Correspondence::TYPE_OUTGOING], true)), 'integer', Rule::exists('external_organizations', 'id')->where('status', 'active')],
             'external_department_id' => ['nullable', 'integer', Rule::exists('external_departments', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $request->input('external_organization_id')))],
-            'external_contact_id' => ['nullable', 'integer', Rule::exists('external_contacts', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $request->input('external_organization_id'))->where(function ($scope) use ($request): void { $departmentId = $request->input('external_department_id'); $departmentId ? $scope->where('external_department_id', $departmentId) : $scope->whereNull('external_department_id'); }))],
+            'external_contact_id' => ['nullable', 'integer', RecipientAddressing::contactRule($request->input('external_organization_id'), $request->input('external_department_id'))],
             'reply_to_id' => ['nullable', 'integer', Rule::exists('correspondences', 'id')->where('status', Correspondence::STATUS_REGISTERED)],
             'reply_to_ids' => ['nullable', 'array', 'max:20'], 'reply_to_ids.*' => ['integer', 'distinct', Rule::exists('correspondences', 'id')->where('status', Correspondence::STATUS_REGISTERED)],
             'copy_department_ids' => ['nullable', 'array', 'max:20'], 'copy_department_ids.*' => ['integer', 'distinct', Rule::exists('departments', 'id')->where('is_active', true)],

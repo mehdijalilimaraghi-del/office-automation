@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Models\Concerns\HasSystemCode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Core\CustomFields\Models\CustomFieldValue;
 
 class ExternalOrganization extends Model
@@ -24,7 +25,12 @@ class ExternalOrganization extends Model
             ->where('entity_type', self::class);
     }
 
-    protected $fillable = ['name', 'code', 'phone', 'email', 'address', 'status'];
+    protected $fillable = ['name', 'code', 'phone', 'email', 'address', 'status', 'manager_contact_id', 'organizational_title_prefix', 'position', 'personal_salutation', 'professional_title'];
+
+    public function managerContact(): BelongsTo
+    {
+        return $this->belongsTo(ExternalContact::class, 'manager_contact_id');
+    }
 
     public function departments(): HasMany
     {

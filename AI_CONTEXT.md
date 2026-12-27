@@ -1988,3 +1988,7 @@ Page-number elements now use their saved x/y/width coordinates directly; the edi
 ## Recipient heading variables — 2026-12-26
 
 For correspondence heading variables, preserve the recipient addressing snapshot and use RecipientAddressing for draft/preview resolution.
+
+## External organization addressing — 2026-12-27
+
+For external organization addressing, use the organization manager when no external unit is selected. Preserve registered recipient snapshots.

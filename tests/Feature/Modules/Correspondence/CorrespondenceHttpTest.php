@@ -140,6 +140,34 @@ class CorrespondenceHttpTest extends TestCase
         $this->assertNull($letter->fresh()->recipient_addressing_snapshot);
     }
 
+    public function test_organization_manager_is_used_without_selecting_a_unit(): void
+    {
+        $user = $this->userWithPermission('correspondence.create');
+        app(SystemSettingsService::class)->set(['correspondence.approval.outgoing' => 'direct']);
+        $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create([
+            'name' => 'شرکت مقصد', 'status' => 'active', 'organizational_title_prefix' => 'مدیرعامل',
+            'position' => 'مدیرعامل شرکت', 'personal_salutation' => 'جناب آقای', 'professional_title' => 'مهندس',
+        ]);
+        $unit = \App\Core\ExternalParties\Models\ExternalDepartment::query()->create([
+            'external_organization_id' => $organization->id, 'name' => 'دفتر مدیرعامل', 'status' => 'active',
+        ]);
+        $manager = \App\Core\ExternalParties\Models\ExternalContact::query()->create([
+            'external_organization_id' => $organization->id, 'external_department_id' => $unit->id,
+            'name' => 'رضایی', 'status' => 'active',
+        ]);
+        $organization->update(['manager_contact_id' => $manager->id]);
+        $payload = ['composition_mode' => 'editor', 'subject' => 'نامه مدیرعامل',
+            'external_organization_id' => $organization->id, 'external_contact_id' => $manager->id];
+        $this->actingAs($user)->post(route('correspondence.preview'), ['preview' => json_encode($payload, JSON_THROW_ON_ERROR)])
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->where('letter.recipient_addressing.organizational_title_prefix', 'مدیرعامل')
+                ->where('letter.recipient_addressing.name', 'رضایی')
+                ->where('letter.recipient_addressing.department_name', null));
+        $this->post(route('correspondence.store'), [...$payload, 'type' => Correspondence::TYPE_OUTGOING,
+            'sent_at' => '2026-12-27', 'body' => '<p>متن نامه</p>'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('correspondences', ['subject' => 'نامه مدیرعامل', 'external_contact_id' => $manager->id, 'external_department_id' => null]);
+    }
+
     public function test_editor_images_survive_save_and_reopen_in_body_and_appendix(): void
     {
         $user = $this->userWithPermission('correspondence.create');

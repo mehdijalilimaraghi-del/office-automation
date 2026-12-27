@@ -15,6 +15,33 @@ class ExternalPartyControllerTest extends TestCase
     use InteractsWithPermissions;
     use RefreshDatabase;
 
+    public function test_organization_manager_and_addressing_are_independent_of_a_unit(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $this->grantPermissions($user, ['external_parties.view', 'external_parties.edit', 'external_parties.delete']);
+        $organization = ExternalOrganization::query()->create(['name' => 'شرکت نمونه', 'status' => 'active']);
+        $manager = ExternalContact::query()->create([
+            'external_organization_id' => $organization->id, 'name' => 'رضایی', 'status' => 'active',
+        ]);
+        $other = ExternalOrganization::query()->create(['name' => 'شرکت دیگر', 'status' => 'active']);
+        $otherContact = ExternalContact::query()->create([
+            'external_organization_id' => $other->id, 'name' => 'احمدی', 'status' => 'active',
+        ]);
+        $this->actingAs($user)->put(route('external-parties.organizations.update', $organization), [
+            'name' => $organization->name, 'status' => 'active', 'manager_contact_id' => $manager->id,
+            'organizational_title_prefix' => 'مدیرعامل', 'position' => 'مدیرعامل شرکت',
+            'personal_salutation' => 'جناب آقای', 'professional_title' => 'مهندس',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('external_organizations', ['id' => $organization->id, 'manager_contact_id' => $manager->id, 'organizational_title_prefix' => 'مدیرعامل']);
+        $this->get(route('external-parties.index'))->assertInertia(fn ($page) => $page
+            ->where('organizations', fn ($items) => collect($items)->contains(fn ($item) => $item['id'] === $organization->id && $item['manager_contact']['name'] === 'رضایی')));
+        $this->put(route('external-parties.organizations.update', $organization), [
+            'name' => $organization->name, 'status' => 'active', 'manager_contact_id' => $otherContact->id,
+        ])->assertSessionHasErrors('manager_contact_id');
+        $this->delete(route('external-parties.contacts.destroy', $manager))->assertSessionHasErrors('contact');
+        $this->assertDatabaseHas('external_contacts', ['id' => $manager->id]);
+    }
+
     public function test_authorized_user_can_manage_external_organization_department_and_contact(): void
     {
         $user = User::factory()->create(['status' => 'active']);

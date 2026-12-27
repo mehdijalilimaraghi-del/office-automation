@@ -11,8 +11,8 @@ import axios from 'axios';
 import { openCorrespondencePreview } from '@/lib/correspondencePreview';
 
 interface Department { id: number; name: string; parent_id: number | null; icon?: string | null; }
-interface ExternalOrganization { id: number; name: string; }
-interface ExternalDepartment { id: number; external_organization_id: number; parent_id?: number | null; manager_contact_id?: number | string | null; name: string; }
+interface ExternalOrganization { id: number; name: string; manager_contact_id?: number | null; position?: string|null; organizational_title_prefix?: string|null; }
+interface ExternalDepartment { id: number; external_organization_id: number; parent_id?: number | null; manager_contact_id?: number | string | null; name: string; position?: string|null; organizational_title_prefix?: string|null; }
 interface ExternalContact { id: number; external_organization_id: number; external_department_id: number | null; name: string; }
 interface ReplyOption { id: number; letter_number: string | null; registration_number: string | null; external_registration_number: string | null; subject: string; type: string; letter_date: string | null; created_department: string | null; recipient_department: string | null; external_organization: string | null; external_organization_code: string | null; external_department: string | null; external_department_code: string | null; created_department_code: string | null; recipient_department_code: string | null; }
 interface CreatedDepartment { id: number; name: string; parent_id?: number | null; icon?: string | null; }
@@ -188,6 +188,34 @@ watch(() => form.type, (type, previousType) => {
 const externalDepartmentsForOrganization = computed(() =>
     props.externalDepartments.filter((item) => String(item.external_organization_id) === String(form.external_organization_id)),
 );
+const externalDepartmentOptions = computed(() => externalDepartmentsForOrganization.value.map(item => {
+    const title = item.position?.trim() || item.organizational_title_prefix?.trim();
+    return { ...item, name: title && title !== item.name ? `${title} — ${item.name}` : item.name };
+}));
+const selectedExternalOrganization = computed(() => props.externalOrganizations.find(item => item.id === Number(form.external_organization_id)));
+const organizationManagerOption = computed(() => {
+    const org = selectedExternalOrganization.value;
+    if (form.type !== 'outgoing' || !org?.manager_contact_id) return [];
+    const title = org.position?.trim() || org.organizational_title_prefix?.trim() || 'مدیر سازمان';
+    return [{ value: 'organization_manager', label: `${title} — ${org.name}` }];
+});
+const externalUnitSelection = computed<number|string|null>({
+    get: () => form.external_department_id || (form.type === 'outgoing' && selectedExternalOrganization.value?.manager_contact_id
+        && Number(form.external_contact_id) === Number(selectedExternalOrganization.value.manager_contact_id) ? 'organization_manager' : null),
+    set: value => {
+        if (value === 'organization_manager') {
+            form.external_department_id = '';
+            form.external_contact_id = selectedExternalOrganization.value?.manager_contact_id ?? '';
+        } else {
+            form.external_department_id = value !== null && Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : '';
+        }
+    },
+});
+const externalContactOptions = computed(() => props.externalContacts.filter(item =>
+    item.external_organization_id === Number(form.external_organization_id) &&
+    (item.external_department_id === (form.external_department_id ? Number(form.external_department_id) : null)
+      || (!form.external_department_id && item.id === Number(selectedExternalOrganization.value?.manager_contact_id))),
+));
 
 watch(() => form.external_organization_id, (organizationId) => {
     if (!externalDepartmentsForOrganization.value.some((item) => item.id === form.external_department_id)) {
@@ -219,8 +247,9 @@ function selectDefaultExternalContact(): void {
     const selectedDepartment = departmentId
         ? props.externalDepartments.find((department) => department.id === Number(departmentId))
         : null;
-    const unitManager = selectedDepartment?.manager_contact_id
-        ? props.externalContacts.find((contact) => Number(contact.id) === Number(selectedDepartment.manager_contact_id))
+    const managerId = selectedDepartment?.manager_contact_id ?? (!departmentId ? selectedExternalOrganization.value?.manager_contact_id : null);
+    const unitManager = managerId
+        ? props.externalContacts.find((contact) => Number(contact.id) === Number(managerId))
         : null;
     form.external_contact_id = unitManager?.id ?? '';
 }
@@ -650,7 +679,7 @@ async function openOutgoingPreview(): Promise<void> {
                                 </div>
                                 <div>
                                     <label for="external_department_id" class="mb-1.5 block text-sm font-semibold text-slate-700">{{ form.type === 'incoming' ? 'واحد فرستنده' : 'واحد مخاطب بیرونی' }}</label>
-                                    <DepartmentTreeSelect id="external_department_id" v-model="form.external_department_id" :departments="externalDepartmentsForOrganization" :disabled="!form.external_organization_id" placeholder="انتخاب واحد بیرونی (اختیاری)" />
+                                    <DepartmentTreeSelect id="external_department_id" v-model="externalUnitSelection" :departments="externalDepartmentOptions" :special-options="organizationManagerOption" :disabled="!form.external_organization_id" placeholder="انتخاب واحد بیرونی (اختیاری)" />
                                     <InputError class="mt-1" :message="form.errors.external_department_id" />
                                     <p v-if="externalDepartmentManagerWarning" role="status" class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">{{ externalDepartmentManagerWarning }}</p>
                                 </div>
@@ -663,8 +692,8 @@ async function openOutgoingPreview(): Promise<void> {
                                     <label for="external_contact_id" class="mb-1.5 block text-sm font-semibold text-slate-700">مخاطب شخصی (اختیاری)</label>
                                     <AppSelect id="external_contact_id" v-model="form.external_contact_id" :disabled="!form.external_organization_id" class="w-full rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
                                         <option value="">بدون انتخاب شخص؛ خطاب به سازمان یا واحد</option>
-                                        <option v-for="contact in externalContacts.filter(item => item.external_organization_id === Number(form.external_organization_id) && item.external_department_id === (form.external_department_id ? Number(form.external_department_id) : null))" :key="contact.id" :value="contact.id">
-                                            {{ contact.name }}{{ Number(contact.id) === Number(externalDepartments.find(item => item.id === Number(form.external_department_id))?.manager_contact_id) ? ' (مدیر واحد)' : '' }}
+                                        <option v-for="contact in externalContactOptions" :key="contact.id" :value="contact.id">
+                                            {{ contact.name }}{{ !form.external_department_id && contact.id === selectedExternalOrganization?.manager_contact_id ? ' (مدیر سازمان)' : Number(contact.id) === Number(externalDepartments.find(item => item.id === Number(form.external_department_id))?.manager_contact_id) ? ' (مدیر واحد)' : '' }}
                                         </option>
                                     </AppSelect>
                                     <InputError class="mt-1" :message="form.errors.external_contact_id" />

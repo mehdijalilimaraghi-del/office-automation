@@ -66,7 +66,7 @@ class CorrespondenceNumberingService
                 }
             }
             if ($locked->type === Correspondence::TYPE_OUTGOING && $locked->recipient_addressing_snapshot === null) {
-                $locked->loadMissing(['externalOrganization', 'externalDepartment.managerContact', 'externalContact']);
+                $locked->loadMissing(['externalOrganization.managerContact', 'externalDepartment.managerContact', 'externalContact']);
                 $locked->recipient_addressing_snapshot = RecipientAddressing::resolve(
                     $locked->externalOrganization, $locked->externalDepartment, $locked->externalContact, $locked->recipient_name,
                 );

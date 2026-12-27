@@ -3146,3 +3146,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 ## Recipient heading variables — 2026-12-26
 
 Correspondence heading variables are visible by key in the template editor. Draft and unsaved print previews now resolve external unit and contact addressing consistently with registration. Full SQL Server suite passed 803 tests / 6133 assertions; TypeScript/Vite build passed. Browser and physical print acceptance remain manual.
+
+## External organization addressing — 2026-12-27
+
+External organizations now support a manager and addressing fields independently of units. The correspondence selector offers the organization manager and displays unit titles. Draft creation preserves the selected contact. Additive migration 2026_12_27_090000_add_external_organization_addressing is required. Full SQL Server suite passed 806 tests / 6173 assertions; TypeScript/Vite build passed. Browser acceptance remains pending.

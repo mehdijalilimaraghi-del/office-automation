@@ -39,7 +39,7 @@ class CorrespondencePrintController extends Controller
             'creator:id,name',
             'createdDepartment:id,name,manager_id,manager_signature_path,manager_signature_active',
             'createdDepartment.manager:id,name',
-            'externalOrganization:id,name',
+            'externalOrganization.managerContact',
             'externalDepartment.managerContact',
             'externalContact',
         ]);
@@ -84,10 +84,7 @@ class CorrespondencePrintController extends Controller
             'recipient_name' => ['nullable', 'string', 'max:255'],
             'external_organization_id' => ['nullable', 'integer', Rule::exists('external_organizations', 'id')->where('status', 'active')],
             'external_department_id' => ['nullable', 'integer', Rule::exists('external_departments', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $payload['external_organization_id'] ?? null))],
-            'external_contact_id' => ['nullable', 'integer', Rule::exists('external_contacts', 'id')->where(fn ($query) => $query->where('status', 'active')->where('external_organization_id', $payload['external_organization_id'] ?? null)->where(function ($scope) use ($payload): void {
-                $departmentId = $payload['external_department_id'] ?? null;
-                $departmentId ? $scope->where('external_department_id', $departmentId) : $scope->whereNull('external_department_id');
-            }))],
+            'external_contact_id' => ['nullable', 'integer', RecipientAddressing::contactRule($payload['external_organization_id'] ?? null, $payload['external_department_id'] ?? null)],
             'appendix_mode' => ['nullable', Rule::in(['none', 'editor', 'file', 'both'])],
             'appendix_body' => ['nullable', 'string', 'max:500000'],
             'appendix_file_count' => ['nullable', 'integer', 'min:0', 'max:20'],

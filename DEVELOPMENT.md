@@ -1261,3 +1261,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 ## Recipient heading variables — 2026-12-26
 
 For correspondence heading changes, run the correspondence HTTP and numbering tests, template settings tests and npm run build. Verify the four recipient tokens in a browser and print preview.
+
+## External organization addressing — 2026-12-27
+
+Test organization-manager assignment, cross-organization rejection, direct letter preview/registration and unit selection. The additive SQL Server migration adds nullable columns and a no-action FK; rollback drops only these new fields and loses their values.

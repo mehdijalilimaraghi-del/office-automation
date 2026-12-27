@@ -50,6 +50,10 @@ class ExternalPartyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'organizational_title_prefix' => ['nullable', 'string', 'max:100'],
+            'position' => ['nullable', 'string', 'max:255'],
+            'personal_salutation' => ['nullable', 'string', 'max:100'],
+            'professional_title' => ['nullable', 'string', 'max:100'],
             'custom_fields' => ['nullable', 'array'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -66,6 +70,11 @@ class ExternalPartyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'manager_contact_id' => ['nullable', 'integer', Rule::exists('external_contacts', 'id')->where(fn ($query) => $query->where('external_organization_id', $organization->id)->where('status', 'active'))],
+            'organizational_title_prefix' => ['nullable', 'string', 'max:100'],
+            'position' => ['nullable', 'string', 'max:255'],
+            'personal_salutation' => ['nullable', 'string', 'max:100'],
+            'professional_title' => ['nullable', 'string', 'max:100'],
             'custom_fields' => ['nullable', 'array'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
