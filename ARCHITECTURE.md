@@ -1351,3 +1351,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 
 پیش‌نمایش طراح قالب از مختصات درصدی صفحه استفاده می‌کند و شماره صفحه نیز از همان مسیر عمومی المان‌ها رندر می‌شود تا پیش‌نمایش و خروجی هم‌راستا بمانند.
 
+
+## Recipient heading variables — 2026-12-26
+
+RecipientAddressing resolves external recipient data for previews and the registration snapshot; registered print uses the stored snapshot.

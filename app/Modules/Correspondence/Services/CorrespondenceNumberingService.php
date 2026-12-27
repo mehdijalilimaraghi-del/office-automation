@@ -6,7 +6,6 @@ namespace App\Modules\Correspondence\Services;
 
 use App\Core\Settings\Services\SystemSettingsService;
 use App\Models\User;
-use App\Core\ExternalParties\Models\ExternalContact;
 use App\Modules\Correspondence\Models\Correspondence;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -67,22 +66,10 @@ class CorrespondenceNumberingService
                 }
             }
             if ($locked->type === Correspondence::TYPE_OUTGOING && $locked->recipient_addressing_snapshot === null) {
-                $contact = $locked->external_contact_id === null
-                    ? null
-                    : ExternalContact::query()->whereKey($locked->external_contact_id)->first();
-                $locked->loadMissing(['externalOrganization', 'externalDepartment.managerContact']);
-                $unit = $locked->externalDepartment;
-                $unitManager = $unit?->managerContact;
-                $locked->recipient_addressing_snapshot = [
-                    'organizational_title_prefix' => $unit?->organizational_title_prefix ?? $contact?->organizational_title_prefix,
-                    'position' => $unit?->position ?? $contact?->position,
-                    'personal_salutation' => $unit?->personal_salutation ?? $contact?->personal_salutation,
-                    'professional_title' => $unit?->professional_title ?? $contact?->professional_title,
-                    'name' => $unitManager?->name ?? $contact?->name ?? $locked->recipient_name,
-                    'organization_name' => $locked->externalOrganization?->name,
-                    'department_name' => $unit?->name,
-                    'manager_contact_id' => $unitManager?->id,
-                ];
+                $locked->loadMissing(['externalOrganization', 'externalDepartment.managerContact', 'externalContact']);
+                $locked->recipient_addressing_snapshot = RecipientAddressing::resolve(
+                    $locked->externalOrganization, $locked->externalDepartment, $locked->externalContact, $locked->recipient_name,
+                );
             }
 
             if ($locked->type === Correspondence::TYPE_OUTGOING && $locked->document_identity_snapshot === null) {

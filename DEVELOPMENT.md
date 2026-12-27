@@ -1257,3 +1257,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 
 برای تغییرات طراح قالب، `npx vue-tsc --noEmit` و تست مرورگر `tests/Browser/template-pagination.js` را اجرا کنید. صحت چاپ فیزیکی پس از بررسی مرورگر باید دستی تأیید شود.
 
+
+## Recipient heading variables — 2026-12-26
+
+For correspondence heading changes, run the correspondence HTTP and numbering tests, template settings tests and npm run build. Verify the four recipient tokens in a browser and print preview.

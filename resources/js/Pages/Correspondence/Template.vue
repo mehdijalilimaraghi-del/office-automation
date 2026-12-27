@@ -128,7 +128,12 @@ function resolvePreviewText(content:string):string {
 function displayText(item:ElementBox):string {
  if(item.kind==='stamp')return props.stampDataUri?'': 'مهر سازمان';
  if(item.kind==='signature')return 'محل امضای مدیر واحد';
- if(item.role==='heading'&&!item.content.trim())return [props.previewValues.recipient_title,props.previewValues.recipient_name,props.previewValues.recipient_organization,props.previewValues.recipient_unit,'موضوع: '+props.previewValues.subject].filter(Boolean).join('\n');
+ if(item.role==='heading'&&!item.content.trim())return [
+  [props.previewValues.recipient_organizational_title_prefix,props.previewValues.recipient_position].filter(Boolean).join(' '),
+  [props.previewValues.recipient_title,props.previewValues.recipient_name].filter(Boolean).join(' '),
+  [props.previewValues.recipient_organization,props.previewValues.recipient_unit].filter(Boolean).join(' - '),
+  'موضوع: '+props.previewValues.subject,
+ ].filter(Boolean).join('\n');
  return resolvePreviewText(item.content||item.label);
 }
 function flowStyle(item:ElementBox):Record<string,string> { return { width:item.width+'%', marginTop:item.spacing+'mm', fontSize:item.font_size+'px', fontWeight:item.bold?'700':'400', textAlign:item.align }; }
@@ -214,6 +219,7 @@ function pageNumberElementStyle(item:ElementBox):Record<string,string> {
       <label class="block text-xs font-semibold">نوع بخش<select v-model="selected.role" class="mt-1 w-full rounded-lg border-slate-300 text-sm"><option v-for="(label,role) in roleLabels" :key="role" :value="role">{{label}}</option></select></label>
       <label class="block text-xs font-semibold">عنوان<input v-model="selected.label" class="mt-1 w-full rounded-lg border-slate-300 text-sm"/></label>
       <label v-if="selected.kind==='text' && !['page_number','appendix_page_number','body'].includes(selected.role)" class="block text-xs font-semibold">متن / الگو<textarea v-model="selected.content" rows="3" class="mt-1 w-full rounded-lg border-slate-300 text-sm"/></label>
+      <p v-if="selected.role==='heading' && selected.kind==='text'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">با خالی گذاشتن متن، خطاب پیش‌فرض نمایش داده می‌شود. برای چیدمان دلخواه، متغیرهای زیر را به متن اضافه کنید. مقدار هر متغیر از مخاطب انتخاب‌شده خوانده می‌شود.</p>
       <p v-if="isPageNumber(selected.role)" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">شماره صفحات نامه و پیوست مستقل هستند. قالب، موقعیت و ظاهر هرکدام را جدا تنظیم کنید. نمونه نامه ۵ صفحه و نمونه پیوست ۳ صفحه دارد؛ در خروجی، تعداد واقعی صفحات هر بخش نمایش داده می‌شود.</p>
       <p v-if="selected.role==='body'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">این المان محتوای نامه را کنترل نمی‌کند؛ فاصله از بخش قبلی، عرض و قلم بدنه را تنظیم می‌کند. متن واقعی به‌صورت خودکار از نامه خوانده می‌شود.</p>
       <p v-if="selected.role==='issuer'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">این بخش پس از متن نامه قرار می‌گیرد. برای المان متنی این بخش، متغیرهای نام تنظیم‌کننده، عنوان و نام واحد ایجادکننده، نام مدیر واحد و سمت/عنوان سازمانی مدیر در دسترس است. فاصله منفی باعث هم‌پوشانی با بخش قبلی می‌شود؛ برای قرار گرفتن مهر یا امضا روی نام تنظیم‌کننده از مقدار منفی استفاده کنید.</p>
@@ -231,7 +237,7 @@ function pageNumberElementStyle(item:ElementBox):Record<string,string> {
       </div>
       <label v-if="selected.kind==='text'" class="flex items-center gap-2 text-sm"><input v-model="selected.bold" type="checkbox"/> قلم ضخیم</label>
       <label class="flex items-center gap-2 text-sm"><input v-model="selected.visible" type="checkbox"/> نمایش در خروجی</label>
-      <div v-if="selected.kind==='text' && availableTokens.length" class="border-t pt-3"><p class="mb-2 text-xs font-bold">متغیرهای مرتبط با این بخش</p><div class="flex flex-wrap gap-1.5"><button v-for="token in availableTokens" :key="token.key" type="button" class="rounded-md bg-slate-100 px-2 py-1 text-xs hover:bg-teal-50" :title="token.key" @click="insertToken(token.key)">{{token.label}}</button></div></div>
+      <div v-if="selected.kind==='text' && availableTokens.length" class="border-t pt-3"><p class="mb-2 text-xs font-bold">متغیرهای مرتبط با این بخش</p><div class="grid gap-1.5"><button v-for="token in availableTokens" :key="token.key" type="button" class="rounded-md bg-slate-100 px-2 py-2 text-right text-xs hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-600" @click="insertToken(token.key)"><span class="block font-medium">{{token.label}}</span><code dir="ltr" class="mt-1 block break-all text-left text-slate-600">{{token.key}}</code></button></div></div>
      </section>
      <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">محتوای نامه به‌صورت خودکار از متن ثبت‌شده نامه درج می‌شود؛ المان «متن اصلی نامه» فقط محل شروع، عرض و ظاهر بدنه را کنترل می‌کند. فاصله منفی امکان هم‌پوشانی مهر و امضا با نام تنظیم‌کننده را فراهم می‌کند. اجزای تکرارشونده در هر دو بخش نمایش داده می‌شوند؛ شماره صفحه نامه و پیوست فقط در بخش مربوط به خودشان نمایش داده می‌شوند. تنظیمات چاپ {{props.pageSize}} از پنجره «تنظیمات محدوده چاپ» انجام می‌شود؛ فاصله بدنه از بخش قبلی فقط در ابتدای متن اعمال می‌شود و در صفحه‌های بعد تکرار نمی‌شود.</div>
      <PrimaryButton class="w-full justify-center" :disabled="form.processing" @click="form.put(route('correspondence.template.update'))">ذخیره قالب نامه</PrimaryButton><InputError :message="form.errors.elements"/>

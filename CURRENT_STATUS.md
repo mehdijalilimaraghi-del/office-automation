@@ -3142,3 +3142,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 
 موقعیت افقی شماره صفحه در طراح قالب اصلاح شد و عرض المان‌ها تا عرض واقعی کاغذ قابل تنظیم است. ساخت خروجی و پذیرش چاپ واقعی همچنان نیازمند آزمون مرورگر/چاپ است.
 
+
+## Recipient heading variables — 2026-12-26
+
+Correspondence heading variables are visible by key in the template editor. Draft and unsaved print previews now resolve external unit and contact addressing consistently with registration. Full SQL Server suite passed 803 tests / 6133 assertions; TypeScript/Vite build passed. Browser and physical print acceptance remain manual.

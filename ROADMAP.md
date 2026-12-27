@@ -1941,3 +1941,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 
 اصلاحات قالب نامه برای جابه‌جایی دقیق شماره صفحه و تنظیم عرض کامل المان‌ها ثبت شد. در ادامه، آزمون مرورگر و چاپ واقعی قالب‌های مکاتبات انجام شود.
 
+
+## Recipient heading variables — 2026-12-26
+
+Correspondence heading: verify recipient variables with a real letter in browser and print preview during acceptance.

@@ -100,6 +100,46 @@ class CorrespondenceHttpTest extends TestCase
         $this->assertDatabaseCount('correspondences', 0);
     }
 
+    public function test_recipient_heading_values_are_available_in_preview_draft_and_registered_letters(): void
+    {
+        $user = $this->userWithPermission('correspondence.create');
+        $organization = \App\Core\ExternalParties\Models\ExternalOrganization::query()->create(['name' => 'شرکت نمونه', 'status' => 'active']);
+        $department = \App\Core\ExternalParties\Models\ExternalDepartment::query()->create([
+            'external_organization_id' => $organization->id, 'name' => 'مالی', 'status' => 'active',
+            'organizational_title_prefix' => 'مدیریت', 'position' => 'امور مالی',
+            'personal_salutation' => 'سرکار خانم', 'professional_title' => 'دکتر',
+        ]);
+        $contact = \App\Core\ExternalParties\Models\ExternalContact::query()->create([
+            'external_organization_id' => $organization->id, 'external_department_id' => $department->id,
+            'name' => 'احمدی', 'status' => 'active',
+        ]);
+        $department->update(['manager_contact_id' => $contact->id]);
+        $payload = [
+            'composition_mode' => 'editor', 'subject' => 'نامه آزمایشی',
+            'external_organization_id' => $organization->id, 'external_department_id' => $department->id,
+            'external_contact_id' => $contact->id,
+        ];
+        $this->actingAs($user)->post(route('correspondence.preview'), ['preview' => json_encode($payload, JSON_THROW_ON_ERROR)])
+            ->assertOk()->assertInertia(fn ($page) => $page
+                ->where('letter.recipient_addressing.position', 'امور مالی')
+                ->where('letter.recipient_addressing.organizational_title_prefix', 'مدیریت')
+                ->where('letter.recipient_addressing.personal_salutation', 'سرکار خانم')
+                ->where('letter.recipient_addressing.professional_title', 'دکتر'));
+
+        $letter = Correspondence::query()->create([
+            'type' => Correspondence::TYPE_OUTGOING, 'status' => Correspondence::STATUS_DRAFT,
+            'subject' => 'پیش‌نویس خطاب', 'created_by' => $user->id,
+            'external_organization_id' => $organization->id, 'external_department_id' => $department->id,
+            'external_contact_id' => $contact->id,
+        ]);
+        $this->get(route('correspondence.print', $letter))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('letter.recipient_addressing.position', 'امور مالی')
+            ->where('letter.recipient_addressing.organizational_title_prefix', 'مدیریت')
+            ->where('letter.recipient_addressing.personal_salutation', 'سرکار خانم')
+            ->where('letter.recipient_addressing.professional_title', 'دکتر'));
+        $this->assertNull($letter->fresh()->recipient_addressing_snapshot);
+    }
+
     public function test_editor_images_survive_save_and_reopen_in_body_and_appendix(): void
     {
         $user = $this->userWithPermission('correspondence.create');

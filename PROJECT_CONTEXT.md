@@ -2557,3 +2557,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 
 مختصات x/y و عرض المان‌های قالب نامه بر اساس کل صفحه فیزیکی ذخیره و نمایش داده می‌شوند؛ صفحه‌آرایی نباید شماره صفحه را به ناحیه‌های ثابت محدود کند.
 
+
+## Recipient heading variables — 2026-12-26
+
+Recipient heading uses organizational prefix, position, personal salutation and professional title from the selected external unit/contact. Registered letters retain their addressing snapshot.

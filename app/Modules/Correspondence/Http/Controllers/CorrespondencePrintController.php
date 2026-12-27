@@ -14,6 +14,7 @@ use App\Modules\Correspondence\Services\CorrespondenceTemplatePagination;
 use App\Core\Departments\Models\PositionAssignment;
 use App\Modules\Correspondence\Models\Correspondence;
 use App\Modules\Correspondence\Services\CorrespondenceAccessService;
+use App\Modules\Correspondence\Services\RecipientAddressing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -39,7 +40,8 @@ class CorrespondencePrintController extends Controller
             'createdDepartment:id,name,manager_id,manager_signature_path,manager_signature_active',
             'createdDepartment.manager:id,name',
             'externalOrganization:id,name',
-            'externalDepartment:id,name',
+            'externalDepartment.managerContact',
+            'externalContact',
         ]);
 
         if ($isDraft) {
@@ -104,15 +106,9 @@ class CorrespondencePrintController extends Controller
             ? ExternalContact::query()->findOrFail($data['external_contact_id'])
             : null;
 
-        $recipientAddressing = $externalContact === null ? null : [
-            'organizational_title_prefix' => $externalContact->organizational_title_prefix,
-            'position' => $externalContact->position,
-            'personal_salutation' => $externalContact->personal_salutation,
-            'professional_title' => $externalContact->professional_title,
-            'name' => $externalContact->name,
-            'organization_name' => $externalOrganization?->name,
-            'department_name' => $externalDepartment?->name,
-        ];
+        $recipientAddressing = RecipientAddressing::resolve(
+            $externalOrganization, $externalDepartment, $externalContact, $data['recipient_name'] ?? null,
+        );
 
         $correspondence = new Correspondence([
             'type' => Correspondence::TYPE_OUTGOING,
@@ -267,7 +263,10 @@ class CorrespondencePrintController extends Controller
                 'registered_at' => $correspondence->registered_at?->toIso8601String(),
                 'sent_at' => $correspondence->sent_at?->toIso8601String(),
                 'recipient_name' => $correspondence->recipient_name,
-                'recipient_addressing' => $correspondence->recipient_addressing_snapshot,
+                'recipient_addressing' => $correspondence->recipient_addressing_snapshot
+                    ?? ($correspondence->status === Correspondence::STATUS_DRAFT && $correspondence->type === Correspondence::TYPE_OUTGOING
+                        ? RecipientAddressing::resolve($correspondence->externalOrganization, $correspondence->externalDepartment, $correspondence->externalContact, $correspondence->recipient_name)
+                        : null),
                 'external_organization' => $correspondence->externalOrganization?->name,
                 'external_department' => $correspondence->externalDepartment?->name,
             ],

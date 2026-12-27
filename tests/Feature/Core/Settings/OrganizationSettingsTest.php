@@ -426,6 +426,14 @@ class OrganizationSettingsTest extends TestCase
                 ->where('previewValues.tel', '۰۲۱۱۲۳۴۵۶۷۸')
                 ->where('previewValues.subject', 'موضوع نمونه نامه')
                 ->where('previewValues.creator_name', 'نام تنظیم‌کننده')
+                ->where('previewValues.recipient_position', 'امور مالی')
+                ->where('previewValues.recipient_organizational_title_prefix', 'مدیریت')
+                ->where('previewValues.recipient_personal_title_prefix', 'جناب آقای')
+                ->where('previewValues.recipient_title', 'جناب آقای مهندس')
+                ->where('tokens', fn ($tokens) => collect($tokens)->pluck('key')->intersect([
+                    '{{recipient_position}}', '{{recipient_organizational_title_prefix}}',
+                    '{{recipient_personal_title_prefix}}', '{{recipient_title}}',
+                ])->count() === 4)
                 ->where('pageSize', 'A4')
                 ->where('pageLayout.top', 14)
                 ->where('pageLayout.right', 18)

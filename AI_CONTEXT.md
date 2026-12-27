@@ -1984,3 +1984,7 @@ See docs/FAX_DESTINATION_EXTENSION_20261209.md. Source supports optional destina
 
 Page-number elements now use their saved x/y/width coordinates directly; the editor no longer snaps them to fixed thirds. Width input accepts the full physical page width and clamps the x position safely when necessary.
 
+
+## Recipient heading variables — 2026-12-26
+
+For correspondence heading variables, preserve the recipient addressing snapshot and use RecipientAddressing for draft/preview resolution.
