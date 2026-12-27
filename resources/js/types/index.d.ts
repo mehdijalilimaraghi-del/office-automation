@@ -13,6 +13,9 @@ export interface AuthAbilities {
     crm_live?:boolean;
     intelligence_access?:boolean;
     operations_access?: boolean;
+    payroll_access?: boolean;
+    payroll_staff?: boolean;
+    payroll_settings?: boolean;
     planning_access?: boolean;
     sales_access?: boolean;
     sales_tax?: boolean;

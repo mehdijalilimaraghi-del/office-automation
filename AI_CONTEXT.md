@@ -1994,3 +1994,6 @@ For correspondence heading variables, preserve the recipient addressing snapshot
 For external organization addressing, use the organization manager when no external unit is selected. Preserve registered recipient snapshots.
 
 Internal organization addressing uses the configured active user and title fields. Preserve the direct recipient snapshot and existing unit routing.
+
+## Payroll workspace
+Keep payroll data private. Use explicit legacy-to-user links, never infer identity by name or publish historical slips automatically. See docs/PAYROLL_KPMM.md.

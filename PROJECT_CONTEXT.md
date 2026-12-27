@@ -2567,3 +2567,6 @@ Recipient heading uses organizational prefix, position, personal salutation and 
 An external organization can have a manager without a unit. Direct outgoing letters default to that manager; unit letters use the selected unit addressing.
 
 The internal organization has a separately configured manager and addressing titles. Incoming and internal letters may be addressed directly to that manager or to a department.
+
+## Payroll
+The finance workspace covers attendance, wage management, payslips and transactions. The selected unit manager and its delegates manage payroll. Employees see only their own published slips.

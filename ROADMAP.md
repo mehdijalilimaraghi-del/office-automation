@@ -1951,3 +1951,6 @@ Correspondence heading: verify recipient variables with a real letter in browser
 Verify direct organization-manager addressing and unit title selection in the browser after the additive migration is deployed.
 
 Verify internal organization manager selection, direct routing and printed heading in browser acceptance.
+
+## Payroll acceptance
+Validate the KPMM payroll preview against approved historical payslips, link employees to existing users, and verify Excel exchange and physical printing before production use.

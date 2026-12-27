@@ -1,0 +1,191 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { Link, router, useForm } from "@inertiajs/vue3";
+import PayrollLayout from "@/Components/PayrollLayout.vue";
+import Errors from "@/Components/SalesErrors.vue";
+import { useSalesDraftGuard } from "@/Utils/useSalesDraftGuard";
+import { durationMinutes, faNumber, payrollMonths, salaryFields, slipLabels, requestId } from "@/Utils/payroll";
+
+type Entry = { id: number; kind: string; day: number; month: number; revision: number; payload: Record<string, string | number | null> };
+type Day = { day: number; weekday: number; date: string; holiday: boolean };
+type AttendanceRow = { day: number; revision: number; status: string; enter: string; left: string; leave: string; home: string; lunch: number };
+const props = defineProps<{
+    mode: string; people: Array<{ id: number; name: string }>; userId: number | null; year: number; month: number;
+    days: Day[]; entries: Entry[]; preview: Record<string, number | string | string[]> | null; slipId: number | null;
+}>();
+const filters = ref({ user_id: props.userId, year: props.year, month: props.month });
+const rows = ref<AttendanceRow[]>([]);
+const initial = ref("");
+const salary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "salary", revision: 0, payload: {} as Record<string, number> });
+const summary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "summary", revision: 0, payload: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 } });
+const attendance = useForm({ user_id: 0, year: 0, month: 0, rows: [] as Array<{ day: number; revision: number; payload: Record<string, string | number | null> }> });
+const upload = useForm({ file: null as File | null, year: 0, month: 0, overwrite: false });
+const movement = useForm({ user_id: 0, year: 0, month: 0, kind: "transaction", amount: 0, note: "", request_key: requestId() });
+const publish = useForm({ user_id: 0, year: 0, month: 0, reviewed: false });
+const summaryCalc = useForm({ user_id: 0, year: 0, month: 0, revision: 0 });
+const dayLabels = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const types = ["", "ساعتی", "ساعتی بیمه", "تمام وقت", "حقوق ثابت", "سرباز"];
+const busy = computed(() => attendance.processing || salary.processing || summary.processing || upload.processing || movement.processing || publish.processing || summaryCalc.processing);
+function entry(kind: string) { return props.entries.find(e => e.kind === kind && e.month === props.month); }
+function reset() {
+    filters.value = { user_id: props.userId, year: props.year, month: props.month };
+    rows.value = props.days.map(d => {
+        const e = props.entries.find(x => x.kind === "attendance" && x.day === d.day && x.month === props.month);
+        const p = e?.payload ?? {};
+        const enter = String(p.Enter ?? "");
+        return { day: d.day, revision: e?.revision ?? 0, status: enter === "*" ? "leave" : enter === "**" ? "mission" : "work",
+            enter: enter.startsWith("*") ? "" : enter, left: String(p.Left ?? ""), leave: String(p.Leave ?? ""),
+            home: String(p.Home ?? ""), lunch: Number(p.Lunch ?? 0) };
+    });
+    initial.value = JSON.stringify(rows.value);
+    const s = entry("salary");
+    salary.user_id = props.userId ?? 0; salary.year = props.year; salary.month = props.month; salary.revision = s?.revision ?? 0;
+    salary.payload = { Type: Number(s?.payload.Type ?? 3), ...Object.fromEntries(Object.keys(salaryFields).map(k => [k, Number(s?.payload[k] ?? 0)])) };
+    salary.defaults();
+    const t = entry("summary");
+    summary.user_id = props.userId ?? 0; summary.year = props.year; summary.month = props.month; summary.revision = t?.revision ?? 0;
+    summary.payload = { OverTime: durationMinutes(t?.payload.OverTime), UnderTime: durationMinutes(t?.payload.UnderTime),
+        Leave: Number(t?.payload.Leave ?? 0), Mission: Number(t?.payload.Mission ?? 0) };
+    summary.defaults();
+    publish.user_id = props.userId ?? 0; publish.year = props.year; publish.month = props.month; publish.reviewed = false;
+    summaryCalc.user_id = props.userId ?? 0; summaryCalc.year = props.year; summaryCalc.month = props.month; summaryCalc.revision = t?.revision ?? 0;
+    movement.user_id = props.userId ?? 0; movement.year = props.year; movement.month = props.month;
+    movement.defaults();
+    upload.year = props.year; upload.month = props.month;
+}
+watch(() => [props.userId, props.year, props.month, props.entries, props.days], reset, { immediate: true });
+const rowsDirty = computed(() => JSON.stringify(rows.value) !== initial.value);
+const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.isDirty)) || (props.mode === "salary" && (salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
+useSalesDraftGuard(() => dirty.value && !busy.value);
+function search() {
+    if (dirty.value && !window.confirm("تغییرات ذخیره نشده است. دوره عوض شود؟")) return;
+    router.get(route("payroll.index"), { mode: props.mode, year: filters.value.year, month: filters.value.month, user_id: filters.value.user_id }, { preserveState: true, replace: true });
+}
+function saveRows() {
+    const changed = rows.value.filter(r => {
+        const old = JSON.parse(initial.value) as AttendanceRow[];
+        return JSON.stringify(r) !== JSON.stringify(old.find(x => x.day === r.day));
+    });
+    if (!changed.length) return;
+    attendance.user_id = props.userId ?? 0; attendance.year = props.year; attendance.month = props.month;
+    attendance.rows = changed.map(r => ({ day: r.day, revision: r.revision, payload: {
+        Enter: r.status === "leave" ? "*" : r.status === "mission" ? "**" : r.enter || null,
+        Left: r.status === "work" ? r.left || null : null, Leave: r.status === "work" ? r.leave || null : null,
+        Home: r.status === "work" ? r.home || null : null, Lunch: r.status === "work" ? r.lunch : 0,
+    } }));
+    attendance.post(route("payroll.attendance.save"), { preserveScroll: true });
+}
+function sendFile() { upload.post(route("payroll.attendance.import"), { forceFormData: true, preserveScroll: true, onSuccess: () => upload.reset("file", "overwrite") }); }
+function addMovement() { movement.post(route("payroll.movements.save"), { preserveScroll: true, onSuccess: () => { movement.amount = 0; movement.note = ""; movement.request_key = requestId(); movement.defaults(); } }); }
+function exportUrl(all: boolean) { return route("payroll.attendance.export", { year: props.year, month: props.month, ...(all ? {} : { user_id: props.userId }) }); }
+function movementLabel(kind: string) { return ({ transaction: "تراکنش", loan: "وام / کسر", payment: "پرداخت حقوق" } as Record<string, string>)[kind] ?? kind; }
+const movements = computed(() => props.entries.filter(e => ["transaction", "loan", "payment"].includes(e.kind)));
+</script>
+<template>
+    <PayrollLayout :title="({ attendance: 'ساعت کاری', salary: 'مدیریت دستمزد', slips: 'فیش حقوقی', transactions: 'تراکنش‌ها' } as Record<string,string>)[mode]"
+        :active="mode" subtitle="دوره و کارمند را انتخاب کنید. اطلاعات هر دوره جداگانه نگهداری می‌شود.">
+        <form class="grid gap-4 rounded-2xl border bg-white p-5 md:grid-cols-[1fr_9rem_9rem_auto]" @submit.prevent="search()">
+            <label class="text-sm font-semibold">کارمند
+                <select v-model="filters.user_id" required class="mt-2 min-h-11 w-full rounded-xl border-slate-300">
+                    <option :value="null" disabled>انتخاب کارمند</option>
+                    <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
+                </select>
+            </label>
+            <label class="text-sm font-semibold">سال<input v-model.number="filters.year" type="number" min="1300" max="1600" required class="mt-2 min-h-11 w-full rounded-xl border-slate-300"></label>
+            <label class="text-sm font-semibold">ماه<select v-model.number="filters.month" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
+            <button class="self-end rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">نمایش دوره</button>
+        </form>
+        <p v-if="!userId" class="rounded-2xl border border-dashed bg-white p-10 text-center text-slate-500">برای مشاهده اطلاعات، کارمند و دوره را انتخاب کنید.</p>
+        <template v-else>
+            <template v-if="mode === 'attendance'">
+                <Errors :errors="{ ...attendance.errors, ...upload.errors, ...summaryCalc.errors }" />
+                <section class="space-y-4 rounded-2xl border bg-white p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div><h2 class="font-bold">تقویم کارکرد ماهانه</h2><p class="mt-1 text-xs text-slate-500">{{ payrollMonths[month-1] }} {{ faNumber(year) }} · {{ people.find(p => p.id === userId)?.name }}</p></div>
+                        <div class="flex flex-wrap gap-2">
+                            <a :href="exportUrl(false)" class="rounded-xl border px-3 py-2 text-sm">اکسل کارمند</a>
+                            <a :href="exportUrl(true)" class="rounded-xl border px-3 py-2 text-sm">اکسل همه</a>
+                        </div>
+                    </div>
+                    <p v-if="slipId" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">فیش این دوره منتشر شده است؛ ویرایش کارکرد آن بسته است.</p>
+                    <div class="max-h-[65vh] overflow-auto rounded-xl border">
+                        <table class="w-full min-w-[790px] border-collapse text-center text-sm">
+                            <thead class="sticky top-0 z-10 bg-slate-100 text-slate-700"><tr>
+                                <th class="p-3">روز</th><th>تاریخ</th><th>وضعیت</th><th>ورود</th><th>خروج</th><th>مرخصی ساعتی</th><th>دورکاری</th><th>ناهار</th>
+                            </tr></thead>
+                            <tbody><tr v-for="(row,i) in rows" :key="row.day" class="border-t"
+                                :class="days[i].holiday ? 'bg-purple-100' : days[i].weekday === 6 ? 'bg-emerald-50' : days[i].weekday === 5 ? 'bg-amber-50' : 'bg-white'">
+                                <td class="whitespace-nowrap px-2 py-2">{{ dayLabels[days[i].weekday] }}</td><td dir="ltr" class="whitespace-nowrap">{{ days[i].date }}</td>
+                                <td><select v-model="row.status" :disabled="!!slipId" :aria-label="'وضعیت روز '+row.day" class="m-1 w-24 rounded-lg border-slate-300 text-xs"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></td>
+                                <td v-for="key in (['enter','left','leave','home'] as const)" :key="key"><input v-model="row[key]" type="time" :disabled="!!slipId || row.status !== 'work'" :aria-label="key+' روز '+row.day" dir="ltr" class="m-1 w-28 rounded-lg border-slate-300 text-xs"></td>
+                                <td><input v-model.number="row.lunch" type="number" min="0" max="24" :disabled="!!slipId || row.status !== 'work'" :aria-label="'ناهار روز '+row.day" class="m-1 w-16 rounded-lg border-slate-300 text-xs"></td>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <button :disabled="!!slipId || !rowsDirty || busy" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50" @click="saveRows">ذخیره ساعت کاری</button>
+                        <button :disabled="!!slipId || rowsDirty || busy" class="rounded-xl border px-5 py-3 text-sm font-semibold disabled:opacity-50" @click="summaryCalc.post(route('payroll.summary'), { preserveScroll: true })">محاسبه خلاصه کارکرد</button>
+                    </div>
+                    <p class="text-xs leading-6 text-slate-500">محاسبه بر اساس روزهای ثبت‌شده، شیفت تنظیم‌شده، جمعه و تعطیلات تعریف‌شده انجام می‌شود. روزهای ثبت‌نشده به‌عنوان غیبت محاسبه نمی‌شوند.</p>
+                </section>
+                <form class="space-y-3 rounded-2xl border bg-white p-5" @submit.prevent="sendFile">
+                    <h2 class="font-bold">ورود از اکسل</h2><p class="text-sm text-slate-500">فایل خروجی همین دوره را تکمیل و بارگذاری کنید. شناسه کارمند و تاریخ را تغییر ندهید.</p>
+                    <input type="file" accept=".xlsx" required @change="upload.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
+                    <label class="flex items-center gap-2 text-sm"><input v-model="upload.overwrite" type="checkbox"> جایگزینی روزهای ثبت‌شده با اطلاعات فایل</label>
+                    <button :disabled="upload.processing" class="rounded-xl bg-slate-800 px-5 py-3 text-sm text-white">ورود اطلاعات</button>
+                </form>
+            </template>
+            <template v-if="mode === 'salary'">
+                <Errors :errors="{ ...salary.errors, ...summary.errors }" />
+                <form class="space-y-5 rounded-2xl border bg-white p-5" @submit.prevent="salary.post(route('payroll.entries.save'), { preserveScroll: true })">
+                    <h2 class="font-bold">اطلاعات حقوق ماه</h2>
+                    <label class="block text-sm">نوع حقوق<select v-model.number="salary.payload.Type" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="i in 5" :key="i" :value="i">{{ types[i] }}</option></select></label>
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <label v-for="(label,key) in salaryFields" :key="key" class="text-sm font-medium">{{ label }}
+                            <input v-model.number="salary.payload[key]" type="number" min="0" max="1000000000000" required :disabled="!!slipId" class="mt-2 w-full rounded-xl border-slate-300">
+                        </label>
+                    </div>
+                    <button :disabled="!!slipId || salary.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">ذخیره حقوق ماه</button>
+                </form>
+                <form class="space-y-4 rounded-2xl border bg-white p-5" @submit.prevent="summary.post(route('payroll.entries.save'), { preserveScroll: true })">
+                    <h2 class="font-bold">خلاصه کارکرد</h2><p class="text-xs text-slate-500">اضافه‌کار و کسری بر حسب دقیقه، مأموریت و مرخصی بر حسب روز.</p>
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <label v-for="(label,key) in { OverTime:'اضافه‌کار', UnderTime:'کسری', Leave:'مرخصی', Mission:'مأموریت' }" :key="key" class="text-sm">{{ label }}
+                            <input v-model.number="summary.payload[key]" type="number" min="0" required :disabled="!!slipId" class="mt-2 w-full rounded-xl border-slate-300">
+                        </label>
+                    </div>
+                    <button :disabled="!!slipId || summary.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm text-white disabled:opacity-50">ذخیره خلاصه</button>
+                </form>
+            </template>
+            <template v-if="mode === 'slips'">
+                <Errors :errors="publish.errors" />
+                <section v-if="preview" class="space-y-4 rounded-2xl border bg-white p-5">
+                    <h2 class="font-bold">پیش‌نمایش فیش</h2>
+                    <p class="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-900">محاسبه بر اساس قواعد برنامه پیشین است. پیش از انتشار، مبالغ و پله‌های مالیاتی را با فیش تأییدشده تطبیق دهید.</p>
+                    <p v-for="warning in (preview.warnings as string[])" :key="warning" class="text-sm text-rose-700">{{ warning }}</p>
+                    <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><div v-for="(label,key) in slipLabels" :key="key" class="flex justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm"><dt>{{ label }}</dt><dd class="font-semibold">{{ faNumber(preview[key]) }}</dd></div></dl>
+                    <Link v-if="slipId" :href="route('payroll.slip', slipId)" class="inline-block rounded-xl bg-indigo-700 px-5 py-3 text-sm text-white">مشاهده فیش منتشرشده</Link>
+                    <form v-else class="space-y-3" @submit.prevent="publish.post(route('payroll.publish'), { preserveScroll: true })">
+                        <label class="flex items-center gap-2 text-sm"><input v-model="publish.reviewed" type="checkbox" required> محاسبات این دوره را بررسی و تأیید می‌کنم.</label>
+                        <button :disabled="!publish.reviewed || busy" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm text-white disabled:opacity-50">انتشار برای کارمند</button>
+                    </form>
+                </section>
+                <p v-else class="rounded-2xl border bg-white p-8 text-slate-500">ابتدا اطلاعات حقوق این ماه را در مدیریت دستمزد ثبت کنید.</p>
+            </template>
+            <template v-if="mode === 'transactions'">
+                <Errors :errors="movement.errors" />
+                <form class="grid gap-4 rounded-2xl border bg-white p-5 sm:grid-cols-2" @submit.prevent="addMovement">
+                    <h2 class="font-bold sm:col-span-2">ثبت تراکنش</h2>
+                    <label class="text-sm">نوع<select v-model="movement.kind" class="mt-2 w-full rounded-xl border-slate-300"><option value="transaction">تراکنش عمومی</option><option value="loan">وام / کسر دوره</option><option value="payment">پرداخت حقوق</option></select></label>
+                    <label class="text-sm">مبلغ به ریال<input v-model.number="movement.amount" required type="number" min="1" class="mt-2 w-full rounded-xl border-slate-300"></label>
+                    <label class="text-sm sm:col-span-2">شرح<input v-model="movement.note" required maxlength="500" class="mt-2 w-full rounded-xl border-slate-300"></label>
+                    <button class="rounded-xl bg-indigo-700 px-5 py-3 text-sm text-white">ثبت تراکنش</button>
+                </form>
+                <section class="rounded-2xl border bg-white p-5"><h2 class="mb-4 font-bold">تراکنش‌های دوره</h2>
+                    <p v-if="!movements.length" class="text-sm text-slate-500">تراکنشی ثبت نشده است.</p>
+                    <div v-for="e in movements" :key="e.id" class="flex flex-wrap justify-between gap-3 border-t py-3 text-sm"><span>{{ movementLabel(e.kind) }} · {{ e.payload.Coment }}</span><strong>{{ faNumber(e.payload.Amount) }} ریال</strong></div>
+                </section>
+            </template>
+        </template>
+    </PayrollLayout>
+</template>

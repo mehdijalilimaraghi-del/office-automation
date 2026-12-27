@@ -1267,3 +1267,6 @@ For correspondence heading changes, run the correspondence HTTP and numbering te
 Test organization-manager assignment, cross-organization rejection, direct letter preview/registration and unit selection. The additive SQL Server migration adds nullable columns and a no-action FK; rollback drops only these new fields and loses their values.
 
 For internal organization addressing, run organization settings and correspondence HTTP tests, the SQL Server suite and the frontend build. Check direct manager routing and the printed heading in the browser.
+
+## Payroll verification
+Run php artisan test --filter=PayrollWorkspaceTest and npm run build. For private Access export and staging, follow docs/PAYROLL_KPMM.md. Never commit exports or employee data.

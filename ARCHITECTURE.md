@@ -1361,3 +1361,6 @@ RecipientAddressing resolves external recipient data for previews and the regist
 ExternalOrganization has a nullable manager contact FK and nullable addressing fields. RecipientAddressing resolves direct and unit addresses and validates contact scope; registered snapshots stay immutable.
 
 InternalOrganizationAddressing reads the singleton organization settings. Direct letters store the manager identity and heading in the existing recipient snapshot and route to the selected user on registration.
+
+## Payroll module
+App\\Modules\\Payroll owns payroll settings, encrypted entries and immutable published slips. Legacy Access rows are staged encrypted and explicitly linked to existing users. See docs/PAYROLL_KPMM.md.

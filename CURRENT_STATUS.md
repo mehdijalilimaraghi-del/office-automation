@@ -3156,3 +3156,6 @@ External organizations now support a manager and addressing fields independently
 Organization settings now support a direct manager and addressing titles. Incoming and internal letters can select the organization manager without a recipient unit. Registered letters retain the address and grant the direct recipient access. Browser acceptance remains pending.
 
 SQL Server suite passed 807 tests / 6212 assertions. TypeScript/Vite build passed and the Graphify code graph was updated.
+
+## Payroll workspace
+Payroll source and SQL Server tests are in development. The local Access export was staged encrypted; employee links and real payroll acceptance remain pending. See docs/PAYROLL_KPMM.md.

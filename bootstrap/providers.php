@@ -11,6 +11,7 @@ return [
     \App\Providers\OperationalReadinessServiceProvider::class,
     \App\Modules\Intelligence\Providers\IntelligenceServiceProvider::class,
     \App\Modules\Operations\Providers\OperationsServiceProvider::class,
+    \App\Modules\Payroll\Providers\PayrollServiceProvider::class,
     PlanningServiceProvider::class,
     AppServiceProvider::class,
     CoreServiceProvider::class,
