@@ -3,7 +3,8 @@ import { computed, ref, watch } from "vue";
 import { Link, router, useForm } from "@inertiajs/vue3";
 import PayrollLayout from "@/Components/PayrollLayout.vue";
 import Errors from "@/Components/SalesErrors.vue";
-import { useSalesDraftGuard } from "@/Utils/useSalesDraftGuard";
+import { useDraftLeaveDialog } from "@/Utils/useDraftLeaveDialog";
+import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { durationMinutes, faNumber, payrollMonths, salaryFields, slipLabels, requestId } from "@/Utils/payroll";
 
 type Entry = { id: number; kind: string; day: number; month: number; revision: number; payload: Record<string, string | number | null> };
@@ -20,6 +21,7 @@ const salary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "salary", 
 const summary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "summary", revision: 0, payload: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 } });
 const attendance = useForm({ user_id: 0, year: 0, month: 0, rows: [] as Array<{ day: number; revision: number; payload: Record<string, string | number | null> }> });
 const upload = useForm({ file: null as File | null, year: 0, month: 0, overwrite: false });
+const fileInput = ref<HTMLInputElement | null>(null);
 const movement = useForm({ user_id: 0, year: 0, month: 0, kind: "transaction", amount: 0, note: "", request_key: requestId() });
 const publish = useForm({ user_id: 0, year: 0, month: 0, reviewed: false });
 const summaryCalc = useForm({ user_id: 0, year: 0, month: 0, revision: 0 });
@@ -55,10 +57,13 @@ function reset() {
 }
 watch(() => [props.userId, props.year, props.month, props.entries, props.days], reset, { immediate: true });
 const rowsDirty = computed(() => JSON.stringify(rows.value) !== initial.value);
-const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.isDirty)) || (props.mode === "salary" && (salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
-useSalesDraftGuard(() => dirty.value && !busy.value);
+const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && (salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
+function clearUpload() {
+    upload.reset("file", "overwrite");
+    if (fileInput.value) fileInput.value.value = "";
+}
+const leaveDialog = useDraftLeaveDialog(() => dirty.value && !busy.value, clearUpload);
 function search() {
-    if (dirty.value && !window.confirm("تغییرات ذخیره نشده است. دوره عوض شود؟")) return;
     router.get(route("payroll.index"), { mode: props.mode, year: filters.value.year, month: filters.value.month, user_id: filters.value.user_id }, { preserveState: true, replace: true });
 }
 function saveRows() {
@@ -75,7 +80,7 @@ function saveRows() {
     } }));
     attendance.post(route("payroll.attendance.save"), { preserveScroll: true });
 }
-function sendFile() { upload.post(route("payroll.attendance.import"), { forceFormData: true, preserveScroll: true, onSuccess: () => upload.reset("file", "overwrite") }); }
+function sendFile() { upload.post(route("payroll.attendance.import"), { forceFormData: true, preserveScroll: true, onSuccess: clearUpload }); }
 function addMovement() { movement.post(route("payroll.movements.save"), { preserveScroll: true, onSuccess: () => { movement.amount = 0; movement.note = ""; movement.request_key = requestId(); movement.defaults(); } }); }
 function exportUrl(all: boolean) { return route("payroll.attendance.export", { year: props.year, month: props.month, ...(all ? {} : { user_id: props.userId }) }); }
 function movementLabel(kind: string) { return ({ transaction: "تراکنش", loan: "وام / کسر", payment: "پرداخت حقوق" } as Record<string, string>)[kind] ?? kind; }
@@ -130,7 +135,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 </section>
                 <form class="space-y-3 rounded-2xl border bg-white p-5" @submit.prevent="sendFile">
                     <h2 class="font-bold">ورود از اکسل</h2><p class="text-sm text-slate-500">فایل خروجی همین دوره را تکمیل و بارگذاری کنید. شناسه کارمند و تاریخ را تغییر ندهید.</p>
-                    <input type="file" accept=".xlsx" required @change="upload.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
+                    <input ref="fileInput" type="file" accept=".xlsx" required @change="upload.file = ($event.target as HTMLInputElement).files?.[0] ?? null">
                     <label class="flex items-center gap-2 text-sm"><input v-model="upload.overwrite" type="checkbox"> جایگزینی روزهای ثبت‌شده با اطلاعات فایل</label>
                     <button :disabled="upload.processing" class="rounded-xl bg-slate-800 px-5 py-3 text-sm text-white">ورود اطلاعات</button>
                 </form>
@@ -187,5 +192,6 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 </section>
             </template>
         </template>
+        <DraftLeaveDialog :show="leaveDialog.showing.value" @cancel="leaveDialog.cancel" @discard="leaveDialog.discard" />
     </PayrollLayout>
 </template>

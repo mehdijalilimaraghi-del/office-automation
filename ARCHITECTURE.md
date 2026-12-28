@@ -1364,3 +1364,5 @@ InternalOrganizationAddressing reads the singleton organization settings. Direct
 
 ## Payroll module
 App\\Modules\\Payroll owns payroll settings, encrypted entries and immutable published slips. Legacy Access rows are staged encrypted and imported into the existing users table. The internal source link provides idempotency. See docs/PAYROLL_KPMM.md.
+
+Payroll uses a scoped Inertia draft guard and the shared Modal component for navigation confirmation.

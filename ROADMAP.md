@@ -1954,3 +1954,5 @@ Verify internal organization manager selection, direct routing and printed headi
 
 ## Payroll acceptance
 Validate the KPMM payroll preview against approved historical payslips, complete account setup after bulk import, and verify Excel exchange and physical printing before production use.
+
+Verify payroll period changes and draft confirmation in the browser after deployment.

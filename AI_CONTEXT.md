@@ -1997,3 +1997,5 @@ Internal organization addressing uses the configured active user and title field
 
 ## Payroll workspace
 Keep payroll data private. Import legacy staff into the users list, reuse only exact valid national IDs, and never infer identity by name or publish historical slips automatically. See docs/PAYROLL_KPMM.md.
+
+Payroll navigation uses an in-app confirmation for actual unsaved edits. Do not mark initialized period filters as drafts.

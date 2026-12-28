@@ -3,7 +3,8 @@ import { computed } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import PayrollLayout from "@/Components/PayrollLayout.vue";
 import Errors from "@/Components/SalesErrors.vue";
-import { useSalesDraftGuard } from "@/Utils/useSalesDraftGuard";
+import { useDraftLeaveDialog } from "@/Utils/useDraftLeaveDialog";
+import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { faNumber, payrollMonths } from "@/Utils/payroll";
 type Bracket = { year: number; level: number; lower_amount: number; upper_amount: number | null; percent: number; previous_tax: number };
 const props = defineProps<{
@@ -19,7 +20,7 @@ const form = useForm({ ...props.settings, shift_start: clock(props.settings.shif
 const tax = useForm<Bracket>({ year: 1405, level: 1, lower_amount: 0, upper_amount: 0, percent: 0, previous_tax: 0 });
 const holiday = useForm({ year: 1405, month: 1, day: 1, is_active: true });
 const members = computed(() => props.people.filter(p => p.departments.some(d => d.id === Number(form.department_id))));
-useSalesDraftGuard(() => form.isDirty || tax.isDirty);
+const leaveDialog = useDraftLeaveDialog(() => !form.processing && !tax.processing && !holiday.processing && (form.isDirty || tax.isDirty || holiday.isDirty));
 function save() {
     form.transform(data => ({ ...data, shift_start: minutes(data.shift_start), shift_end: minutes(data.shift_end) }))
         .put(route("payroll.settings.save"), { onSuccess: () => form.defaults() });
@@ -53,7 +54,7 @@ function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.lev
         <section v-if="canManageRules" class="space-y-4 rounded-2xl border bg-white p-5">
             <h2 class="font-bold">پله‌های مالیاتی سالانه</h2>
             <p class="text-sm leading-7 text-slate-500">مبالغ به ریال است. تغییر پله بر پیش‌نمایش‌های بعدی اثر دارد؛ فیش‌های منتشرشده ثابت می‌مانند.</p>
-            <form class="grid gap-3 sm:grid-cols-3" @submit.prevent="tax.post(route('payroll.tax.save'), { preserveScroll: true })">
+            <form class="grid gap-3 sm:grid-cols-3" @submit.prevent="tax.post(route('payroll.tax.save'), { preserveScroll: true, onSuccess: () => tax.defaults() })">
                 <label v-for="(label,key) in {year:'سال',level:'شماره پله',lower_amount:'حد پایین',upper_amount:'حد بالا',percent:'درصد',previous_tax:'مالیات پله‌های قبل'}" :key="key" class="text-sm">{{ label }}
                     <input v-model.number="tax[key]" type="number" min="0" :required="key !== 'upper_amount'" class="mt-2 block w-full rounded-xl border-slate-300">
                 </label>
@@ -64,7 +65,7 @@ function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.lev
         </section>
         <section v-if="canManageRules" class="space-y-4 rounded-2xl border bg-white p-5">
             <h2 class="font-bold">تعطیلات تقویم کارکرد</h2>
-            <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="holiday.post(route('payroll.holidays.save'), { preserveScroll: true })">
+            <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="holiday.post(route('payroll.holidays.save'), { preserveScroll: true, onSuccess: () => holiday.defaults() })">
                 <label class="text-sm">سال<input v-model.number="holiday.year" type="number" min="1300" max="1600" required class="mt-2 block w-full rounded-xl border-slate-300"></label>
                 <label class="text-sm">ماه<select v-model.number="holiday.month" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
                 <label class="text-sm">روز<input v-model.number="holiday.day" type="number" min="1" max="31" required class="mt-2 block w-full rounded-xl border-slate-300"></label>
@@ -73,9 +74,10 @@ function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.lev
             <div class="max-h-64 overflow-auto">
                 <div v-for="h in holidays.filter(x => Number(x.year) === Number(holiday.year))" :key="h.month+':'+h.day" class="flex items-center justify-between border-b py-2 text-sm">
                     <span>{{ payrollMonths[h.month-1] }} {{ faNumber(h.day) }}</span>
-                    <button class="text-indigo-700" @click="holiday.year=h.year; holiday.month=h.month; holiday.day=h.day; holiday.is_active=!Boolean(h.is_active); holiday.post(route('payroll.holidays.save'), { preserveScroll:true })">{{ h.is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button>
+                    <button class="text-indigo-700" @click="holiday.year=h.year; holiday.month=h.month; holiday.day=h.day; holiday.is_active=!Boolean(h.is_active); holiday.post(route('payroll.holidays.save'), { preserveScroll:true, onSuccess: () => holiday.defaults() })">{{ h.is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button>
                 </div>
             </div>
         </section>
+        <DraftLeaveDialog :show="leaveDialog.showing.value" @cancel="leaveDialog.cancel" @discard="leaveDialog.discard" />
     </PayrollLayout>
 </template>

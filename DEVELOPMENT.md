@@ -1270,3 +1270,5 @@ For internal organization addressing, run organization settings and corresponden
 
 ## Payroll verification
 Run php artisan test --filter=PayrollWorkspaceTest and npm run build. For private Access export, staging and bulk user creation, follow docs/PAYROLL_KPMM.md. Never commit exports or employee data.
+
+Run node tests/Frontend/payroll-draft-browser.mjs for the isolated Chromium navigation regression. Set CHROME_PATH if Chrome is installed elsewhere.
