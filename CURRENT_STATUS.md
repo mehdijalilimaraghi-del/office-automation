@@ -3158,4 +3158,4 @@ Organization settings now support a direct manager and addressing titles. Incomi
 SQL Server suite passed 807 tests / 6212 assertions. TypeScript/Vite build passed and the Graphify code graph was updated.
 
 ## Payroll workspace
-Payroll source and SQL Server tests are in development. The local Access export was staged encrypted; employee links and real payroll acceptance remain pending. See docs/PAYROLL_KPMM.md.
+Payroll supports bulk creation of inactive user accounts from the legacy source without manual matching. Local import created 26 accounts and reused one exact national-ID match. Account setup and real payroll acceptance remain pending. See docs/PAYROLL_KPMM.md.

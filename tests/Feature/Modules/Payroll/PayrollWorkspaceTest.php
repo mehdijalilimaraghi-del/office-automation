@@ -3,6 +3,7 @@
 namespace Tests\Feature\Modules\Payroll;
 
 use App\Core\Departments\Models\Department;
+use App\Core\Roles\Models\Role;
 use App\Models\User;
 use App\Modules\Payroll\Models\LegacyRow;
 use App\Modules\Payroll\Models\PayrollEntry;
@@ -78,16 +79,36 @@ class PayrollWorkspaceTest extends TestCase
         $this->assertDatabaseCount('payroll_payslips', 0);
     }
 
-    public function test_legacy_link_is_explicit_and_preserves_encrypted_source(): void
+    public function test_legacy_employees_are_created_as_inactive_users_without_manual_linking(): void
     {
+        $role = Role::create(['name' => 'System admin', 'code' => 'SYSTEM_ADMIN', 'is_active' => true, 'is_system' => true]);
+        $this->manager->roles()->attach($role);
         LegacyRow::create(['source_table' => 'Employee', 'source_id' => '7', 'legacy_employee_id' => 7,
-            'payload' => ['Id_Em' => 7, 'Name' => 'Synthetic'], 'fingerprint' => str_repeat('a', 64)]);
+            'payload' => ['Id_Em' => 7, 'Name' => 'Synthetic', 'Last Name' => 'Employee'], 'fingerprint' => str_repeat('a', 64)]);
         LegacyRow::create(['source_table' => 'Data', 'source_id' => '9', 'legacy_employee_id' => 7,
             'payload' => ['id' => 9, 'Year_sh' => 1405, 'MonthD' => 1, 'Type' => 3, 'Base' => 100], 'fingerprint' => str_repeat('b', 64)]);
-        $this->actingAs($this->manager)->post(route('payroll.links.save'), ['legacy_id' => 7, 'user_id' => $this->employee->id])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('payroll_employee_links', ['legacy_employee_id' => 7, 'user_id' => $this->employee->id]);
+        $this->actingAs($this->employee)->postJson(route('payroll.links.save'), ['legacy_id' => 7])->assertForbidden();
+        $this->actingAs($this->manager)->postJson(route('payroll.links.save'), ['legacy_id' => 7])->assertOk()->assertJson(['status' => 'created']);
+        $user = User::where('username', 'kpmm_7')->firstOrFail();
+        $this->assertSame('inactive', $user->status);
+        $this->assertSame('Synthetic Employee', $user->name);
+        $this->assertDatabaseHas('payroll_employee_links', ['legacy_employee_id' => 7, 'user_id' => $user->id]);
         $this->assertSame(100, PayrollEntry::firstOrFail()->payload['Base']);
-        $this->post(route('payroll.links.save'), ['legacy_id' => 7, 'user_id' => $this->employee->id])->assertSessionHasErrors('user_id');
+        $this->postJson(route('payroll.links.save'), ['legacy_id' => 7])->assertJson(['status' => 'already_imported']);
+        $this->assertSame(1, User::where('username', 'kpmm_7')->count());
+    }
+
+    public function test_exact_national_id_reuses_existing_account_without_changing_it(): void
+    {
+        $role = Role::create(['name' => 'System admin', 'code' => 'SYSTEM_ADMIN', 'is_active' => true, 'is_system' => true]);
+        $this->manager->roles()->attach($role);
+        $this->employee->profile()->create(['national_id' => '1234567891']);
+        LegacyRow::create(['source_table' => 'Employee', 'source_id' => '8', 'legacy_employee_id' => 8,
+            'payload' => ['Id_Em' => 8, 'Name' => 'Legacy', 'Last Name' => 'Name', 'Meli' => '1234567891'], 'fingerprint' => str_repeat('c', 64)]);
+        $this->actingAs($this->manager)->postJson(route('payroll.links.save'), ['legacy_id' => 8])
+            ->assertOk()->assertJson(['status' => 'existing_user']);
+        $this->assertDatabaseHas('payroll_employee_links', ['legacy_employee_id' => 8, 'user_id' => $this->employee->id]);
+        $this->assertDatabaseMissing('users', ['username' => 'kpmm_8']);
     }
 
     public function test_workbook_round_trip_and_atomic_import(): void

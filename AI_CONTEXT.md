@@ -1996,4 +1996,4 @@ For external organization addressing, use the organization manager when no exter
 Internal organization addressing uses the configured active user and title fields. Preserve the direct recipient snapshot and existing unit routing.
 
 ## Payroll workspace
-Keep payroll data private. Use explicit legacy-to-user links, never infer identity by name or publish historical slips automatically. See docs/PAYROLL_KPMM.md.
+Keep payroll data private. Import legacy staff into the users list, reuse only exact valid national IDs, and never infer identity by name or publish historical slips automatically. See docs/PAYROLL_KPMM.md.

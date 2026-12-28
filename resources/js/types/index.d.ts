@@ -15,6 +15,7 @@ export interface AuthAbilities {
     operations_access?: boolean;
     payroll_access?: boolean;
     payroll_staff?: boolean;
+    payroll_import_users?: boolean;
     payroll_settings?: boolean;
     planning_access?: boolean;
     sales_access?: boolean;

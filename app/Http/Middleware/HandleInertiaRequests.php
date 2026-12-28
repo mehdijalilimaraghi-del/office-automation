@@ -9,6 +9,7 @@ use App\Modules\Email\Services\EmailAccess;
 use App\Modules\Operations\Services\OperationsAccess;
 use App\Modules\Planning\Services\MeetingAccess;
 use App\Modules\Payroll\Services\PayrollAccess;
+use App\Modules\Payroll\Services\LegacyPayrollUsers;
 use App\Modules\Sales\Services\SalesAccess;
 use App\Modules\Sales\Tax\TaxAccess;
 use App\Modules\Telephony\Services\FaxAccessService;
@@ -67,6 +68,7 @@ class HandleInertiaRequests extends Middleware
                     'operations_access' => $request->user() !== null && app(OperationsAccess::class)->enter($request->user()),
                     'payroll_access' => $request->user() !== null && app(PayrollAccess::class)->enter($request->user()),
                     'payroll_staff' => $request->user() !== null && app(PayrollAccess::class)->staff($request->user()),
+                    'payroll_import_users' => $request->user() !== null && app(PayrollAccess::class)->ready() && app(LegacyPayrollUsers::class)->authorized($request->user()),
                     'payroll_settings' => $request->user() !== null && app(PayrollAccess::class)->ready() && (app(PayrollAccess::class)->configure($request->user()) || app(PayrollAccess::class)->manager($request->user()) || app(PayrollAccess::class)->staff($request->user())),
                     'planning_access' => $request->user()?->isActive() && app(MeetingAccess::class)->ready(),
                     'sales_access' => $request->user() !== null && app(SalesAccess::class)->enter($request->user()),

@@ -13,8 +13,7 @@ final class LegacyPayrollLinker
 {
     public function link(User $actor, int $legacyId, User $user): void
     {
-        abort_unless(app(PayrollAccess::class)->staff($actor), 403);
-        abort_unless($user->isActive() && $user->departments()->where('departments.is_active', true)->exists(), 422);
+        abort_unless(app(LegacyPayrollUsers::class)->authorized($actor), 403);
 
         DB::transaction(function () use ($actor, $legacyId, $user) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();

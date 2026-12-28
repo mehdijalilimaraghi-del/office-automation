@@ -10,7 +10,7 @@ use App\Modules\Payroll\Models\LegacyRow;
 use App\Modules\Payroll\Models\PayrollEntry;
 use App\Modules\Payroll\Models\Payslip;
 use App\Modules\Payroll\Services\AttendanceWorkbook;
-use App\Modules\Payroll\Services\LegacyPayrollLinker;
+use App\Modules\Payroll\Services\LegacyPayrollUsers;
 use App\Modules\Payroll\Services\PayrollAccess;
 use App\Modules\Payroll\Services\PayrollCalculator;
 use App\Modules\Payroll\Services\PayrollCalendar;
@@ -175,16 +175,14 @@ final class PayrollController extends Controller
 
     public function links(Request $r)
     {
-        $this->guard($r, true);
-        $linked = DB::table('payroll_employee_links')->pluck('user_id', 'legacy_employee_id');
-        $people = $this->people()->orderBy('name')->get(['id', 'name', 'username']);
+        $this->guard($r);
+        abort_unless(app(LegacyPayrollUsers::class)->authorized($r->user()), 403);
+        $linked = DB::table('payroll_employee_links')->pluck('legacy_employee_id')->map(fn ($id) => (int) $id);
+        $ids = LegacyRow::where('source_table', 'Employee')->orderBy('id')->pluck('legacy_employee_id')->map(fn ($id) => (int) $id);
 
-        return Inertia::render('Payroll/Links', ['people' => $people,
-            'legacy' => LegacyRow::where('source_table', 'Employee')->get()->map(fn ($e) => [
-                'id' => $e->legacy_employee_id, 'name' => trim(($e->payload['Name'] ?? '').' '.($e->payload['Last Name'] ?? '')),
-                'userId' => $linked->get($e->legacy_employee_id),
-                'userName' => $people->firstWhere('id', $linked->get($e->legacy_employee_id))?->name,
-            ])]);
+        return Inertia::render('Payroll/Links', [
+            'pending' => $ids->diff($linked)->values(), 'imported' => $ids->intersect($linked)->count(),
+        ]);
     }
 
     public function holiday(Request $r, PayrollCalendar $calendar)
@@ -202,13 +200,13 @@ final class PayrollController extends Controller
         return back()->with('success', 'تعطیلی دوره ذخیره شد.');
     }
 
-    public function link(Request $r, LegacyPayrollLinker $linker)
+    public function link(Request $r, LegacyPayrollUsers $users)
     {
-        $this->guard($r, true);
-        $v = $r->validate(['legacy_id' => 'required|integer|min:1', 'user_id' => 'required|integer|exists:users,id']);
-        $linker->link($r->user(), $v['legacy_id'], $this->people()->findOrFail($v['user_id']));
+        $this->guard($r);
+        abort_unless($users->authorized($r->user()), 403);
+        $v = $r->validate(['legacy_id' => 'required|integer|min:1']);
 
-        return back()->with('success', 'کارمند و سوابق قدیمی به کاربر انتخاب‌شده پیوند داده شد.');
+        return response()->json(['status' => $users->import($r->user(), $v['legacy_id'])]);
     }
 
     public function saveEntry(Request $r, PayrollWriter $writer, PayrollCalendar $calendar)

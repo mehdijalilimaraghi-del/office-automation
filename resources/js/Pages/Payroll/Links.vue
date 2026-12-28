@@ -1,28 +1,50 @@
 <script setup lang="ts">
-import { useForm } from "@inertiajs/vue3";
+import { ref } from "vue";
+import { router } from "@inertiajs/vue3";
+import axios from "axios";
 import PayrollLayout from "@/Components/PayrollLayout.vue";
-import Errors from "@/Components/SalesErrors.vue";
-defineProps<{ people: Array<{ id: number; name: string; username: string }>; legacy: Array<{ id: number; name: string; userId: number | null; userName: string | null }> }>();
-const form = useForm({ legacy_id: 0, user_id: 0 });
-function link(id: number, event: Event) {
-    const user = Number((event.target as HTMLSelectElement).value);
-    if (!user || !window.confirm("سوابق این کارمند قدیمی به کاربر انتخاب‌شده پیوند داده شود؟")) return;
-    form.legacy_id = id; form.user_id = user;
-    form.post(route("payroll.links.save"), { preserveScroll: true });
+import { faNumber } from "@/Utils/payroll";
+
+const props = defineProps<{ pending: number[]; imported: number }>();
+const running = ref(false);
+const completed = ref(0);
+const failed = ref<number[]>([]);
+const message = ref("");
+
+async function importUsers() {
+    if (running.value || !props.pending.length) return;
+    running.value = true;
+    completed.value = 0;
+    failed.value = [];
+    message.value = "";
+    for (const id of [...props.pending]) {
+        try {
+            await axios.post(route("payroll.links.save"), { legacy_id: id }, { headers: { Accept: "application/json" } });
+        } catch {
+            failed.value.push(id);
+        }
+        completed.value++;
+    }
+    message.value = failed.value.length ? "برخی کارکنان وارد نشدند. پس از بررسی خطا دوباره تلاش کنید." : "کارکنان به فهرست کاربران اضافه شدند.";
+    running.value = false;
+    router.reload({ only: ["pending", "imported"] });
 }
 </script>
 <template>
-    <PayrollLayout title="پیوند کارکنان قدیمی" active="links" subtitle="برای هر کارمند قدیمی، کاربر متناظر سامانه را با بررسی هویت انتخاب کنید. پیوند سوابق را به همان کاربر اختصاص می‌دهد.">
-        <Errors :errors="form.errors" />
-        <section class="rounded-2xl border bg-white p-5">
-            <p v-if="!legacy.length" class="text-sm text-slate-500">هنوز داده Access وارد نشده است. ابتدا ابزار ورود داده را اجرا کنید.</p>
-            <div v-for="p in legacy" :key="p.id" class="flex flex-wrap items-center justify-between gap-3 border-b py-4">
-                <div><strong>{{ p.name }}</strong><p class="text-xs text-slate-500">شناسه قدیمی {{ p.id }}</p></div>
-                <span v-if="p.userId" class="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-800">پیوند با {{ p.userName ?? 'کاربر غیرفعال' }}</span>
-                <select v-else class="min-h-11 w-full rounded-xl border-slate-300 sm:w-64" :disabled="form.processing" @change="link(p.id, $event)">
-                    <option value="">انتخاب کاربر متناظر</option><option v-for="u in people" :key="u.id" :value="u.id">{{ u.name }} · {{ u.username }}</option>
-                </select>
+    <PayrollLayout title="ورود کارکنان به کاربران" active="links" subtitle="کارکنان قدیمی به فهرست کاربران سامانه وارد می‌شوند و سوابق حقوق آن‌ها همراه حساب نگهداری می‌شود.">
+        <section class="space-y-4 rounded-2xl border bg-white p-5 sm:p-6">
+            <h2 class="font-bold text-slate-900">ورود گروهی کارکنان</h2>
+            <p class="text-sm leading-7 text-slate-600">حساب‌های جدید غیرفعال ساخته می‌شوند. مدیر کاربران می‌تواند اطلاعات ورود، واحد و نقش آن‌ها را تنظیم کند. حساب‌های موجود تغییر نمی‌کنند.</p>
+            <div class="flex flex-wrap gap-3 text-sm">
+                <span class="rounded-xl bg-emerald-50 px-4 py-2 text-emerald-800">واردشده {{ faNumber(imported) }}</span>
+                <span class="rounded-xl bg-slate-100 px-4 py-2">در انتظار {{ faNumber(pending.length) }}</span>
             </div>
+            <button type="button" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50" :disabled="running || !pending.length" @click="importUsers">
+                {{ running ? 'در حال ورود کارکنان…' : 'افزودن کارکنان به فهرست کاربران' }}
+            </button>
+            <p v-if="running" role="status" class="text-sm">{{ faNumber(completed) }} ردیف بررسی شد.</p>
+            <p v-if="message" role="status" class="text-sm">{{ message }}</p>
+            <p v-if="failed.length" class="text-sm text-rose-700">شناسه‌های ناموفق {{ failed.map(faNumber).join('، ') }}</p>
         </section>
     </PayrollLayout>
 </template>

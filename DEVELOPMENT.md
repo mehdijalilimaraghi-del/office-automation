@@ -1269,4 +1269,4 @@ Test organization-manager assignment, cross-organization rejection, direct lette
 For internal organization addressing, run organization settings and correspondence HTTP tests, the SQL Server suite and the frontend build. Check direct manager routing and the printed heading in the browser.
 
 ## Payroll verification
-Run php artisan test --filter=PayrollWorkspaceTest and npm run build. For private Access export and staging, follow docs/PAYROLL_KPMM.md. Never commit exports or employee data.
+Run php artisan test --filter=PayrollWorkspaceTest and npm run build. For private Access export, staging and bulk user creation, follow docs/PAYROLL_KPMM.md. Never commit exports or employee data.
