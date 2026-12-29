@@ -1368,3 +1368,4 @@ App\\Modules\\Payroll owns payroll settings, encrypted entries and immutable pub
 Payroll uses a scoped Inertia draft guard and the shared Modal component for navigation confirmation.
 The attendance draft uses the shared payroll calendar and shift settings delivered by the staff-only workspace. Shift filling is a client-side edit saved through the existing validated attendance endpoint.
 PayrollWorkSchedule determines the applicable shift or off-day status for summary calculations. The additive weekly schedule migration preserves the previous six-day schedule and copies the existing shift into Thursday.
+Payroll attendance and its recalculated summary share one transaction. The server rejects a mismatched client preview.

@@ -64,22 +64,37 @@ class PayrollWorkspaceTest extends TestCase
         $this->actingAs($this->manager)->get(route('payroll.index', ['year' => 1405, 'month' => 1, 'user_id' => $this->employee->id]))
             ->assertInertia(fn (Assert $page) => $page->where('workweek', 5)->where('thursdayShift.start', 540)->where('thursdayShift.end', 780));
         $period = ['user_id' => $this->employee->id, 'year' => 1405, 'month' => 1];
-        $this->post(route('payroll.summary'), $period)->assertSessionHasNoErrors();
+        $this->post(route('payroll.attendance.save'), $period + ['revision' => 0, 'rows' => [], 'preview' => ['OverTime' => 240, 'UnderTime' => 90, 'Leave' => 0, 'Mission' => 0]])->assertSessionHasNoErrors();
         $summary = PayrollEntry::where('user_id', $this->employee->id)->where('kind', 'summary')->firstOrFail();
         $this->assertSame(240, $summary->payload['OverTime']);
         $this->assertSame(90, $summary->payload['UnderTime']);
 
         DB::table('payroll_settings')->where('id', 1)->update(['workweek_days' => 6]);
-        $this->post(route('payroll.summary'), $period + ['revision' => $summary->revision])->assertSessionHasNoErrors();
+        $this->post(route('payroll.attendance.save'), $period + ['revision' => 1, 'rows' => [], 'preview' => ['OverTime' => 0, 'UnderTime' => 90, 'Leave' => 0, 'Mission' => 0]])->assertSessionHasNoErrors();
         $summary->refresh();
         $this->assertSame(0, $summary->payload['OverTime']);
         $this->assertSame(90, $summary->payload['UnderTime']);
 
         DB::table('payroll_holidays')->insert(['year' => 1405, 'month' => 1, 'day' => 6, 'is_active' => true]);
-        $this->post(route('payroll.summary'), $period + ['revision' => $summary->revision])->assertSessionHasNoErrors();
+        $this->post(route('payroll.attendance.save'), $period + ['revision' => 2, 'rows' => [], 'preview' => ['OverTime' => 240, 'UnderTime' => 90, 'Leave' => 0, 'Mission' => 0]])->assertSessionHasNoErrors();
         $summary->refresh();
         $this->assertSame(240, $summary->payload['OverTime']);
         $this->assertSame(90, $summary->payload['UnderTime']);
+    }
+
+    public function test_attendance_and_summary_commit_together_only_for_matching_preview(): void
+    {
+        DB::table('payroll_settings')->update(['workweek_days' => 5, 'shift_start' => 480, 'shift_end' => 960, 'lunch_minutes' => 0]);
+        $data = ['user_id' => $this->employee->id, 'year' => 1405, 'month' => 1, 'revision' => 0,
+            'preview' => ['OverTime' => 0, 'UnderTime' => 0, 'Leave' => 0, 'Mission' => 0],
+            'rows' => [['day' => 1, 'revision' => 0, 'payload' => ['Enter' => '08:00', 'Left' => '17:00', 'Lunch' => 0]]]];
+        $this->actingAs($this->employee)->post(route('payroll.attendance.save'), $data)->assertForbidden();
+        $this->actingAs($this->manager)->post(route('payroll.attendance.save'), $data)->assertSessionHasErrors('rows');
+        $this->assertDatabaseCount('payroll_entries', 0);
+        $data['preview']['OverTime'] = 60;
+        $this->post(route('payroll.attendance.save'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('payroll_entries', 2);
+        $this->assertSame(60, PayrollEntry::where('kind', 'summary')->firstOrFail()->payload['OverTime']);
     }
 
     public function test_six_day_settings_require_a_valid_thursday_shift(): void

@@ -6,7 +6,7 @@ import Errors from "@/Components/SalesErrors.vue";
 import { useDraftLeaveDialog } from "@/Utils/useDraftLeaveDialog";
 import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { durationMinutes, faNumber, payrollMonths, salaryFields, slipLabels, requestId } from "@/Utils/payroll";
-import { fillScheduledAttendance, validAttendanceShift, type AttendanceRow, type PayrollDay, type PayrollShift } from "@/Utils/payrollAttendance";
+import { previewAttendance, fillScheduledAttendance, validAttendanceShift, type AttendanceRow, type PayrollDay, type PayrollShift } from "@/Utils/payrollAttendance";
 
 type Entry = { id: number; kind: string; day: number; month: number; revision: number; payload: Record<string, string | number | null> };
 const props = defineProps<{
@@ -21,15 +21,14 @@ const shiftReady = computed(() => validAttendanceShift(props.shift) && (props.wo
 function nonWorkingDay(day: PayrollDay) { return day.holiday || day.weekday === 6 || (day.weekday === 5 && props.workweek === 5); }
 const salary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "salary", revision: 0, payload: {} as Record<string, number> });
 const summary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "summary", revision: 0, payload: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 } });
-const attendance = useForm({ user_id: 0, year: 0, month: 0, rows: [] as Array<{ day: number; revision: number; payload: Record<string, string | number | null> }> });
+const attendance = useForm({ user_id: 0, year: 0, month: 0, revision: 0, preview: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 }, rows: [] as Array<{ day: number; revision: number; payload: Record<string, string | number | null> }> });
 const upload = useForm({ file: null as File | null, year: 0, month: 0, overwrite: false });
 const fileInput = ref<HTMLInputElement | null>(null);
 const movement = useForm({ user_id: 0, year: 0, month: 0, kind: "transaction", amount: 0, note: "", request_key: requestId() });
 const publish = useForm({ user_id: 0, year: 0, month: 0, reviewed: false });
-const summaryCalc = useForm({ user_id: 0, year: 0, month: 0, revision: 0 });
 const dayLabels = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const types = ["", "ساعتی", "ساعتی بیمه", "تمام وقت", "حقوق ثابت", "سرباز"];
-const busy = computed(() => attendance.processing || salary.processing || summary.processing || upload.processing || movement.processing || publish.processing || summaryCalc.processing);
+const busy = computed(() => attendance.processing || salary.processing || summary.processing || upload.processing || movement.processing || publish.processing);
 function entry(kind: string) { return props.entries.find(e => e.kind === kind && e.month === props.month); }
 function reset() {
     fillMessage.value = "";
@@ -53,7 +52,6 @@ function reset() {
         Leave: Number(t?.payload.Leave ?? 0), Mission: Number(t?.payload.Mission ?? 0) };
     summary.defaults();
     publish.user_id = props.userId ?? 0; publish.year = props.year; publish.month = props.month; publish.reviewed = false;
-    summaryCalc.user_id = props.userId ?? 0; summaryCalc.year = props.year; summaryCalc.month = props.month; summaryCalc.revision = t?.revision ?? 0;
     movement.user_id = props.userId ?? 0; movement.year = props.year; movement.month = props.month;
     movement.defaults();
     upload.year = props.year; upload.month = props.month;
@@ -65,7 +63,7 @@ function fillShift() {
     const result = fillScheduledAttendance(rows.value, props.days, props.shift, props.workweek, props.thursdayShift);
     rows.value = result.rows;
     fillMessage.value = result.filled
-        ? `${faNumber(result.filled)} روز کاری تکمیل شد. برای ثبت نهایی، ذخیره ساعت کاری را بزنید.`
+        ? `${faNumber(result.filled)} روز کاری تکمیل شد. برای ثبت نهایی، ساعت کاری و خلاصه را ذخیره کنید.`
         : "روز کاری خالی برای تکمیل وجود ندارد.";
 }
 const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && (salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
@@ -77,12 +75,21 @@ const leaveDialog = useDraftLeaveDialog(() => dirty.value && !busy.value, clearU
 function search() {
     router.get(route("payroll.index"), { mode: props.mode, year: filters.value.year, month: filters.value.month, user_id: filters.value.user_id }, { preserveState: true, replace: true });
 }
+const live = computed(() => previewAttendance(rows.value, props.days, props.shift, props.workweek, props.thursdayShift));
+const canSave = computed(() => !props.slipId && !busy.value && shiftReady.value && !live.value.error &&
+    (rowsDirty.value || (props.entries.some(e => e.kind === "attendance" && e.month === props.month)
+        && (!entry("summary") || Object.entries(live.value.totals).some(([key, value]) => durationMinutes(entry("summary")?.payload[key]) !== value)))));
+function hours(minutes: number) {
+    return [Math.floor(minutes / 60), minutes % 60].map(n => faNumber(n).padStart(2, "۰")).join(":");
+}
 function saveRows() {
+    if (!canSave.value) return;
     const changed = rows.value.filter(r => {
         const old = JSON.parse(initial.value) as AttendanceRow[];
         return JSON.stringify(r) !== JSON.stringify(old.find(x => x.day === r.day));
     });
-    if (!changed.length) return;
+    attendance.revision = entry("summary")?.revision ?? 0;
+    attendance.preview = live.value.totals;
     attendance.user_id = props.userId ?? 0; attendance.year = props.year; attendance.month = props.month;
     attendance.rows = changed.map(r => ({ day: r.day, revision: r.revision, payload: {
         Enter: r.status === "leave" ? "*" : r.status === "mission" ? "**" : r.enter || null,
@@ -114,7 +121,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
         <p v-if="!userId" class="rounded-2xl border border-dashed bg-white p-10 text-center text-slate-500">برای مشاهده اطلاعات، کارمند و دوره را انتخاب کنید.</p>
         <template v-else>
             <template v-if="mode === 'attendance'">
-                <Errors :errors="{ ...attendance.errors, ...upload.errors, ...summaryCalc.errors }" />
+                <Errors :errors="{ ...attendance.errors, ...upload.errors }" />
                 <section class="space-y-4 rounded-2xl border bg-white p-4 sm:p-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div><h2 class="font-bold">تقویم کارکرد ماهانه</h2><p class="mt-1 text-xs text-slate-500">{{ payrollMonths[month-1] }} {{ faNumber(year) }} · {{ people.find(p => p.id === userId)?.name }}</p></div>
@@ -142,10 +149,19 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                             </tr></tbody>
                         </table>
                     </div>
-                    <div class="flex flex-wrap gap-3">
-                        <button :disabled="!!slipId || !rowsDirty || busy" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50" @click="saveRows">ذخیره ساعت کاری</button>
-                        <button :disabled="!!slipId || rowsDirty || busy" class="rounded-xl border px-5 py-3 text-sm font-semibold disabled:opacity-50" @click="summaryCalc.post(route('payroll.summary'), { preserveScroll: true })">محاسبه خلاصه کارکرد</button>
-                    </div>
+                    <section v-if="!slipId && shiftReady" aria-label="خلاصه کارکرد" class="rounded-xl bg-slate-50 p-4">
+                        <h3 class="text-sm font-bold">خلاصه کارکرد ماه</h3>
+                        <div aria-live="polite">
+                            <p v-if="live.error" class="mt-2 text-sm text-amber-900">{{ live.error }}</p>
+                            <dl v-else class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                                <div><dt>اضافه‌کار</dt><dd dir="ltr" class="text-right font-bold text-emerald-800">{{ hours(live.totals.OverTime) }}</dd></div>
+                                <div><dt>کسری کار</dt><dd dir="ltr" class="text-right font-bold text-rose-800">{{ hours(live.totals.UnderTime) }}</dd></div>
+                                <div><dt>مرخصی</dt><dd class="font-bold">{{ faNumber(live.totals.Leave) }} روز</dd></div>
+                                <div><dt>مأموریت</dt><dd class="font-bold">{{ faNumber(live.totals.Mission) }} روز</dd></div>
+                            </dl>
+                        </div>
+                    </section>
+                    <button :disabled="!canSave" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50" @click="saveRows">{{ attendance.processing ? 'در حال ذخیره…' : 'ذخیره ساعت کاری و خلاصه کارکرد' }}</button>
                     <p class="text-xs leading-6 text-slate-500">محاسبه بر اساس روزهای ثبت‌شده، شیفت تنظیم‌شده، جمعه و تعطیلات تعریف‌شده انجام می‌شود. روزهای ثبت‌نشده به‌عنوان غیبت محاسبه نمی‌شوند.</p>
                 </section>
                 <form class="space-y-3 rounded-2xl border bg-white p-5" @submit.prevent="sendFile">

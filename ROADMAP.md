@@ -1958,3 +1958,4 @@ Validate the KPMM payroll preview against approved historical payslips, complete
 Verify payroll period changes and draft confirmation in the browser after deployment.
 Verify shift fill against the configured working hours and holidays during payroll acceptance.
 Verify both weekly schedules and Thursday calculations against approved payroll examples before financial use.
+Include live attendance edits and joint saving in payroll acceptance.

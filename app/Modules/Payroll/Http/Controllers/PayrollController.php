@@ -313,7 +313,7 @@ final class PayrollController extends Controller
     {
         $this->guard($r, true);
         $v = $r->validate(['user_id' => 'required|integer|exists:users,id', 'year' => 'required|integer|between:1300,1600',
-            'month' => 'required|integer|between:1,12', 'rows' => 'required|array|min:1|max:31',
+            'month' => 'required|integer|between:1,12', 'revision' => 'required|integer|min:0', 'rows' => 'present|array|max:31', 'preview' => 'required|array:OverTime,UnderTime,Leave,Mission', 'preview.*' => 'required|integer|min:0',
             'rows.*.day' => 'required|integer|distinct|between:1,31', 'rows.*.revision' => 'required|integer|min:0',
             'rows.*.payload' => 'required|array']);
         $person = $this->people()->findOrFail($v['user_id']);
@@ -332,13 +332,19 @@ final class PayrollController extends Controller
             ])->validate();
             $rows[] = [$row['day'], $row['revision'], $payload];
         }
-        DB::transaction(function () use ($rows, $writer, $r, $person, $v) {
+        DB::transaction(function () use ($rows, $writer, $r, $person, $v, $calendar) {
+            User::whereKey($person->id)->lockForUpdate()->firstOrFail();
             foreach ($rows as [$day, $revision, $payload]) {
                 $writer->save($r->user(), $person, $v['year'], $v['month'], $day, 'attendance', $payload, $revision);
             }
+            $summary = $this->calculateSummary($person, $v, $calendar);
+            if ($summary != array_map('intval', $v['preview'])) {
+                throw ValidationException::withMessages(['rows' => 'خلاصه کارکرد تغییر کرده است. دوره را دوباره باز کنید.']);
+            }
+            $writer->save($r->user(), $person, $v['year'], $v['month'], 0, 'summary', $summary, $v['revision']);
         });
 
-        return back()->with('success', 'ساعت کاری ذخیره شد.');
+        return back()->with('success', 'ساعت کاری و خلاصه کارکرد ذخیره شدند.');
     }
 
     public function export(Request $r, AttendanceWorkbook $book, PayrollCalendar $calendar)
@@ -431,17 +437,14 @@ final class PayrollController extends Controller
         return back()->with('success', count($prepared).' ردیف ساعت کاری وارد شد.');
     }
 
-    public function summary(Request $r, PayrollWriter $writer, PayrollCalendar $calendar, PayrollAccess $access, PayrollWorkSchedule $schedule)
+    private function calculateSummary(User $person, array $v, PayrollCalendar $calendar): array
     {
-        $this->guard($r, true);
-        $v = $r->validate(['user_id' => 'required|integer|exists:users,id', 'year' => 'required|integer|between:1300,1600',
-            'month' => 'required|integer|between:1,12', 'revision' => 'nullable|integer|min:0']);
-        $s = $access->settings();
+        $s = app(PayrollAccess::class)->settings();
+        $schedule = app(PayrollWorkSchedule::class);
         if (! $schedule->valid($schedule->shift($s, 0, false))
             || ((int) $s->workweek_days === 6 && ! $schedule->valid($schedule->shift($s, 5, false)))) {
             throw ValidationException::withMessages(['shift' => 'ابتدا ساعت شروع، پایان و ناهار را در تنظیمات تعیین کنید.']);
         }
-        $person = $this->people()->findOrFail($v['user_id']);
         $days = collect($calendar->days($v['year'], $v['month']))->keyBy('day');
         $holidays = DB::table('payroll_holidays')->where('year', $v['year'])->where('month', $v['month'])->where('is_active', true)->pluck('day')->map(fn ($d) => (int) $d)->all();
         $entries = PayrollEntry::where('user_id', $person->id)->where('year', $v['year'])->where('month', $v['month'])->where('kind', 'attendance')->get();
@@ -484,9 +487,6 @@ final class PayrollController extends Controller
         if ($entries->isEmpty()) {
             throw ValidationException::withMessages(['day' => 'برای محاسبه، ابتدا ساعت کاری ثبت کنید.']);
         }
-        $writer->save($r->user(), $person, $v['year'], $v['month'], 0, 'summary',
-            ['OverTime' => $offDayOvertime + max(0, $delta), 'UnderTime' => max(0, -$delta), 'Leave' => $leave, 'Mission' => $mission], $v['revision'] ?? null);
-
-        return back()->with('success', 'خلاصه کارکرد روزهای ثبت‌شده محاسبه شد.');
+        return ['OverTime' => $offDayOvertime + max(0, $delta), 'UnderTime' => max(0, -$delta), 'Leave' => $leave, 'Mission' => $mission];
     }
 }

@@ -3163,3 +3163,4 @@ Payroll supports bulk creation of inactive user accounts from the legacy source 
 Payroll period navigation no longer treats initialized Excel filters as edits. Actual drafts use an in-app confirmation dialog.
 Attendance can fill blank working days from the configured shift, with review and explicit saving.
 Payroll settings now support five or six working days and a separate Thursday shift. Off-day work is recorded as overtime.
+Manual attendance entry now shows live totals and saves the monthly summary with the edited days.

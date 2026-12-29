@@ -1,3 +1,5 @@
+import { durationMinutes } from "./payroll";
+
 export type AttendanceRow = {
     day: number;
     revision: number;
@@ -35,4 +37,28 @@ export function fillScheduledAttendance(rows: AttendanceRow[], days: PayrollDay[
         return { ...row, enter: clock(scheduled.start!), left: clock(scheduled.end!), lunch: row.lunch || (scheduled.lunch! > 0 ? 1 : 0) };
     });
     return { rows: result, filled };
+}
+
+export function previewAttendance(rows: AttendanceRow[], days: PayrollDay[], regular: PayrollShift, week: number, thursday: PayrollShift) {
+    let delta = 0, extra = 0, Leave = 0, Mission = 0;
+    let error = "";
+    rows.forEach((row, i) => {
+        if (error) return;
+        if (row.status === "leave") { Leave++; return; }
+        if (row.status === "mission") { Mission++; return; }
+        if (!row.enter && !row.left && !row.leave && !row.home && !row.lunch) return;
+        if (!row.enter || !row.left) {
+            error = "ورود و خروج روز " + days[i].date + " را کامل کنید.";
+            return;
+        }
+        const { weekday, holiday } = days[i];
+        const off = holiday || weekday === 6 || (weekday === 5 && week === 5);
+        const shift = weekday === 5 && !off ? thursday : regular;
+        const worked = durationMinutes(row.left) - durationMinutes(row.enter) - durationMinutes(row.leave)
+            + durationMinutes(row.home) - row.lunch * (shift.lunch ?? 0);
+        if (worked < 0) error = "ساعت‌های روز " + days[i].date + " را بررسی کنید.";
+        else if (off) extra += worked;
+        else delta += worked - (shift.end! - shift.start! - shift.lunch!);
+    });
+    return { error, totals: { OverTime: extra + Math.max(delta, 0), UnderTime: Math.max(-delta, 0), Leave, Mission } };
 }

@@ -39,7 +39,7 @@ const wait = async predicate => {
         if (predicate()) return;
         await new Promise(resolve => setTimeout(resolve, 50));
     }
-    throw new Error('Timed out waiting for UI');
+    throw new Error('Timed out waiting for UI: ' + predicate + ' visits=' + visits + ' totals=' + [...document.querySelectorAll('dl dd')].map(n=>n.textContent).join('|'));
 };
 const submit = () => document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 const button = text => [...document.querySelectorAll('button')].find(b => b.textContent.includes(text));
@@ -66,7 +66,7 @@ createInertiaApp({
                 submit();
                 await wait(() => document.querySelector('dialog[open]'));
                 button('صرف‌نظر و ادامه').click();
-                await wait(() => visits === 2);
+                await wait(() => visits === 2 && !document.querySelector('dialog[open]'));
                 const file = document.querySelector('input[type=file]');
                 const transfer = new DataTransfer();
                 transfer.items.add(new File(['test'], 'attendance.xlsx'));
@@ -76,13 +76,20 @@ createInertiaApp({
                 submit();
                 await wait(() => document.querySelector('dialog[open]'));
                 button('صرف‌نظر و ادامه').click();
-                await wait(() => visits === 3);
+                await wait(() => visits === 3 && !document.querySelector('dialog[open]'));
                 if (document.querySelector('input[type=file]').files.length) throw new Error('Discard retained the upload');
                 button('تکمیل ساعت‌ها از شیفت').click();
                 await wait(() => document.querySelector('[role=status]'));
                 const times = [...document.querySelectorAll('tbody tr')].map(row =>
                     [...row.querySelectorAll('input[type=time]')].slice(0, 2).map(input => input.value).join(','));
                 if (times.join('|') !== '08:30,17:00|09:00,16:00|,|,|,|09:00,13:00') throw new Error('Unexpected shift fill: ' + times.join('|'));
+                const totals = () => [...document.querySelectorAll('dl dd')].map(n => n.textContent).join('|');
+                if (totals() !== '۰۰:۰۰|۰۱:۰۰|۱ روز|۰ روز') throw new Error(totals());
+                const exit = document.querySelectorAll('tbody tr input[type=time]')[1];
+                exit.value = '19:00';
+                exit.dispatchEvent(new Event('input', { bubbles: true }));
+                await wait(() => totals() === '۰۱:۰۰|۰۰:۰۰|۱ روز|۰ روز');
+                if (button('ذخیره ساعت کاری').disabled) throw new Error('Save disabled after live edit');
                 const fiveDay = fillScheduledAttendance([{ day: 1, revision: 0, status: 'work', enter: '', left: '', leave: '', home: '', lunch: 0 }],
                     [{ day: 1, weekday: 5, date: '', holiday: false }], { start: 510, end: 1020, lunch: 30 }, 5, { start: 540, end: 780, lunch: 0 });
                 if (fiveDay.filled || fiveDay.rows[0].enter) throw new Error('Five-day schedule filled Thursday');
@@ -141,7 +148,7 @@ try {
     const { stdout, stderr } = await run(chrome, ['--headless=new', '--disable-gpu', '--enable-logging=stderr', '--no-first-run',
         '--no-default-browser-check', '--disable-background-networking', '--user-data-dir=' + profile,
         '--dump-dom', '--virtual-time-budget=15000', `http://127.0.0.1:${port}/payroll`],
-    { timeout: 60000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    { timeout: 120000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
     const result = stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
     if (result !== 'PASS') {
         console.error(stdout.slice(0, 1800), stderr.split('\n').filter(line => line.includes('CONSOLE')).slice(-8).join('\n'));

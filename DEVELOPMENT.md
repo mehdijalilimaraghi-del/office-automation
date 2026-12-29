@@ -1274,3 +1274,4 @@ Run php artisan test --filter=PayrollWorkspaceTest and npm run build. For privat
 Run node tests/Frontend/payroll-draft-browser.mjs for the isolated Chromium navigation regression. Set CHROME_PATH if Chrome is installed elsewhere.
 The same browser test covers shift fill, preservation of existing times and holidays, and the unsaved draft guard.
 PayrollWorkspaceTest covers weekly schedule validation, Thursday overtime, holiday precedence and separate shortfall. Run it with the SQL Server test database.
+The browser fixture checks live overtime and shortfall. PayrollWorkspaceTest verifies rollback on a mismatched preview.
