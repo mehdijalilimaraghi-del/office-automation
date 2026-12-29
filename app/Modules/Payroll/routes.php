@@ -14,6 +14,7 @@ Route::middleware(['web', 'auth'])->prefix('payroll')->name('payroll.')->group(f
     Route::get('/links', [PayrollController::class, 'links'])->name('links');
     Route::post('/links', [PayrollController::class, 'link'])->name('links.save');
     Route::post('/entries', [PayrollController::class, 'saveEntry'])->name('entries.save');
+    Route::post('/salary/year', [PayrollController::class, 'saveAnnualSalaries'])->name('salary.year.save');
     Route::post('/attendance/entries', [PayrollController::class, 'saveAttendance'])->name('attendance.save');
     Route::post('/movements', [PayrollController::class, 'movement'])->name('movements.save');
     Route::post('/publish', [PayrollController::class, 'publish'])->name('publish');

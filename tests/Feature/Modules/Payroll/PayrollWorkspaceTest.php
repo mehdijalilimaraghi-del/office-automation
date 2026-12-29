@@ -120,6 +120,22 @@ class PayrollWorkspaceTest extends TestCase
         $this->get(route('payroll.slip', $slip))->assertNotFound();
     }
 
+    public function test_annual_salary_is_atomic_and_requires_payroll_access(): void
+    {
+        $payload = array_fill_keys(['Base', 'Saati', 'Maskan', 'Bon', 'RoundTrip', 'Marriage', 'Children', 'Sanavat', 'Reward', 'BimeTakmili', 'BimeDastmozd', 'BimeMazaya', 'Karkard', 'KarkardBime'], 100);
+        $payload['Type'] = 3;
+        $data = ['user_id' => $this->employee->id, 'year' => 1405, 'rows' => [
+            ['month' => 7, 'revision' => 0, 'payload' => $payload], ['month' => 8, 'revision' => 0, 'payload' => $payload],
+        ]];
+        $this->actingAs($this->employee)->post(route('payroll.salary.year.save'), $data)->assertForbidden();
+        Payslip::create(['user_id' => $this->employee->id, 'year' => 1405, 'month' => 8, 'snapshot' => ['net' => 123], 'published_by' => $this->manager->id]);
+        $this->actingAs($this->manager)->post(route('payroll.salary.year.save'), $data)->assertSessionHasErrors('period');
+        $this->assertDatabaseCount('payroll_entries', 0);
+        $data['rows'] = [$data['rows'][0]];
+        $this->post(route('payroll.salary.year.save'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payroll_entries', ['user_id' => $this->employee->id, 'month' => 7, 'kind' => 'salary']);
+    }
+
     public function test_manager_saves_calculates_and_publishes_an_immutable_private_slip(): void
     {
         $writer = app(PayrollWriter::class);

@@ -82,6 +82,8 @@ final class PayrollController extends Controller
         $settings = $access->settings();
 
         return Inertia::render('Payroll/Workspace', [
+            'annualSalaries' => $id && $mode === 'salary' ? PayrollEntry::where('user_id', $id)->where('year', $year)->where('kind', 'salary')->where('day', 0)->get(['month', 'revision', 'payload'])->map(fn ($e) => ['month' => $e->month, 'revision' => $e->revision, 'payload' => $e->payload]) : [],
+            'publishedMonths' => $id && $mode === 'salary' ? Payslip::where('user_id', $id)->where('year', $year)->pluck('month')->map(fn ($m) => (int) $m) : [],
             'mode' => $mode, 'people' => $people, 'userId' => $id ?: null, 'year' => $year, 'month' => $month,
             'shift' => ['start' => $settings->shift_start === null ? null : (int) $settings->shift_start,
                 'end' => $settings->shift_end === null ? null : (int) $settings->shift_end,
@@ -230,6 +232,28 @@ final class PayrollController extends Controller
         $v = $r->validate(['legacy_id' => 'required|integer|min:1']);
 
         return response()->json(['status' => $users->import($r->user(), $v['legacy_id'])]);
+    }
+
+    public function saveAnnualSalaries(Request $r, PayrollWriter $writer)
+    {
+        $this->guard($r, true);
+        $v = $r->validate(['user_id' => 'required|integer|exists:users,id', 'year' => 'required|integer|between:1300,1600',
+            'rows' => 'required|array|min:1|max:12', 'rows.*.month' => 'required|integer|distinct|between:1,12',
+            'rows.*.revision' => 'required|integer|min:0', 'rows.*.payload' => 'required|array']);
+        $person = $this->people()->findOrFail($v['user_id']);
+        $rows = [];
+        foreach ($v['rows'] as $row) {
+            $payloadRequest = Request::create('/', 'POST', ['payload' => $row['payload']]);
+            $rows[] = [$row['month'], $row['revision'], $this->payload($payloadRequest, 'salary')];
+        }
+        DB::transaction(function () use ($writer, $r, $person, $v, $rows) {
+            User::whereKey($person->id)->lockForUpdate()->firstOrFail();
+            foreach ($rows as [$month, $revision, $payload]) {
+                $writer->save($r->user(), $person, $v['year'], $month, 0, 'salary', $payload, $revision);
+            }
+        });
+
+        return back()->with('success', 'دستمزد ماه‌های انتخاب‌شده ذخیره شد.');
     }
 
     public function saveEntry(Request $r, PayrollWriter $writer, PayrollCalendar $calendar)

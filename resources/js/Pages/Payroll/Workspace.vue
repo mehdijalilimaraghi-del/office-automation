@@ -12,10 +12,24 @@ type Entry = { id: number; kind: string; day: number; month: number; revision: n
 const props = defineProps<{
     mode: string; people: Array<{ id: number; name: string }>; userId: number | null; year: number; month: number;
     days: PayrollDay[]; shift: PayrollShift; workweek: number; thursdayShift: PayrollShift; entries: Entry[]; preview: Record<string, number | string | string[]> | null; slipId: number | null;
+    annualSalaries?: Array<{ month: number; revision: number; payload: Record<string, number> }>; publishedMonths?: number[];
 }>();
 const filters = ref({ user_id: props.userId, year: props.year, month: props.month });
 const rows = ref<AttendanceRow[]>([]);
 const initial = ref("");
+const annual = useForm({ user_id: 0, year: 0, rows: [] as Array<{ month: number; revision: number; payload: Record<string, number> }> });
+const annualInitial = ref("");
+const annualDirty = computed(() => JSON.stringify(annual.rows) !== annualInitial.value);
+function copyDown(index: number, field: string) {
+    for (let i = index + 1; i < annual.rows.length; i++) {
+        if (!props.publishedMonths?.includes(i + 1)) annual.rows[i].payload[field] = annual.rows[index].payload[field];
+    }
+}
+function saveAnnual() {
+    const old = JSON.parse(annualInitial.value) as typeof annual.rows;
+    const changed = annual.rows.filter((row, i) => JSON.stringify(row) !== JSON.stringify(old[i]));
+    annual.transform(data => ({ ...data, rows: changed })).post(route('payroll.salary.year.save'), { preserveScroll: true });
+}
 const fillMessage = ref("");
 const shiftReady = computed(() => validAttendanceShift(props.shift) && (props.workweek === 5 || (props.workweek === 6 && validAttendanceShift(props.thursdayShift))));
 function nonWorkingDay(day: PayrollDay) { return day.holiday || day.weekday === 6 || (day.weekday === 5 && props.workweek === 5); }
@@ -31,6 +45,12 @@ const types = ["", "ساعتی", "ساعتی بیمه", "تمام وقت", "حق
 const busy = computed(() => attendance.processing || salary.processing || summary.processing || upload.processing || movement.processing || publish.processing);
 function entry(kind: string) { return props.entries.find(e => e.kind === kind && e.month === props.month); }
 function reset() {
+    annual.user_id = props.userId ?? 0; annual.year = props.year;
+    annual.rows = Array.from({ length: 12 }, (_, i) => {
+        const existing = props.annualSalaries?.find(e => e.month === i + 1);
+        return { month: i + 1, revision: existing?.revision ?? 0, payload: { Type: Number(existing?.payload.Type ?? 3), ...Object.fromEntries(Object.keys(salaryFields).map(k => [k, Number(existing?.payload[k] ?? 0)])) } };
+    });
+    annualInitial.value = JSON.stringify(annual.rows);
     fillMessage.value = "";
     filters.value = { user_id: props.userId, year: props.year, month: props.month };
     rows.value = props.days.map(d => {
@@ -66,7 +86,7 @@ function fillShift() {
         ? `${faNumber(result.filled)} روز کاری تکمیل شد. برای ثبت نهایی، ساعت کاری و خلاصه را ذخیره کنید.`
         : "روز کاری خالی برای تکمیل وجود ندارد.";
 }
-const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && (salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
+const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && (annualDirty.value || salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
 function clearUpload() {
     upload.reset("file", "overwrite");
     if (fileInput.value) fileInput.value.value = "";
@@ -143,7 +163,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                             <tbody><tr v-for="(row,i) in rows" :key="row.day" class="border-t"
                                 :class="days[i].holiday ? 'bg-purple-100' : days[i].weekday === 6 ? 'bg-emerald-50' : nonWorkingDay(days[i]) ? 'bg-amber-50' : 'bg-white'">
                                 <td class="whitespace-nowrap px-2 py-2">{{ dayLabels[days[i].weekday] }}<span v-if="nonWorkingDay(days[i])" class="block text-xs text-slate-600">{{ days[i].holiday ? 'تعطیل' : 'غیرکاری' }}</span></td><td dir="ltr" class="whitespace-nowrap">{{ days[i].date }}</td>
-                                <td><select v-model="row.status" :disabled="!!slipId" :aria-label="'وضعیت روز '+row.day" class="m-1 w-24 rounded-lg border-slate-300 text-xs"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></td>
+                                <td><select v-model="row.status" :disabled="!!slipId" :aria-label="'وضعیت روز '+row.day" class="m-1 min-h-10 w-36 rounded-lg border-slate-300 bg-white py-2 pe-9 ps-3 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></td>
                                 <td v-for="key in (['enter','left','leave','home'] as const)" :key="key"><input v-model="row[key]" type="time" :disabled="!!slipId || row.status !== 'work'" :aria-label="key+' روز '+row.day" dir="ltr" class="m-1 w-28 rounded-lg border-slate-300 text-xs"></td>
                                 <td><input v-model.number="row.lunch" type="number" min="0" max="24" :disabled="!!slipId || row.status !== 'work'" :aria-label="'ناهار روز '+row.day" class="m-1 w-16 rounded-lg border-slate-300 text-xs"></td>
                             </tr></tbody>
@@ -172,16 +192,16 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 </form>
             </template>
             <template v-if="mode === 'salary'">
-                <Errors :errors="{ ...salary.errors, ...summary.errors }" />
-                <form class="space-y-5 rounded-2xl border bg-white p-5" @submit.prevent="salary.post(route('payroll.entries.save'), { preserveScroll: true })">
-                    <h2 class="font-bold">اطلاعات حقوق ماه</h2>
-                    <label class="block text-sm">نوع حقوق<select v-model.number="salary.payload.Type" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="i in 5" :key="i" :value="i">{{ types[i] }}</option></select></label>
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <label v-for="(label,key) in salaryFields" :key="key" class="text-sm font-medium">{{ label }}
-                            <input v-model.number="salary.payload[key]" type="number" min="0" max="1000000000000" required :disabled="!!slipId" class="mt-2 w-full rounded-xl border-slate-300">
-                        </label>
-                    </div>
-                    <button :disabled="!!slipId || salary.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">ذخیره حقوق ماه</button>
+                <Errors :errors="{ ...annual.errors, ...salary.errors, ...summary.errors }" />
+                <form class="space-y-4 rounded-2xl border bg-white p-5" @submit.prevent="saveAnnual">
+                    <h2 class="font-bold">جدول دستمزد سالانه</h2>
+                    <p class="text-sm leading-7 text-slate-600">برای تکرار مقدار یک خانه تا پایان سال از دکمه کنار همان خانه استفاده کنید. ماه‌های دارای فیش منتشرشده تغییر نمی‌کنند.</p>
+                    <div class="max-h-[65vh] overflow-auto rounded-xl border"><table class="min-w-max text-sm"><thead class="sticky top-0 bg-slate-100"><tr><th class="p-3">ماه</th><th class="p-3">نوع حقوق</th><th v-for="(label,key) in salaryFields" :key="key" class="p-3">{{ label }}</th></tr></thead>
+                        <tbody><tr v-for="(row,i) in annual.rows" :key="row.month" class="border-t"><th class="p-2">{{ payrollMonths[i] }}<span v-if="publishedMonths?.includes(row.month)" class="block text-xs text-amber-800">فیش منتشرشده</span></th>
+                            <td class="p-1"><select v-model.number="row.payload.Type" :disabled="publishedMonths?.includes(row.month)" :aria-label="'نوع حقوق '+payrollMonths[i]" class="w-32 rounded-lg text-sm"><option v-for="n in 5" :key="n" :value="n">{{ types[n] }}</option></select><button type="button" :disabled="publishedMonths?.includes(row.month)" :aria-label="'تکرار نوع حقوق از '+payrollMonths[i]" class="px-2 text-indigo-700 disabled:opacity-40" @click="copyDown(i,'Type')">↓</button></td>
+                            <td v-for="(label,key) in salaryFields" :key="key" class="whitespace-nowrap p-1"><input v-model.number="row.payload[key]" type="number" min="0" max="1000000000000" required :disabled="publishedMonths?.includes(row.month)" :aria-label="label+' '+payrollMonths[i]" class="w-32 rounded-lg text-sm disabled:bg-slate-100"><button type="button" :disabled="publishedMonths?.includes(row.month)" :aria-label="'تکرار '+label+' از '+payrollMonths[i]" class="px-2 text-indigo-700 disabled:opacity-40" @click="copyDown(i,String(key))">↓</button></td>
+                        </tr></tbody></table></div>
+                    <button :disabled="!annualDirty || annual.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">ذخیره تغییرات سال</button>
                 </form>
                 <form class="space-y-4 rounded-2xl border bg-white p-5" @submit.prevent="summary.post(route('payroll.entries.save'), { preserveScroll: true })">
                     <h2 class="font-bold">خلاصه کارکرد</h2><p class="text-xs text-slate-500">اضافه‌کار و کسری بر حسب دقیقه، مأموریت و مرخصی بر حسب روز.</p>

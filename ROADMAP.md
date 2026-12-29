@@ -1959,3 +1959,4 @@ Verify payroll period changes and draft confirmation in the browser after deploy
 Verify shift fill against the configured working hours and holidays during payroll acceptance.
 Verify both weekly schedules and Thursday calculations against approved payroll examples before financial use.
 Include live attendance edits and joint saving in payroll acceptance.
+Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.

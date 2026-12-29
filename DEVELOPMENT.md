@@ -1275,3 +1275,4 @@ Run node tests/Frontend/payroll-draft-browser.mjs for the isolated Chromium navi
 The same browser test covers shift fill, preservation of existing times and holidays, and the unsaved draft guard.
 PayrollWorkspaceTest covers weekly schedule validation, Thursday overtime, holiday precedence and separate shortfall. Run it with the SQL Server test database.
 The browser fixture checks live overtime and shortfall. PayrollWorkspaceTest verifies rollback on a mismatched preview.
+Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.

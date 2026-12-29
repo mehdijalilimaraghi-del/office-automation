@@ -2002,3 +2002,4 @@ Payroll navigation uses an in-app confirmation for actual unsaved edits. Do not 
 Shift fill changes only blank working days in the attendance draft. Preserve existing times and absence statuses.
 Use the configured five- or six-day payroll week. A non-working Thursday is overtime when worked; never auto-fill it.
 Keep attendance preview free of writes and verify totals on save.
+Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
