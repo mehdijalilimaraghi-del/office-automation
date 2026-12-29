@@ -1376,3 +1376,8 @@ Annual wage management selects the employee and year; attendance summaries are m
 ## Number presentation
 
 Shared number presentation is implemented in resources/js/Utils/persianNumbers.ts. Editable controls are excluded from display formatting.
+
+
+## Phonebook and payroll number presentation
+
+Use data-number-phrase to isolate a displayed value from surrounding text for number presentation.

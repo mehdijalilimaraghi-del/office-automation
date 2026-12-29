@@ -1966,3 +1966,8 @@ Annual wage management selects the employee and year; attendance summaries are m
 ## Number presentation
 
 Verify mixed-script number presentation in browser and print, including live Inertia navigation.
+
+
+## Phonebook and payroll number presentation
+
+Verify phonebook and payroll year presentation in RTL browser.

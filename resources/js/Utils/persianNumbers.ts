@@ -21,7 +21,7 @@ export function installNumberPresentation(): void {
             if (!parent || parent.closest(excluded)) return;
             const value = node.textContent ?? '';
             if (!/[0-9۰-۹٠-٩]/.test(value)) return;
-            const phrase = parent.closest('p,td,th,li,label,button,h1,h2,h3,h4') ?? parent;
+            const phrase = parent.closest('[data-number-phrase],p,td,th,li,label,button,h1,h2,h3,h4') ?? parent;
             const formatted = /[A-Za-z]/.test(phrase.textContent ?? '')
                 ? normalizeDigits(value) : persianDigits(normalizeDigits(value));
             if (value !== formatted) node.textContent = formatted;
@@ -36,7 +36,7 @@ export function installNumberPresentation(): void {
         for (const record of records) {
             const element = record.target.nodeType === Node.ELEMENT_NODE
                 ? record.target as Element : record.target.parentElement;
-            const phrase = element?.closest('p,td,th,li,label,button,h1,h2,h3,h4');
+            const phrase = element?.closest('[data-number-phrase],p,td,th,li,label,button,h1,h2,h3,h4');
             if (phrase) format(phrase);
             else if (record.type === 'characterData') format(record.target);
             else record.addedNodes.forEach(format);

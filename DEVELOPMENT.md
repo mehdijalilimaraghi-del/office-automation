@@ -1282,3 +1282,8 @@ Annual wage management selects the employee and year; attendance summaries are m
 ## Number presentation
 
 Run npm run build after changes to number presentation. Verify mixed-script phrases, numeric-only labels and editable letter text in the browser.
+
+
+## Phonebook and payroll number presentation
+
+Check phonebook numbers and payroll year input with Persian, Arabic and Latin digits after frontend changes.

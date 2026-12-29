@@ -50,6 +50,13 @@ createInertiaApp({
         (async () => {
             try {
                 await wait(() => document.querySelector('input[type=time]'));
+                const year = document.querySelector('input[inputmode=numeric][pattern]');
+                if (!year || year.value !== '۱۴۰۵') throw new Error('Year is not Persian');
+                year.value = '1406';
+                year.dispatchEvent(new Event('input', { bubbles: true }));
+                if (year.value !== '۱۴۰۶' || !year.checkValidity()) throw new Error('Latin year input was not normalized');
+                year.value = '۱۴۰۵';
+                year.dispatchEvent(new Event('input', { bubbles: true }));
                 submit();
                 await wait(() => visits === 1);
                 if (document.querySelector('dialog[open]')) throw new Error('Unexpected prompt without edits');

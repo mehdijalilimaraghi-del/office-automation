@@ -2009,3 +2009,8 @@ Annual wage management selects the employee and year; attendance summaries are m
 ## Number presentation
 
 Use the shared number presentation rule: phrases containing Latin letters use Latin digits throughout. Other phrases use Persian digits. Never change stored values or editable inputs for presentation.
+
+
+## Phonebook and payroll number presentation
+
+Phone numbers have their own number phrase boundary. Editable numeric controls require explicit formatting.

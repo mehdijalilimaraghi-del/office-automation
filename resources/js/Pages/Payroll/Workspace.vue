@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Link, router, useForm } from "@inertiajs/vue3";
+import { normalizeDigits, persianDigits } from "@/Utils/persianNumbers";
 import PayrollLayout from "@/Components/PayrollLayout.vue";
 import Errors from "@/Components/SalesErrors.vue";
 import { useDraftLeaveDialog } from "@/Utils/useDraftLeaveDialog";
@@ -15,6 +16,13 @@ const props = defineProps<{
     annualSalaries?: Array<{ month: number; revision: number; payload: Record<string, number> }>; publishedMonths?: number[];
 }>();
 const filters = ref({ user_id: props.userId, year: props.year, month: props.month });
+const yearDraft = ref(persianDigits(String(props.year)));
+function updateYear(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const digits = normalizeDigits(input.value).replace(/[^0-9]/g, "").slice(0, 4);
+    yearDraft.value = persianDigits(digits);
+    input.value = yearDraft.value;
+}
 const rows = ref<AttendanceRow[]>([]);
 const initial = ref("");
 const annual = useForm({ user_id: 0, year: 0, rows: [] as Array<{ month: number; revision: number; payload: Record<string, number> }> });
@@ -51,6 +59,7 @@ function reset() {
     annualInitial.value = JSON.stringify(annual.rows);
     fillMessage.value = "";
     filters.value = { user_id: props.userId, year: props.year, month: props.month };
+    yearDraft.value = persianDigits(String(props.year));
     rows.value = props.days.map(d => {
         const e = props.entries.find(x => x.kind === "attendance" && x.day === d.day && x.month === props.month);
         const p = e?.payload ?? {};
@@ -82,7 +91,7 @@ function clearUpload() {
 }
 const leaveDialog = useDraftLeaveDialog(() => dirty.value && !busy.value, clearUpload);
 function search() {
-    router.get(route("payroll.index"), { mode: props.mode, year: filters.value.year, month: filters.value.month, user_id: filters.value.user_id }, { preserveState: true, replace: true });
+    router.get(route("payroll.index"), { mode: props.mode, year: Number(normalizeDigits(yearDraft.value)), month: filters.value.month, user_id: filters.value.user_id }, { preserveState: true, replace: true });
 }
 const live = computed(() => previewAttendance(rows.value, props.days, props.shift, props.workweek, props.thursdayShift));
 const canSave = computed(() => !props.slipId && !busy.value && shiftReady.value && !live.value.error &&
@@ -123,7 +132,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                     <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
                 </select>
             </label>
-            <label class="text-sm font-semibold">سال<input v-model.number="filters.year" type="number" min="1300" max="1600" required class="mt-2 min-h-11 w-full rounded-xl border-slate-300"></label>
+            <label class="text-sm font-semibold">سال<input  :value="yearDraft" @input="updateYear" type="text" inputmode="numeric" pattern="(?:۱[۳-۵][۰-۹]{2}|۱۶۰۰)" title="سال باید بین ۱۳۰۰ و ۱۶۰۰ باشد" required dir="ltr" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"></label>
             <label v-if="mode !== 'salary'" class="text-sm font-semibold">ماه<select v-model.number="filters.month" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
             <button class="self-end rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">نمایش دوره</button>
         </form>

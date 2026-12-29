@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { localizeMixedText } from '@/Utils/persianNumbers';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TelephonyNav from '@/Components/TelephonyNav.vue';
@@ -40,7 +41,7 @@ function find(): void { pending.value = true; router.get(route('telephony.phoneb
         <div v-if="!contacts.data.length" class="px-6 py-14 text-center"><BookUser class="mx-auto mb-4 size-10 text-slate-300" /><p class="font-semibold">مخاطبی پیدا نشد</p><p class="mt-2 text-sm leading-7 text-slate-500">جست‌وجو را تغییر دهید یا یک مخاطب جدید ثبت کنید؛ انتخاب سازمان الزامی نیست.</p></div>
         <ul v-else class="divide-y"><li v-for="contact in contacts.data" :key="contact.id" class="flex flex-wrap items-center justify-between gap-4 p-5">
             <div class="min-w-48 flex-1"><div class="flex flex-wrap items-center gap-2"><h4 class="font-semibold">{{ contact.name }}</h4><span v-if="contact.status === 'inactive'" class="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-500">غیرفعال</span></div><p class="mt-2 text-sm text-slate-500">{{ [contact.organization?.name ?? 'شخص مستقل', contact.department?.name, contact.position].filter(Boolean).join(' — ') }}</p></div>
-            <div class="flex flex-col gap-1 text-start font-mono text-sm"><bdi v-if="contact.phone" class="select-all">{{ contact.phone }}</bdi><bdi v-if="contact.mobile" class="select-all">{{ contact.mobile }}</bdi></div>
+            <div class="flex flex-col gap-1 text-start font-[Vazirmatn] text-sm"><bdi v-if="contact.phone" data-number-phrase dir="ltr" class="select-all">{{ localizeMixedText(contact.phone) }}</bdi><bdi v-if="contact.mobile" data-number-phrase dir="ltr" class="select-all">{{ localizeMixedText(contact.mobile) }}</bdi></div>
             <Link :href="route('telephony.phonebook.edit', contact.id)" :aria-label="`ویرایش ${contact.name}`" class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold"><Pencil class="size-4" />ویرایش</Link>
         </li></ul>
         <nav v-if="contacts.links.length > 3" aria-label="صفحه‌های مخاطبان" class="flex flex-wrap gap-2 border-t p-5"><template v-for="(link, index) in contacts.links" :key="index"><Link v-if="link.url" :href="link.url" class="min-h-10 rounded-lg border px-3 py-2 text-sm" :class="link.active ? 'bg-indigo-700 text-white' : 'text-slate-700'" :aria-current="link.active ? 'page' : undefined"><span v-html="link.label" /></Link><span v-else class="px-3 py-2 text-sm text-slate-400" v-html="link.label" /></template></nav>

@@ -2582,3 +2582,8 @@ Annual wage management selects the employee and year; attendance summaries are m
 ## Number presentation
 
 Displayed phrases containing Latin letters use Latin digits throughout. Other displayed phrases use Persian digits. Original input and stored values are preserved.
+
+
+## Phonebook and payroll number presentation
+
+Payroll year is entered in Persian digits and submitted as a numeric year.

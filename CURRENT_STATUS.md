@@ -3171,3 +3171,8 @@ Annual wage management selects the employee and year; attendance summaries are m
 ## Number presentation
 
 Number presentation uses a shared display rule, including correspondence registration numbers. Browser and print acceptance remain pending.
+
+
+## Phonebook and payroll number presentation
+
+Phonebook numbers now use Vazirmatn and isolated number presentation. Payroll year accepts Persian and Latin digits and submits a numeric year.
