@@ -6,17 +6,19 @@ import Errors from "@/Components/SalesErrors.vue";
 import { useDraftLeaveDialog } from "@/Utils/useDraftLeaveDialog";
 import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { durationMinutes, faNumber, payrollMonths, salaryFields, slipLabels, requestId } from "@/Utils/payroll";
+import { fillScheduledAttendance, validAttendanceShift, type AttendanceRow, type PayrollDay, type PayrollShift } from "@/Utils/payrollAttendance";
 
 type Entry = { id: number; kind: string; day: number; month: number; revision: number; payload: Record<string, string | number | null> };
-type Day = { day: number; weekday: number; date: string; holiday: boolean };
-type AttendanceRow = { day: number; revision: number; status: string; enter: string; left: string; leave: string; home: string; lunch: number };
 const props = defineProps<{
     mode: string; people: Array<{ id: number; name: string }>; userId: number | null; year: number; month: number;
-    days: Day[]; entries: Entry[]; preview: Record<string, number | string | string[]> | null; slipId: number | null;
+    days: PayrollDay[]; shift: PayrollShift; workweek: number; thursdayShift: PayrollShift; entries: Entry[]; preview: Record<string, number | string | string[]> | null; slipId: number | null;
 }>();
 const filters = ref({ user_id: props.userId, year: props.year, month: props.month });
 const rows = ref<AttendanceRow[]>([]);
 const initial = ref("");
+const fillMessage = ref("");
+const shiftReady = computed(() => validAttendanceShift(props.shift) && (props.workweek === 5 || (props.workweek === 6 && validAttendanceShift(props.thursdayShift))));
+function nonWorkingDay(day: PayrollDay) { return day.holiday || day.weekday === 6 || (day.weekday === 5 && props.workweek === 5); }
 const salary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "salary", revision: 0, payload: {} as Record<string, number> });
 const summary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "summary", revision: 0, payload: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 } });
 const attendance = useForm({ user_id: 0, year: 0, month: 0, rows: [] as Array<{ day: number; revision: number; payload: Record<string, string | number | null> }> });
@@ -30,6 +32,7 @@ const types = ["", "ساعتی", "ساعتی بیمه", "تمام وقت", "حق
 const busy = computed(() => attendance.processing || salary.processing || summary.processing || upload.processing || movement.processing || publish.processing || summaryCalc.processing);
 function entry(kind: string) { return props.entries.find(e => e.kind === kind && e.month === props.month); }
 function reset() {
+    fillMessage.value = "";
     filters.value = { user_id: props.userId, year: props.year, month: props.month };
     rows.value = props.days.map(d => {
         const e = props.entries.find(x => x.kind === "attendance" && x.day === d.day && x.month === props.month);
@@ -57,6 +60,14 @@ function reset() {
 }
 watch(() => [props.userId, props.year, props.month, props.entries, props.days], reset, { immediate: true });
 const rowsDirty = computed(() => JSON.stringify(rows.value) !== initial.value);
+function fillShift() {
+    if (props.slipId || busy.value || !shiftReady.value) return;
+    const result = fillScheduledAttendance(rows.value, props.days, props.shift, props.workweek, props.thursdayShift);
+    rows.value = result.rows;
+    fillMessage.value = result.filled
+        ? `${faNumber(result.filled)} روز کاری تکمیل شد. برای ثبت نهایی، ذخیره ساعت کاری را بزنید.`
+        : "روز کاری خالی برای تکمیل وجود ندارد.";
+}
 const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && (salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
 function clearUpload() {
     upload.reset("file", "overwrite");
@@ -109,9 +120,13 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                         <div><h2 class="font-bold">تقویم کارکرد ماهانه</h2><p class="mt-1 text-xs text-slate-500">{{ payrollMonths[month-1] }} {{ faNumber(year) }} · {{ people.find(p => p.id === userId)?.name }}</p></div>
                         <div class="flex flex-wrap gap-2">
                             <a :href="exportUrl(false)" class="rounded-xl border px-3 py-2 text-sm">اکسل کارمند</a>
+                            <button type="button" :disabled="!!slipId || busy || !shiftReady" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 disabled:opacity-50" @click="fillShift">تکمیل ساعت‌ها از شیفت</button>
                             <a :href="exportUrl(true)" class="rounded-xl border px-3 py-2 text-sm">اکسل همه</a>
                         </div>
                     </div>
+                    <p v-if="!shiftReady" class="text-sm text-amber-800">برای تکمیل خودکار، ساعت شروع و پایان معتبر شیفت را در <Link :href="route('payroll.settings')" class="underline">تنظیمات حقوق</Link> مشخص کنید.</p>
+                    <p v-else class="text-xs leading-6 text-slate-500">روزهای کاری خالی با ساعت شیفت همان روز تکمیل می‌شوند. در صورت تعریف ناهار، یک وعده لحاظ می‌شود. تعطیلات، مرخصی و مأموریت تغییر نمی‌کنند.</p>
+                    <p v-if="fillMessage" role="status" class="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">{{ fillMessage }}</p>
                     <p v-if="slipId" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">فیش این دوره منتشر شده است؛ ویرایش کارکرد آن بسته است.</p>
                     <div class="max-h-[65vh] overflow-auto rounded-xl border">
                         <table class="w-full min-w-[790px] border-collapse text-center text-sm">
@@ -119,8 +134,8 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                                 <th class="p-3">روز</th><th>تاریخ</th><th>وضعیت</th><th>ورود</th><th>خروج</th><th>مرخصی ساعتی</th><th>دورکاری</th><th>ناهار</th>
                             </tr></thead>
                             <tbody><tr v-for="(row,i) in rows" :key="row.day" class="border-t"
-                                :class="days[i].holiday ? 'bg-purple-100' : days[i].weekday === 6 ? 'bg-emerald-50' : days[i].weekday === 5 ? 'bg-amber-50' : 'bg-white'">
-                                <td class="whitespace-nowrap px-2 py-2">{{ dayLabels[days[i].weekday] }}</td><td dir="ltr" class="whitespace-nowrap">{{ days[i].date }}</td>
+                                :class="days[i].holiday ? 'bg-purple-100' : days[i].weekday === 6 ? 'bg-emerald-50' : nonWorkingDay(days[i]) ? 'bg-amber-50' : 'bg-white'">
+                                <td class="whitespace-nowrap px-2 py-2">{{ dayLabels[days[i].weekday] }}<span v-if="nonWorkingDay(days[i])" class="block text-xs text-slate-600">{{ days[i].holiday ? 'تعطیل' : 'غیرکاری' }}</span></td><td dir="ltr" class="whitespace-nowrap">{{ days[i].date }}</td>
                                 <td><select v-model="row.status" :disabled="!!slipId" :aria-label="'وضعیت روز '+row.day" class="m-1 w-24 rounded-lg border-slate-300 text-xs"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></td>
                                 <td v-for="key in (['enter','left','leave','home'] as const)" :key="key"><input v-model="row[key]" type="time" :disabled="!!slipId || row.status !== 'work'" :aria-label="key+' روز '+row.day" dir="ltr" class="m-1 w-28 rounded-lg border-slate-300 text-xs"></td>
                                 <td><input v-model.number="row.lunch" type="number" min="0" max="24" :disabled="!!slipId || row.status !== 'work'" :aria-label="'ناهار روز '+row.day" class="m-1 w-16 rounded-lg border-slate-300 text-xs"></td>

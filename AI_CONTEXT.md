@@ -1999,3 +1999,5 @@ Internal organization addressing uses the configured active user and title field
 Keep payroll data private. Import legacy staff into the users list, reuse only exact valid national IDs, and never infer identity by name or publish historical slips automatically. See docs/PAYROLL_KPMM.md.
 
 Payroll navigation uses an in-app confirmation for actual unsaved edits. Do not mark initialized period filters as drafts.
+Shift fill changes only blank working days in the attendance draft. Preserve existing times and absence statuses.
+Use the configured five- or six-day payroll week. A non-working Thursday is overtime when worked; never auto-fill it.

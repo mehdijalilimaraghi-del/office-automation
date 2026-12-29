@@ -8,7 +8,8 @@ import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { faNumber, payrollMonths } from "@/Utils/payroll";
 type Bracket = { year: number; level: number; lower_amount: number; upper_amount: number | null; percent: number; previous_tax: number };
 const props = defineProps<{
-    settings: { department_id: number | null; delegates: number[]; revision: number; shift_start: number | null; shift_end: number | null; lunch_minutes: number | null };
+    settings: { department_id: number | null; delegates: number[]; revision: number; shift_start: number | null; shift_end: number | null; lunch_minutes: number | null;
+        workweek_days: number; thursday_start: number | null; thursday_end: number | null; thursday_lunch: number | null };
     departments: Array<{ id: number; name: string; manager: { name: string } | null }>;
     people: Array<{ id: number; name: string; departments: Array<{ id: number }> }>;
     canConfigure: boolean; canEditSettings: boolean; canManageRules: boolean; brackets: Bracket[];
@@ -16,14 +17,19 @@ const props = defineProps<{
 }>();
 const clock = (n: number | null) => n === null ? "" : String(Math.floor(n / 60)).padStart(2,"0") + ":" + String(n % 60).padStart(2,"0");
 const minutes = (s: string) => s ? Number(s.split(":")[0]) * 60 + Number(s.split(":")[1]) : null;
-const form = useForm({ ...props.settings, shift_start: clock(props.settings.shift_start), shift_end: clock(props.settings.shift_end) });
+const form = useForm({ ...props.settings, shift_start: clock(props.settings.shift_start), shift_end: clock(props.settings.shift_end),
+    thursday_start: clock(props.settings.thursday_start), thursday_end: clock(props.settings.thursday_end) });
 const tax = useForm<Bracket>({ year: 1405, level: 1, lower_amount: 0, upper_amount: 0, percent: 0, previous_tax: 0 });
 const holiday = useForm({ year: 1405, month: 1, day: 1, is_active: true });
 const members = computed(() => props.people.filter(p => p.departments.some(d => d.id === Number(form.department_id))));
 const leaveDialog = useDraftLeaveDialog(() => !form.processing && !tax.processing && !holiday.processing && (form.isDirty || tax.isDirty || holiday.isDirty));
 function save() {
-    form.transform(data => ({ ...data, shift_start: minutes(data.shift_start), shift_end: minutes(data.shift_end) }))
-        .put(route("payroll.settings.save"), { onSuccess: () => form.defaults() });
+    form.transform(data => ({ ...data, shift_start: minutes(data.shift_start), shift_end: minutes(data.shift_end),
+        thursday_start: minutes(data.thursday_start), thursday_end: minutes(data.thursday_end) }))
+        .put(route("payroll.settings.save"), { onSuccess: page => {
+            form.revision = (page.props.settings as typeof props.settings).revision;
+            form.defaults();
+        } });
 }
 function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.level, lower_amount:b.lower_amount, upper_amount:b.upper_amount, percent:b.percent, previous_tax:b.previous_tax }); }
 </script>
@@ -44,11 +50,25 @@ function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.lev
                 </div>
                 <p v-if="!members.length" class="mt-2 text-sm text-slate-500">ابتدا واحد دارای اعضای فعال را انتخاب کنید.</p>
             </fieldset>
+            <label class="block text-sm font-semibold">روزهای کاری هفته
+                <select v-model.number="form.workweek_days" class="mt-2 block w-full rounded-xl border-slate-300">
+                    <option :value="5">شنبه تا چهارشنبه</option><option :value="6">شنبه تا پنجشنبه</option>
+                </select>
+            </label>
             <div class="grid gap-4 sm:grid-cols-3">
                 <label class="text-sm">شروع شیفت<input v-model="form.shift_start" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
                 <label class="text-sm">پایان شیفت<input v-model="form.shift_end" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
                 <label class="text-sm">ناهار، دقیقه<input v-model.number="form.lunch_minutes" type="number" min="0" max="720" class="mt-2 block w-full rounded-xl border-slate-300"></label>
             </div>
+            <fieldset v-if="form.workweek_days === 6" class="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
+                <legend class="px-2 text-sm font-semibold">شیفت پنجشنبه</legend>
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <label class="text-sm">شروع پنجشنبه<input v-model="form.thursday_start" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                    <label class="text-sm">پایان پنجشنبه<input v-model="form.thursday_end" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                    <label class="text-sm">ناهار پنجشنبه، دقیقه<input v-model.number="form.thursday_lunch" type="number" min="0" max="720" class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                </div>
+            </fieldset>
+            <p class="text-xs leading-6 text-slate-600">کار در روزهای غیرکاری و تعطیلات ثبت‌شده اضافه‌کار محسوب می‌شود.</p>
             <button :disabled="form.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">ذخیره تنظیمات</button>
         </form>
         <section v-if="canManageRules" class="space-y-4 rounded-2xl border bg-white p-5">

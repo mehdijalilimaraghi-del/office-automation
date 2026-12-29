@@ -15,6 +15,7 @@ use App\Modules\Payroll\Services\PayrollAccess;
 use App\Modules\Payroll\Services\PayrollCalculator;
 use App\Modules\Payroll\Services\PayrollCalendar;
 use App\Modules\Payroll\Services\PayrollWriter;
+use App\Modules\Payroll\Services\PayrollWorkSchedule;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,9 +79,17 @@ final class PayrollController extends Controller
         }
 
         $holidays = DB::table('payroll_holidays')->where('year', $year)->where('month', $month)->where('is_active', true)->pluck('day')->map(fn ($d) => (int) $d)->all();
+        $settings = $access->settings();
 
         return Inertia::render('Payroll/Workspace', [
             'mode' => $mode, 'people' => $people, 'userId' => $id ?: null, 'year' => $year, 'month' => $month,
+            'shift' => ['start' => $settings->shift_start === null ? null : (int) $settings->shift_start,
+                'end' => $settings->shift_end === null ? null : (int) $settings->shift_end,
+                'lunch' => $settings->lunch_minutes === null ? null : (int) $settings->lunch_minutes],
+            'workweek' => (int) $settings->workweek_days,
+            'thursdayShift' => ['start' => $settings->thursday_start === null ? null : (int) $settings->thursday_start,
+                'end' => $settings->thursday_end === null ? null : (int) $settings->thursday_end,
+                'lunch' => $settings->thursday_lunch === null ? null : (int) $settings->thursday_lunch],
             'days' => array_map(fn ($d) => $d + ['holiday' => in_array($d['day'], $holidays, true)], $calendar->days($year, $month)), 'entries' => $entries->map(fn ($e) => [
                 'id' => $e->id, 'kind' => $e->kind, 'day' => $e->day, 'month' => $e->month, 'revision' => $e->revision, 'payload' => $e->payload,
             ]), 'preview' => $preview, 'slipId' => $slip?->id,
@@ -112,7 +121,9 @@ final class PayrollController extends Controller
 
         return Inertia::render('Payroll/Settings', [
             'settings' => ['department_id' => $s->department_id, 'delegates' => json_decode($s->delegates, true) ?? [], 'revision' => $s->revision,
-                'shift_start' => $s->shift_start, 'shift_end' => $s->shift_end, 'lunch_minutes' => $s->lunch_minutes],
+                'shift_start' => $s->shift_start, 'shift_end' => $s->shift_end, 'lunch_minutes' => $s->lunch_minutes,
+                'workweek_days' => (int) $s->workweek_days, 'thursday_start' => $s->thursday_start,
+                'thursday_end' => $s->thursday_end, 'thursday_lunch' => $s->thursday_lunch],
             'departments' => $configure ? Department::where('is_active', true)->with('manager:id,name')->orderBy('name')->get(['id', 'name', 'manager_id']) : [],
             'people' => $this->people()->when(! $configure, fn ($q) => $q->whereHas('departments', fn ($d) => $d->where('departments.id', $s->department_id)))->with('departments:id,name')->orderBy('name')->get(['id', 'name']),
             'canConfigure' => $configure, 'canEditSettings' => $configure || $access->manager($r->user()), 'canManageRules' => $access->staff($r->user()),
@@ -127,7 +138,9 @@ final class PayrollController extends Controller
         abort_unless($a->configure($r->user()) || $a->manager($r->user()), 403);
         $v = $r->validate(['revision' => 'required|integer|min:1', 'department_id' => 'nullable|integer|exists:departments,id',
             'delegates' => 'present|array|max:100', 'delegates.*' => 'integer|distinct|exists:users,id',
-            'shift_start' => 'nullable|integer|between:0,1439', 'shift_end' => 'nullable|integer|between:1,1440', 'lunch_minutes' => 'nullable|integer|between:0,720']);
+            'shift_start' => 'nullable|integer|between:0,1439', 'shift_end' => 'nullable|integer|between:1,1440', 'lunch_minutes' => 'nullable|integer|between:0,720',
+            'workweek_days' => 'sometimes|required|integer|in:5,6', 'thursday_start' => 'nullable|integer|between:0,1439',
+            'thursday_end' => 'nullable|integer|between:1,1440', 'thursday_lunch' => 'nullable|integer|between:0,720']);
         DB::transaction(function () use ($r, $v, $a) {
             $s = DB::table('payroll_settings')->where('id', 1)->lockForUpdate()->firstOrFail();
             abort_if((int) $s->revision !== (int) $v['revision'], 409);
@@ -145,8 +158,18 @@ final class PayrollController extends Controller
             if (($start !== null || $end !== null || $lunch !== null) && ($start === null || $end === null || $lunch === null || $end <= $start || $lunch >= $end - $start)) {
                 throw ValidationException::withMessages(['shift_start' => 'بازه شیفت و مدت ناهار را کامل و معتبر وارد کنید.']);
             }
+            $week = (int) ($v['workweek_days'] ?? $s->workweek_days);
+            $thuStart = array_key_exists('thursday_start', $v) ? $v['thursday_start'] : $s->thursday_start;
+            $thuEnd = array_key_exists('thursday_end', $v) ? $v['thursday_end'] : $s->thursday_end;
+            $thuLunch = array_key_exists('thursday_lunch', $v) ? $v['thursday_lunch'] : $s->thursday_lunch;
+            if ($week === 6 && ($start !== null || $thuStart !== null || $thuEnd !== null || $thuLunch !== null)
+                && ! app(PayrollWorkSchedule::class)->valid(['start' => $thuStart, 'end' => $thuEnd, 'lunch' => $thuLunch])) {
+                throw ValidationException::withMessages(['thursday_start' => 'ساعت شروع، پایان و ناهار پنجشنبه را کامل و معتبر وارد کنید.']);
+            }
             DB::table('payroll_settings')->where('id', 1)->update(['department_id' => $unit, 'delegates' => json_encode($ids),
-                'shift_start' => $start, 'shift_end' => $end, 'lunch_minutes' => $lunch, 'revision' => $s->revision + 1, 'updated_at' => now()]);
+                'shift_start' => $start, 'shift_end' => $end, 'lunch_minutes' => $lunch, 'workweek_days' => $week,
+                'thursday_start' => $thuStart, 'thursday_end' => $thuEnd, 'thursday_lunch' => $thuLunch,
+                'revision' => $s->revision + 1, 'updated_at' => now()]);
             app(AuditService::class)->record('payroll.settings.updated', $r->user(), null, ['department_id' => $unit, 'delegates' => $ids]);
         });
 
@@ -408,13 +431,14 @@ final class PayrollController extends Controller
         return back()->with('success', count($prepared).' ردیف ساعت کاری وارد شد.');
     }
 
-    public function summary(Request $r, PayrollWriter $writer, PayrollCalendar $calendar, PayrollAccess $access)
+    public function summary(Request $r, PayrollWriter $writer, PayrollCalendar $calendar, PayrollAccess $access, PayrollWorkSchedule $schedule)
     {
         $this->guard($r, true);
         $v = $r->validate(['user_id' => 'required|integer|exists:users,id', 'year' => 'required|integer|between:1300,1600',
             'month' => 'required|integer|between:1,12', 'revision' => 'nullable|integer|min:0']);
         $s = $access->settings();
-        if ($s->shift_start === null || $s->shift_end === null || $s->lunch_minutes === null) {
+        if (! $schedule->valid($schedule->shift($s, 0, false))
+            || ((int) $s->workweek_days === 6 && ! $schedule->valid($schedule->shift($s, 5, false)))) {
             throw ValidationException::withMessages(['shift' => 'ابتدا ساعت شروع، پایان و ناهار را در تنظیمات تعیین کنید.']);
         }
         $person = $this->people()->findOrFail($v['user_id']);
@@ -422,7 +446,7 @@ final class PayrollController extends Controller
         $holidays = DB::table('payroll_holidays')->where('year', $v['year'])->where('month', $v['month'])->where('is_active', true)->pluck('day')->map(fn ($d) => (int) $d)->all();
         $entries = PayrollEntry::where('user_id', $person->id)->where('year', $v['year'])->where('month', $v['month'])->where('kind', 'attendance')->get();
         $minutes = fn ($time) => $time && preg_match('/^(\d{1,3}):(\d{2})$/', (string) $time, $m) ? (int) $m[1] * 60 + (int) $m[2] : 0;
-        $delta = $leave = $mission = 0;
+        $delta = $offDayOvertime = $leave = $mission = 0;
         foreach ($entries as $entry) {
             $p = $entry->payload;
             if (($p['Enter'] ?? '') === '*') {
@@ -444,18 +468,24 @@ final class PayrollController extends Controller
             if (empty($p['Enter'])) {
                 continue;
             }
-            $worked = $minutes($p['Left']) - $minutes($p['Enter']) - $minutes($p['Leave'] ?? '') + $minutes($p['Home'] ?? '') - (int) ($p['Lunch'] ?? 0) * (int) $s->lunch_minutes;
+            $shift = $schedule->shift($s, $days[$entry->day]['weekday'], in_array($entry->day, $holidays, true));
+            $lunch = (int) ($shift['lunch'] ?? $s->lunch_minutes);
+            $worked = $minutes($p['Left']) - $minutes($p['Enter']) - $minutes($p['Leave'] ?? '') + $minutes($p['Home'] ?? '') - (int) ($p['Lunch'] ?? 0) * $lunch;
             if ($worked < 0) {
                 throw ValidationException::withMessages(['day' => 'ساعت‌های روز '.$entry->day.' را بررسی کنید؛ بازه منفی است.']);
             }
-            $required = $days[$entry->day]['weekday'] === 6 || in_array($entry->day, $holidays, true) ? 0 : (int) $s->shift_end - (int) $s->shift_start - (int) $s->lunch_minutes;
-            $delta += $worked - $required;
+            if ($shift === null) {
+                $offDayOvertime += $worked;
+            } else {
+                $required = (int) $shift['end'] - (int) $shift['start'] - (int) $shift['lunch'];
+                $delta += $worked - $required;
+            }
         }
         if ($entries->isEmpty()) {
             throw ValidationException::withMessages(['day' => 'برای محاسبه، ابتدا ساعت کاری ثبت کنید.']);
         }
         $writer->save($r->user(), $person, $v['year'], $v['month'], 0, 'summary',
-            ['OverTime' => max(0, $delta), 'UnderTime' => max(0, -$delta), 'Leave' => $leave, 'Mission' => $mission], $v['revision'] ?? null);
+            ['OverTime' => $offDayOvertime + max(0, $delta), 'UnderTime' => max(0, -$delta), 'Leave' => $leave, 'Mission' => $mission], $v['revision'] ?? null);
 
         return back()->with('success', 'خلاصه کارکرد روزهای ثبت‌شده محاسبه شد.');
     }

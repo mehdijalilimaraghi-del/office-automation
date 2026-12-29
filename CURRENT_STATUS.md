@@ -3161,3 +3161,5 @@ SQL Server suite passed 807 tests / 6212 assertions. TypeScript/Vite build passe
 Payroll supports bulk creation of inactive user accounts from the legacy source without manual matching. Local import created 26 accounts and reused one exact national-ID match. Account setup and real payroll acceptance remain pending. See docs/PAYROLL_KPMM.md.
 
 Payroll period navigation no longer treats initialized Excel filters as edits. Actual drafts use an in-app confirmation dialog.
+Attendance can fill blank working days from the configured shift, with review and explicit saving.
+Payroll settings now support five or six working days and a separate Thursday shift. Off-day work is recorded as overtime.

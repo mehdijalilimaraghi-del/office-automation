@@ -13,13 +13,23 @@ const profile = await mkdtemp(path.join(tmpdir(), 'payroll-browser-'));
 const initial = {
     component: 'PayrollWorkspace', url: '/payroll', version: null,
     props: { errors: {}, mode: 'attendance', people: [{ id: 1, name: 'کارمند آزمایشی' }], userId: 1,
-        year: 1405, month: 1, days: [{ day: 1, weekday: 0, date: '1405/01/01', holiday: false }],
-        entries: [], preview: null, slipId: null },
+        year: 1405, month: 1, shift: { start: 510, end: 1020, lunch: 30 }, workweek: 6, thursdayShift: { start: 540, end: 780, lunch: 0 }, days: [
+            { day: 1, weekday: 0, date: '1405/01/01', holiday: false },
+            { day: 2, weekday: 1, date: '1405/01/02', holiday: false },
+            { day: 3, weekday: 2, date: '1405/01/03', holiday: false },
+            { day: 4, weekday: 3, date: '1405/01/04', holiday: true },
+            { day: 5, weekday: 6, date: '1405/01/05', holiday: false },
+            { day: 6, weekday: 5, date: '1405/01/06', holiday: false },
+        ], entries: [
+            { id: 1, kind: 'attendance', month: 1, day: 2, revision: 1, payload: { Enter: '09:00', Left: '16:00' } },
+            { id: 2, kind: 'attendance', month: 1, day: 3, revision: 1, payload: { Enter: '*' } },
+        ], preview: null, slipId: null },
 };
 const fixture = `
 import { createApp, h } from 'vue';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import Workspace from '/resources/js/Pages/Payroll/Workspace.vue';
+import { fillScheduledAttendance } from '/resources/js/Utils/payrollAttendance.ts';
 window.route = name => name === 'payroll.index' ? '/payroll' : '/fixture/' + name;
 window.confirm = () => { throw new Error('Native confirm must not be used'); };
 let visits = 0;
@@ -68,6 +78,20 @@ createInertiaApp({
                 button('صرف‌نظر و ادامه').click();
                 await wait(() => visits === 3);
                 if (document.querySelector('input[type=file]').files.length) throw new Error('Discard retained the upload');
+                button('تکمیل ساعت‌ها از شیفت').click();
+                await wait(() => document.querySelector('[role=status]'));
+                const times = [...document.querySelectorAll('tbody tr')].map(row =>
+                    [...row.querySelectorAll('input[type=time]')].slice(0, 2).map(input => input.value).join(','));
+                if (times.join('|') !== '08:30,17:00|09:00,16:00|,|,|,|09:00,13:00') throw new Error('Unexpected shift fill: ' + times.join('|'));
+                const fiveDay = fillScheduledAttendance([{ day: 1, revision: 0, status: 'work', enter: '', left: '', leave: '', home: '', lunch: 0 }],
+                    [{ day: 1, weekday: 5, date: '', holiday: false }], { start: 510, end: 1020, lunch: 30 }, 5, { start: 540, end: 780, lunch: 0 });
+                if (fiveDay.filled || fiveDay.rows[0].enter) throw new Error('Five-day schedule filled Thursday');
+                if (document.querySelector('tbody tr input[type=number]').value !== '1') throw new Error('Shift lunch not applied');
+                if (visits !== 3) throw new Error('Shift fill saved without review');
+                submit();
+                await wait(() => document.querySelector('dialog[open]'));
+                button('بازگشت به صفحه').click();
+                await wait(() => !document.querySelector('dialog[open]'));
                 document.body.insertAdjacentHTML('beforeend', '<pre id="result">PASS</pre>');
             } catch (error) {
                 const result = document.createElement('pre');

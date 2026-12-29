@@ -1366,3 +1366,5 @@ InternalOrganizationAddressing reads the singleton organization settings. Direct
 App\\Modules\\Payroll owns payroll settings, encrypted entries and immutable published slips. Legacy Access rows are staged encrypted and imported into the existing users table. The internal source link provides idempotency. See docs/PAYROLL_KPMM.md.
 
 Payroll uses a scoped Inertia draft guard and the shared Modal component for navigation confirmation.
+The attendance draft uses the shared payroll calendar and shift settings delivered by the staff-only workspace. Shift filling is a client-side edit saved through the existing validated attendance endpoint.
+PayrollWorkSchedule determines the applicable shift or off-day status for summary calculations. The additive weekly schedule migration preserves the previous six-day schedule and copies the existing shift into Thursday.

@@ -2572,3 +2572,5 @@ The internal organization has a separately configured manager and addressing tit
 The finance workspace covers attendance, wage management, payslips and transactions. The selected unit manager and its delegates manage payroll. Employees see only their own published slips. Legacy employees are imported into the existing user directory, with inactive accounts awaiting administration.
 
 Changing the displayed payroll period warns only when the current workspace has unsaved edits.
+Payroll staff may fill empty workday entry and exit times from the configured shift. Fridays, configured holidays, leave, missions and existing times are preserved.
+The workweek runs Saturday through Wednesday or Thursday. A working Thursday uses its own shift and lunch; holidays override the weekly schedule. Off-day overtime is kept separate from regular shortfall.

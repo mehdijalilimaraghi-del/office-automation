@@ -15,6 +15,7 @@ use App\Modules\Payroll\Services\PayrollWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PayrollWorkspaceTest extends TestCase
@@ -37,6 +38,60 @@ class PayrollWorkspaceTest extends TestCase
         $unit = Department::create(['name' => 'Payroll test', 'manager_id' => $this->manager->id, 'is_active' => true]);
         $this->employee->departments()->attach($unit->id);
         DB::table('payroll_settings')->where('id', 1)->update(['department_id' => $unit->id]);
+    }
+
+    public function test_attendance_workspace_provides_configured_shift_and_holidays_to_staff(): void
+    {
+        DB::table('payroll_settings')->where('id', 1)->update(['shift_start' => 510, 'shift_end' => 1020, 'lunch_minutes' => 30]);
+        DB::table('payroll_holidays')->insert(['year' => 1405, 'month' => 1, 'day' => 2, 'is_active' => true]);
+
+        $this->actingAs($this->manager)->get(route('payroll.index', [
+            'year' => 1405, 'month' => 1, 'mode' => 'attendance', 'user_id' => $this->employee->id,
+        ]))->assertInertia(fn (Assert $page) => $page->component('Payroll/Workspace')
+            ->where('shift.start', 510)->where('shift.end', 1020)
+            ->where('days.0.holiday', false)->where('days.1.holiday', true));
+    }
+
+    public function test_thursday_schedule_controls_fill_data_and_overtime_without_offsetting_shortfall(): void
+    {
+        DB::table('payroll_settings')->where('id', 1)->update([
+            'shift_start' => 510, 'shift_end' => 1020, 'lunch_minutes' => 0, 'workweek_days' => 5,
+            'thursday_start' => 540, 'thursday_end' => 780, 'thursday_lunch' => 0,
+        ]);
+        $writer = app(PayrollWriter::class);
+        $writer->save($this->manager, $this->employee, 1405, 1, 1, 'attendance', ['Enter' => '09:00', 'Left' => '16:00'], 0);
+        $writer->save($this->manager, $this->employee, 1405, 1, 6, 'attendance', ['Enter' => '09:00', 'Left' => '13:00'], 0);
+        $this->actingAs($this->manager)->get(route('payroll.index', ['year' => 1405, 'month' => 1, 'user_id' => $this->employee->id]))
+            ->assertInertia(fn (Assert $page) => $page->where('workweek', 5)->where('thursdayShift.start', 540)->where('thursdayShift.end', 780));
+        $period = ['user_id' => $this->employee->id, 'year' => 1405, 'month' => 1];
+        $this->post(route('payroll.summary'), $period)->assertSessionHasNoErrors();
+        $summary = PayrollEntry::where('user_id', $this->employee->id)->where('kind', 'summary')->firstOrFail();
+        $this->assertSame(240, $summary->payload['OverTime']);
+        $this->assertSame(90, $summary->payload['UnderTime']);
+
+        DB::table('payroll_settings')->where('id', 1)->update(['workweek_days' => 6]);
+        $this->post(route('payroll.summary'), $period + ['revision' => $summary->revision])->assertSessionHasNoErrors();
+        $summary->refresh();
+        $this->assertSame(0, $summary->payload['OverTime']);
+        $this->assertSame(90, $summary->payload['UnderTime']);
+
+        DB::table('payroll_holidays')->insert(['year' => 1405, 'month' => 1, 'day' => 6, 'is_active' => true]);
+        $this->post(route('payroll.summary'), $period + ['revision' => $summary->revision])->assertSessionHasNoErrors();
+        $summary->refresh();
+        $this->assertSame(240, $summary->payload['OverTime']);
+        $this->assertSame(90, $summary->payload['UnderTime']);
+    }
+
+    public function test_six_day_settings_require_a_valid_thursday_shift(): void
+    {
+        $settings = ['revision' => 1, 'department_id' => DB::table('payroll_settings')->value('department_id'), 'delegates' => [],
+            'shift_start' => 510, 'shift_end' => 1020, 'lunch_minutes' => 30, 'workweek_days' => 6,
+            'thursday_start' => 540, 'thursday_end' => 780, 'thursday_lunch' => 15];
+        $this->actingAs($this->manager)->put(route('payroll.settings.save'), array_merge($settings, ['thursday_end' => 500]))
+            ->assertSessionHasErrors('thursday_start');
+        $this->put(route('payroll.settings.save'), $settings)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payroll_settings', ['workweek_days' => 6, 'thursday_start' => 540, 'thursday_end' => 780, 'thursday_lunch' => 15]);
+        $this->actingAs($this->other)->put(route('payroll.settings.save'), $settings)->assertForbidden();
     }
 
     public function test_employee_only_sees_published_own_slips_and_cannot_edit(): void
