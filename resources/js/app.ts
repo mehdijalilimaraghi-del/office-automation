@@ -1,11 +1,14 @@
 import '../css/app.css';
 import SaveFeedback from '@/Components/SaveFeedback.vue';
 import './bootstrap';
+import { installNumberPresentation } from '@/Utils/persianNumbers';
 
 import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, DefineComponent, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+
+installNumberPresentation();
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 

@@ -1961,3 +1961,8 @@ Verify both weekly schedules and Thursday calculations against approved payroll 
 Include live attendance edits and joint saving in payroll acceptance.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
 Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
+
+
+## Number presentation
+
+Verify mixed-script number presentation in browser and print, including live Inertia navigation.

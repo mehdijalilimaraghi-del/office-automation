@@ -2004,3 +2004,8 @@ Use the configured five- or six-day payroll week. A non-working Thursday is over
 Keep attendance preview free of writes and verify totals on save.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
 Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
+
+
+## Number presentation
+
+Use the shared number presentation rule: phrases containing Latin letters use Latin digits throughout. Other phrases use Persian digits. Never change stored values or editable inputs for presentation.

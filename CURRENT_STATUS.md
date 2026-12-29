@@ -3166,3 +3166,8 @@ Payroll settings now support five or six working days and a separate Thursday sh
 Manual attendance entry now shows live totals and saves the monthly summary with the edited days.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
 Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
+
+
+## Number presentation
+
+Number presentation uses a shared display rule, including correspondence registration numbers. Browser and print acceptance remain pending.

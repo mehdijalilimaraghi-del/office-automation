@@ -1371,3 +1371,8 @@ PayrollWorkSchedule determines the applicable shift or off-day status for summar
 Payroll attendance and its recalculated summary share one transaction. The server rejects a mismatched client preview.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
 Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
+
+
+## Number presentation
+
+Shared number presentation is implemented in resources/js/Utils/persianNumbers.ts. Editable controls are excluded from display formatting.

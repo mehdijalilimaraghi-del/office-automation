@@ -2577,3 +2577,8 @@ The workweek runs Saturday through Wednesday or Thursday. A working Thursday use
 Attendance edits update overtime, shortfall, leave and mission totals immediately. One save commits both records.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
 Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
+
+
+## Number presentation
+
+Displayed phrases containing Latin letters use Latin digits throughout. Other displayed phrases use Persian digits. Original input and stored values are preserved.

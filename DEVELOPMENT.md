@@ -1277,3 +1277,8 @@ PayrollWorkspaceTest covers weekly schedule validation, Thursday overtime, holid
 The browser fixture checks live overtime and shortfall. PayrollWorkspaceTest verifies rollback on a mismatched preview.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
 Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
+
+
+## Number presentation
+
+Run npm run build after changes to number presentation. Verify mixed-script phrases, numeric-only labels and editable letter text in the browser.
