@@ -1370,3 +1370,4 @@ The attendance draft uses the shared payroll calendar and shift settings deliver
 PayrollWorkSchedule determines the applicable shift or off-day status for summary calculations. The additive weekly schedule migration preserves the previous six-day schedule and copies the existing shift into Thursday.
 Payroll attendance and its recalculated summary share one transaction. The server rejects a mismatched client preview.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
+Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.

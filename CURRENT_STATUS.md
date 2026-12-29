@@ -3165,3 +3165,4 @@ Attendance can fill blank working days from the configured shift, with review an
 Payroll settings now support five or six working days and a separate Thursday shift. Off-day work is recorded as overtime.
 Manual attendance entry now shows live totals and saves the monthly summary with the edited days.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
+Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.

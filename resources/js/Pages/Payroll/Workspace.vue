@@ -33,8 +33,6 @@ function saveAnnual() {
 const fillMessage = ref("");
 const shiftReady = computed(() => validAttendanceShift(props.shift) && (props.workweek === 5 || (props.workweek === 6 && validAttendanceShift(props.thursdayShift))));
 function nonWorkingDay(day: PayrollDay) { return day.holiday || day.weekday === 6 || (day.weekday === 5 && props.workweek === 5); }
-const salary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "salary", revision: 0, payload: {} as Record<string, number> });
-const summary = useForm({ user_id: 0, year: 0, month: 0, day: 0, kind: "summary", revision: 0, payload: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 } });
 const attendance = useForm({ user_id: 0, year: 0, month: 0, revision: 0, preview: { OverTime: 0, UnderTime: 0, Leave: 0, Mission: 0 }, rows: [] as Array<{ day: number; revision: number; payload: Record<string, string | number | null> }> });
 const upload = useForm({ file: null as File | null, year: 0, month: 0, overwrite: false });
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -42,7 +40,7 @@ const movement = useForm({ user_id: 0, year: 0, month: 0, kind: "transaction", a
 const publish = useForm({ user_id: 0, year: 0, month: 0, reviewed: false });
 const dayLabels = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const types = ["", "ساعتی", "ساعتی بیمه", "تمام وقت", "حقوق ثابت", "سرباز"];
-const busy = computed(() => attendance.processing || salary.processing || summary.processing || upload.processing || movement.processing || publish.processing);
+const busy = computed(() => attendance.processing || annual.processing || upload.processing || movement.processing || publish.processing);
 function entry(kind: string) { return props.entries.find(e => e.kind === kind && e.month === props.month); }
 function reset() {
     annual.user_id = props.userId ?? 0; annual.year = props.year;
@@ -62,15 +60,6 @@ function reset() {
             home: String(p.Home ?? ""), lunch: Number(p.Lunch ?? 0) };
     });
     initial.value = JSON.stringify(rows.value);
-    const s = entry("salary");
-    salary.user_id = props.userId ?? 0; salary.year = props.year; salary.month = props.month; salary.revision = s?.revision ?? 0;
-    salary.payload = { Type: Number(s?.payload.Type ?? 3), ...Object.fromEntries(Object.keys(salaryFields).map(k => [k, Number(s?.payload[k] ?? 0)])) };
-    salary.defaults();
-    const t = entry("summary");
-    summary.user_id = props.userId ?? 0; summary.year = props.year; summary.month = props.month; summary.revision = t?.revision ?? 0;
-    summary.payload = { OverTime: durationMinutes(t?.payload.OverTime), UnderTime: durationMinutes(t?.payload.UnderTime),
-        Leave: Number(t?.payload.Leave ?? 0), Mission: Number(t?.payload.Mission ?? 0) };
-    summary.defaults();
     publish.user_id = props.userId ?? 0; publish.year = props.year; publish.month = props.month; publish.reviewed = false;
     movement.user_id = props.userId ?? 0; movement.year = props.year; movement.month = props.month;
     movement.defaults();
@@ -86,7 +75,7 @@ function fillShift() {
         ? `${faNumber(result.filled)} روز کاری تکمیل شد. برای ثبت نهایی، ساعت کاری و خلاصه را ذخیره کنید.`
         : "روز کاری خالی برای تکمیل وجود ندارد.";
 }
-const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && (annualDirty.value || salary.isDirty || summary.isDirty)) || (props.mode === "transactions" && movement.isDirty));
+const dirty = computed(() => (props.mode === "attendance" && (rowsDirty.value || upload.file !== null || upload.overwrite)) || (props.mode === "salary" && annualDirty.value) || (props.mode === "transactions" && movement.isDirty));
 function clearUpload() {
     upload.reset("file", "overwrite");
     if (fileInput.value) fileInput.value.value = "";
@@ -126,8 +115,8 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
 </script>
 <template>
     <PayrollLayout :title="({ attendance: 'ساعت کاری', salary: 'مدیریت دستمزد', slips: 'فیش حقوقی', transactions: 'تراکنش‌ها' } as Record<string,string>)[mode]"
-        :active="mode" subtitle="دوره و کارمند را انتخاب کنید. اطلاعات هر دوره جداگانه نگهداری می‌شود.">
-        <form class="grid gap-4 rounded-2xl border bg-white p-5 md:grid-cols-[1fr_9rem_9rem_auto]" @submit.prevent="search()">
+        :active="mode" :subtitle="mode === 'salary' ? 'کارمند و سال را انتخاب کنید.' : 'دوره و کارمند را انتخاب کنید. اطلاعات هر دوره جداگانه نگهداری می‌شود.'">
+        <form :class="mode === 'salary' ? 'md:grid-cols-[1fr_9rem_auto]' : 'md:grid-cols-[1fr_9rem_9rem_auto]'" class="grid gap-4 rounded-2xl border bg-white p-5" @submit.prevent="search()">
             <label class="text-sm font-semibold">کارمند
                 <select v-model="filters.user_id" required class="mt-2 min-h-11 w-full rounded-xl border-slate-300">
                     <option :value="null" disabled>انتخاب کارمند</option>
@@ -135,7 +124,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 </select>
             </label>
             <label class="text-sm font-semibold">سال<input v-model.number="filters.year" type="number" min="1300" max="1600" required class="mt-2 min-h-11 w-full rounded-xl border-slate-300"></label>
-            <label class="text-sm font-semibold">ماه<select v-model.number="filters.month" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
+            <label v-if="mode !== 'salary'" class="text-sm font-semibold">ماه<select v-model.number="filters.month" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
             <button class="self-end rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">نمایش دوره</button>
         </form>
         <p v-if="!userId" class="rounded-2xl border border-dashed bg-white p-10 text-center text-slate-500">برای مشاهده اطلاعات، کارمند و دوره را انتخاب کنید.</p>
@@ -192,7 +181,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 </form>
             </template>
             <template v-if="mode === 'salary'">
-                <Errors :errors="{ ...annual.errors, ...salary.errors, ...summary.errors }" />
+                <Errors :errors="annual.errors" />
                 <form class="space-y-4 rounded-2xl border bg-white p-5" @submit.prevent="saveAnnual">
                     <h2 class="font-bold">جدول دستمزد سالانه</h2>
                     <p class="text-sm leading-7 text-slate-600">برای تکرار مقدار یک خانه تا پایان سال از دکمه کنار همان خانه استفاده کنید. ماه‌های دارای فیش منتشرشده تغییر نمی‌کنند.</p>
@@ -203,15 +192,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                         </tr></tbody></table></div>
                     <button :disabled="!annualDirty || annual.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">ذخیره تغییرات سال</button>
                 </form>
-                <form class="space-y-4 rounded-2xl border bg-white p-5" @submit.prevent="summary.post(route('payroll.entries.save'), { preserveScroll: true })">
-                    <h2 class="font-bold">خلاصه کارکرد</h2><p class="text-xs text-slate-500">اضافه‌کار و کسری بر حسب دقیقه، مأموریت و مرخصی بر حسب روز.</p>
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <label v-for="(label,key) in { OverTime:'اضافه‌کار', UnderTime:'کسری', Leave:'مرخصی', Mission:'مأموریت' }" :key="key" class="text-sm">{{ label }}
-                            <input v-model.number="summary.payload[key]" type="number" min="0" required :disabled="!!slipId" class="mt-2 w-full rounded-xl border-slate-300">
-                        </label>
-                    </div>
-                    <button :disabled="!!slipId || summary.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm text-white disabled:opacity-50">ذخیره خلاصه</button>
-                </form>
+
             </template>
             <template v-if="mode === 'slips'">
                 <Errors :errors="publish.errors" />

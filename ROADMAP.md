@@ -1960,3 +1960,4 @@ Verify shift fill against the configured working hours and holidays during payro
 Verify both weekly schedules and Thursday calculations against approved payroll examples before financial use.
 Include live attendance edits and joint saving in payroll acceptance.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
+Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.

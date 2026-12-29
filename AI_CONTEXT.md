@@ -2003,3 +2003,4 @@ Shift fill changes only blank working days in the attendance draft. Preserve exi
 Use the configured five- or six-day payroll week. A non-working Thursday is overtime when worked; never auto-fill it.
 Keep attendance preview free of writes and verify totals on save.
 Payroll annual wage entry supports copying a field downward and atomic saving of changed months. Published payslips remain locked.
+Annual wage management selects the employee and year; attendance summaries are managed in the attendance workspace.
