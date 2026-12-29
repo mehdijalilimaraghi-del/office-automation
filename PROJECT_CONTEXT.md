@@ -2587,3 +2587,8 @@ Displayed phrases containing Latin letters use Latin digits throughout. Other di
 ## Phonebook and payroll number presentation
 
 Payroll year is entered in Persian digits and submitted as a numeric year.
+
+
+## Persian inputs and tax brackets
+
+Tax brackets are managed per year. An unlimited upper bound is stored as null. Published payslips remain unchanged.

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import OperationsResources from "@/Components/OperationsResources.vue";
 import { computed, ref } from "vue";
 import { Link, useForm } from "@inertiajs/vue3";
@@ -378,11 +380,10 @@ const date = (value: string) =>
                         required
                         class="mt-2 block" /></label
                 ><label class="text-sm"
-                    >روز تا تحویل<input
-                        v-model.number="form.delivery_days"
-                        type="number"
-                        min="0"
-                        max="3650"
+                    >روز تا تحویل<PersianNumberInput
+                        v-model="form.delivery_days"
+                        :min="0"
+                        :max="3650"
                         required
                         class="mt-2 w-full"
                 /></label>
@@ -412,38 +413,9 @@ const date = (value: string) =>
                         inputmode="decimal"
                         class="mt-2 w-full" /></label
                 ><label class="text-sm"
-                    >تخفیف (درصد)<input
-                        :value="line.discount_bps / 100"
-                        @input="
-                            line.discount_bps = Math.round(
-                                Number(
-                                    ($event.target as HTMLInputElement).value,
-                                ) * 100,
-                            )
-                        "
-                        type="number"
-                        required
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        class="mt-2 w-full" /></label
+                    >تخفیف (درصد)<PersianNumberInput :model-value="line.discount_bps / 100" @update:model-value="line.discount_bps = Math.round(($event ?? 0) * 100)" :min="0" :max="100" :step="0.01" required class="mt-2 w-full" /></label
                 ><label class="text-sm"
-                    >مالیات (درصد)<input
-                        :value="line.tax_bps / 100"
-                        @input="
-                            line.tax_bps = Math.round(
-                                Number(
-                                    ($event.target as HTMLInputElement).value,
-                                ) * 100,
-                            )
-                        "
-                        type="number"
-                        required
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        class="mt-2 w-full"
-                    /><span class="mt-2 block text-xs text-slate-500"
+                    >مالیات (درصد)<PersianNumberInput :model-value="line.tax_bps / 100" @update:model-value="line.tax_bps = Math.round(($event ?? 0) * 100)" :min="0" :max="100" :step="0.01" required class="mt-2 w-full" /><span class="mt-2 block text-xs text-slate-500"
                         >درصد مصوب برای همین ردیف</span
                     ></label
                 ><button

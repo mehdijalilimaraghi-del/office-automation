@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import AppSelect from '@/Components/AppSelect.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
@@ -406,10 +408,9 @@ const remove = (field: Field): void => {
                                 <p class="mb-2 text-xs leading-5 text-slate-500">
                                     عدد کمتر باعث می‌شود این فیلد بالاتر از فیلدهای دیگر نمایش داده شود.
                                 </p>
-                                <input
-                                    v-model.number="form.sort_order"
-                                    type="number"
-                                    min="0"
+                                <PersianNumberInput
+                                    v-model="form.sort_order"
+                                    :min="0"
                                     class="w-full rounded-xl border-slate-200 bg-slate-50/50 px-3 py-3 text-sm focus:border-teal-500 focus:ring-teal-500"
                                 />
                                 <p v-if="form.errors.sort_order" class="mt-1.5 text-xs text-red-600">{{ form.errors.sort_order }}</p>

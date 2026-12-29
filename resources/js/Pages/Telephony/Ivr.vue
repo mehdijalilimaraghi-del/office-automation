@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -50,7 +52,7 @@ function fileChanged(event: Event): void { form.audio = (event.target as HTMLInp
         </div>
         <aside class="space-y-5 rounded-2xl border bg-white p-6">
             <h3 class="font-bold">انتظار و پاسخ‌گویی</h3>
-            <label class="block text-sm">فرصت ورود شماره (ثانیه)<input v-model.number="form.timeout_seconds" type="number" min="3" max="30" required class="mt-2 w-full rounded-xl border-slate-300" /></label>
+            <label class="block text-sm">فرصت ورود شماره (ثانیه)<PersianNumberInput v-model="form.timeout_seconds" :min="3" :max="30" required class="mt-2 w-full rounded-xl border-slate-300" /></label>
             <fieldset class="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
                 <legend class="px-1 text-sm font-semibold">اگر تماس‌گیرنده کلیدی نزد</legend>
                 <label class="flex items-start gap-2 text-sm leading-6"><input v-model="form.no_input_action" type="radio" value="repeat" class="mt-1" />پیام راهنما تکرار شود تا شماره‌ای وارد کند</label>
@@ -58,7 +60,7 @@ function fileChanged(event: Event): void { form.audio = (event.target as HTMLInp
                 <label v-if="form.no_input_action === 'transfer'" class="block text-sm">داخلی مقصد در صورت سکوت<select v-model="form.no_input_number" :required="form.enabled" class="mt-2 w-full rounded-xl border-slate-300"><option :value="null">انتخاب داخلی</option><option v-for="extension in extensions" :key="extension.number" :value="extension.number">{{ extension.number }} — {{ extension.label }}</option></select></label>
                 <p class="text-xs leading-6 text-slate-600">{{ form.no_input_action === 'repeat' ? 'سکوت باعث اتصال خودکار به داخلی نمی‌شود. محدودیت کلی مدت تماس همچنان برقرار است.' : 'پیام یک بار پخش می‌شود؛ اگر شماره‌ای وارد نشد، تماس به مقصد بالا می‌رود.' }}</p>
             </fieldset>
-            <label class="block text-sm">تعداد تلاش برای شمارهٔ نامعتبر<input v-model.number="form.retries" type="number" min="1" max="3" required class="mt-2 w-full rounded-xl border-slate-300" /></label>
+            <label class="block text-sm">تعداد تلاش برای شمارهٔ نامعتبر<PersianNumberInput v-model="form.retries" :min="1" :max="3" required class="mt-2 w-full rounded-xl border-slate-300" /></label>
             <label class="block text-sm">داخلی اپراتور<select v-model="form.operator_number" :required="form.enabled" class="mt-2 w-full rounded-xl border-slate-300"><option :value="null">انتخاب داخلی</option><option v-for="extension in extensions" :key="extension.number" :value="extension.number">{{ extension.number }} — {{ extension.label }}</option></select></label>
             <p class="text-xs leading-6 text-slate-500">اپراتور مقصد شماره‌های نامعتبر پس از پایان تلاش‌هاست. رفتار سکوت جداگانه در بالا تنظیم می‌شود. تغییرات در زمان بیکاری مرکز تلفن اعمال می‌شوند.</p>
             <ul v-if="Object.keys(form.errors).length" role="alert" class="space-y-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"><li v-for="(error, field) in form.errors" :key="field">{{ error }}</li></ul>

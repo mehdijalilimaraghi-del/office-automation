@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import axios from 'axios';
@@ -306,12 +308,11 @@ async function test(account: Account): Promise<void> {
                             placeholder="mail.example.com"
                             class="mt-2 w-full rounded-xl border-slate-300 text-left" /></label
                     ><label class="text-sm"
-                        >درگاه<input
-                            v-model.number="form.imap_port"
+                        >درگاه<PersianNumberInput
+                            v-model="form.imap_port"
                             required
-                            type="number"
-                            min="1"
-                            max="65535"
+                            :min="1"
+                            :max="65535"
                             class="mt-2 w-full rounded-xl border-slate-300" /></label
                     ><label class="text-sm"
                         >ارتباط امن<select
@@ -356,12 +357,11 @@ async function test(account: Account): Promise<void> {
                             dir="ltr"
                             class="mt-2 w-full rounded-xl border-slate-300 text-left" /></label
                     ><label class="text-sm"
-                        >درگاه<input
-                            v-model.number="form.smtp_port"
+                        >درگاه<PersianNumberInput
+                            v-model="form.smtp_port"
                             required
-                            type="number"
-                            min="1"
-                            max="65535"
+                            :min="1"
+                            :max="65535"
                             class="mt-2 w-full rounded-xl border-slate-300" /></label
                     ><label class="text-sm"
                         >ارتباط امن<select

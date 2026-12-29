@@ -1381,3 +1381,8 @@ Shared number presentation is implemented in resources/js/Utils/persianNumbers.t
 ## Phonebook and payroll number presentation
 
 Use data-number-phrase to isolate a displayed value from surrounding text for number presentation.
+
+
+## Persian inputs and tax brackets
+
+Shared Persian numeric and time inputs keep display drafts separate from canonical numeric and HH:mm values.

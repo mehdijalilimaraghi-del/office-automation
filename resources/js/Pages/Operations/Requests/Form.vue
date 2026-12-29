@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+import PersianTimeInput from "@/Components/PersianTimeInput.vue";
+
 import { ref, watch } from "vue";
 import { Link, useForm } from "@inertiajs/vue3";
 import OperationsLayout from "@/Components/OperationsLayout.vue";
@@ -241,9 +244,8 @@ function save() {
                                 v-model="startDate"
                                 required
                             /><label class="block text-sm"
-                                >ساعت شروع<input
+                                >ساعت شروع<PersianTimeInput
                                     v-model="startTime"
-                                    type="time"
                                     required
                                     class="mt-2 w-full"
                             /></label>
@@ -254,20 +256,18 @@ function save() {
                                 v-model="endDate"
                                 required
                             /><label class="block text-sm"
-                                >ساعت پایان<input
+                                >ساعت پایان<PersianTimeInput
                                     v-model="endTime"
-                                    type="time"
                                     required
                                     class="mt-2 w-full"
                             /></label>
                         </fieldset>
                         <label class="text-sm"
-                            >مدت قابل احتساب (دقیقه)<input
-                                v-model.number="form.payload.requested_minutes"
+                            >مدت قابل احتساب (دقیقه)<PersianNumberInput
+                                v-model="form.payload.requested_minutes"
                                 required
-                                type="number"
-                                min="1"
-                                max="100000"
+                                :min="1"
+                                :max="100000"
                                 class="mt-2 w-full"
                             /><span
                                 class="mt-2 block text-xs leading-6 text-slate-500"

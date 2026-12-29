@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
+
+import { computed, ref, watch } from "vue";
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+import PersianTimeInput from "@/Components/PersianTimeInput.vue";
+import Modal from "@/Components/Modal.vue";
 import { useForm } from "@inertiajs/vue3";
 import PayrollLayout from "@/Components/PayrollLayout.vue";
 import Errors from "@/Components/SalesErrors.vue";
@@ -19,10 +23,20 @@ const clock = (n: number | null) => n === null ? "" : String(Math.floor(n / 60))
 const minutes = (s: string) => s ? Number(s.split(":")[0]) * 60 + Number(s.split(":")[1]) : null;
 const form = useForm({ ...props.settings, shift_start: clock(props.settings.shift_start), shift_end: clock(props.settings.shift_end),
     thursday_start: clock(props.settings.thursday_start), thursday_end: clock(props.settings.thursday_end) });
-const tax = useForm<Bracket>({ year: 1405, level: 1, lower_amount: 0, upper_amount: 0, percent: 0, previous_tax: 0 });
+const tax = useForm<Bracket>({ year: 1405, level: 1, lower_amount: 0, upper_amount: null, percent: 0, previous_tax: 0 });
+const currentYear = Number(new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', timeZone: 'Asia/Tehran' })
+    .formatToParts(new Date()).find(part => part.type === 'year')?.value);
+const years = computed(() => [...new Set(props.brackets.map(b => b.year))].sort((a, b) => b - a));
+const selectedYear = ref(years.value[0] ?? currentYear);
+const taxDialog = ref(false);
+const editingBracket = ref(false);
+const bracketMode = ref<'newYear' | 'add' | 'edit'>('newYear');
+const unlimited = ref(true);
+const yearRows = computed(() => props.brackets.filter(b => b.year === selectedYear.value).sort((a, b) => a.level - b.level));
+watch(years, values => { if (!values.includes(selectedYear.value) && values.length) selectedYear.value = values[0]; });
 const holiday = useForm({ year: 1405, month: 1, day: 1, is_active: true });
 const members = computed(() => props.people.filter(p => p.departments.some(d => d.id === Number(form.department_id))));
-const leaveDialog = useDraftLeaveDialog(() => !form.processing && !tax.processing && !holiday.processing && (form.isDirty || tax.isDirty || holiday.isDirty));
+const leaveDialog = useDraftLeaveDialog(() => !form.processing && !holiday.processing && (form.isDirty || holiday.isDirty));
 function save() {
     form.transform(data => ({ ...data, shift_start: minutes(data.shift_start), shift_end: minutes(data.shift_end),
         thursday_start: minutes(data.thursday_start), thursday_end: minutes(data.thursday_end) }))
@@ -31,11 +45,37 @@ function save() {
             form.defaults();
         } });
 }
-function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.level, lower_amount:b.lower_amount, upper_amount:b.upper_amount, percent:b.percent, previous_tax:b.previous_tax }); }
+function openBracket(mode: 'newYear' | 'add' | 'edit', bracket?: Bracket) {
+    bracketMode.value = mode;
+    tax.clearErrors();
+    editingBracket.value = mode === 'edit';
+    const last = yearRows.value.at(-1);
+    const values: Bracket = bracket ?? {
+        year: mode === 'newYear' ? Math.min(1600, Math.max(currentYear - 1, ...years.value) + 1) : selectedYear.value,
+        level: mode === 'newYear' ? 1 : (last?.level ?? 0) + 1,
+        lower_amount: mode === 'newYear' ? 0 : (last?.upper_amount ?? 0),
+        upper_amount: null, percent: 0, previous_tax: 0,
+    };
+    tax.defaults({ ...values });
+    tax.reset();
+    unlimited.value = values.upper_amount === null;
+    taxDialog.value = true;
+}
+function saveBracket() {
+    if (!editingBracket.value && props.brackets.some(b => b.year === tax.year && b.level === tax.level)) {
+        tax.setError('level', 'این پله برای سال انتخاب‌شده قبلاً ثبت شده است.');
+        return;
+    }
+    tax.transform(data => ({ ...data, upper_amount: unlimited.value ? null : data.upper_amount }))
+        .post(route('payroll.tax.save'), { preserveScroll: true, onSuccess: () => {
+            selectedYear.value = tax.year;
+            taxDialog.value = false;
+        } });
+}
 </script>
 <template>
     <PayrollLayout title="تنظیمات مالی" active="settings" subtitle="واحد مسئول، مسئولان مجاز، ساعت شیفت و پله‌های مالیاتی را تعیین کنید.">
-        <Errors :errors="{ ...form.errors, ...tax.errors, ...holiday.errors }" />
+        <Errors :errors="{ ...form.errors, ...holiday.errors }" />
         <form v-if="canEditSettings" class="space-y-5 rounded-2xl border bg-white p-5" @submit.prevent="save">
             <h2 class="font-bold">مسئولیت و ساعت کاری</h2>
             <label class="block text-sm">واحد مسئول حقوق
@@ -56,39 +96,74 @@ function editBracket(b: Bracket) { Object.assign(tax, { year:b.year, level:b.lev
                 </select>
             </label>
             <div class="grid gap-4 sm:grid-cols-3">
-                <label class="text-sm">شروع شیفت<input v-model="form.shift_start" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
-                <label class="text-sm">پایان شیفت<input v-model="form.shift_end" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
-                <label class="text-sm">ناهار، دقیقه<input v-model.number="form.lunch_minutes" type="number" min="0" max="720" class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                <label class="text-sm">شروع شیفت<PersianTimeInput v-model="form.shift_start" class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                <label class="text-sm">پایان شیفت<PersianTimeInput v-model="form.shift_end" class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                <label class="text-sm">ناهار، دقیقه<PersianNumberInput v-model="form.lunch_minutes" :min="0" :max="720" class="mt-2 block w-full rounded-xl border-slate-300" /></label>
             </div>
             <fieldset v-if="form.workweek_days === 6" class="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
                 <legend class="px-2 text-sm font-semibold">شیفت پنجشنبه</legend>
                 <div class="grid gap-4 sm:grid-cols-3">
-                    <label class="text-sm">شروع پنجشنبه<input v-model="form.thursday_start" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
-                    <label class="text-sm">پایان پنجشنبه<input v-model="form.thursday_end" type="time" class="mt-2 block w-full rounded-xl border-slate-300"></label>
-                    <label class="text-sm">ناهار پنجشنبه، دقیقه<input v-model.number="form.thursday_lunch" type="number" min="0" max="720" class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                    <label class="text-sm">شروع پنجشنبه<PersianTimeInput v-model="form.thursday_start" class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                    <label class="text-sm">پایان پنجشنبه<PersianTimeInput v-model="form.thursday_end" class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                    <label class="text-sm">ناهار پنجشنبه، دقیقه<PersianNumberInput v-model="form.thursday_lunch" :min="0" :max="720" class="mt-2 block w-full rounded-xl border-slate-300" /></label>
                 </div>
             </fieldset>
             <p class="text-xs leading-6 text-slate-600">کار در روزهای غیرکاری و تعطیلات ثبت‌شده اضافه‌کار محسوب می‌شود.</p>
             <button :disabled="form.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">ذخیره تنظیمات</button>
         </form>
         <section v-if="canManageRules" class="space-y-4 rounded-2xl border bg-white p-5">
-            <h2 class="font-bold">پله‌های مالیاتی سالانه</h2>
-            <p class="text-sm leading-7 text-slate-500">مبالغ به ریال است. تغییر پله بر پیش‌نمایش‌های بعدی اثر دارد؛ فیش‌های منتشرشده ثابت می‌مانند.</p>
-            <form class="grid gap-3 sm:grid-cols-3" @submit.prevent="tax.post(route('payroll.tax.save'), { preserveScroll: true, onSuccess: () => tax.defaults() })">
-                <label v-for="(label,key) in {year:'سال',level:'شماره پله',lower_amount:'حد پایین',upper_amount:'حد بالا',percent:'درصد',previous_tax:'مالیات پله‌های قبل'}" :key="key" class="text-sm">{{ label }}
-                    <input v-model.number="tax[key]" type="number" min="0" :required="key !== 'upper_amount'" class="mt-2 block w-full rounded-xl border-slate-300">
-                </label>
-                <button class="self-end rounded-xl bg-indigo-700 px-4 py-3 text-sm text-white">ذخیره پله</button>
-            </form>
-            <div class="overflow-auto"><table class="w-full text-right text-sm"><thead><tr class="border-b"><th>سال</th><th>پله</th><th>حد پایین</th><th>حد بالا</th><th>درصد</th><th></th></tr></thead>
-                <tbody><tr v-for="b in brackets" :key="b.year+':'+b.level" class="border-b"><td>{{ faNumber(b.year) }}</td><td>{{ faNumber(b.level) }}</td><td>{{ faNumber(b.lower_amount) }}</td><td>{{ faNumber(b.upper_amount) }}</td><td>{{ faNumber(b.percent) }}</td><td><button class="text-indigo-700" @click="editBracket(b)">ویرایش</button></td></tr></tbody></table></div>
+            <header class="flex flex-wrap items-start justify-between gap-4">
+                <div><h2 class="font-bold">پله‌های مالیاتی سالانه</h2>
+                    <p class="mt-2 text-sm leading-7 text-slate-500">پله‌های هر سال را جداگانه مدیریت کنید. مبالغ به ریال هستند و فیش‌های منتشرشده تغییر نمی‌کنند.</p></div>
+                <button type="button" class="rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700" @click="openBracket('newYear')">تعریف سال جدید</button>
+            </header>
+            <div v-if="years.length" class="space-y-4">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <label class="text-sm font-semibold">سال مالیاتی
+                        <select v-model.number="selectedYear" class="mt-2 block min-h-11 w-40 rounded-xl border-slate-300"><option v-for="year in years" :key="year" :value="year">{{ faNumber(year) }}</option></select>
+                    </label>
+                    <button type="button" class="rounded-xl bg-indigo-700 px-4 py-3 text-sm text-white" @click="openBracket('add')">افزودن پله</button>
+                </div>
+                <div class="overflow-auto rounded-xl border">
+                    <table class="w-full text-right text-sm">
+                        <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">پله</th><th class="p-3">حد پایین</th><th class="p-3">حد بالا</th><th class="p-3">درصد</th><th class="p-3">مالیات پله‌های قبل</th><th class="p-3">عملیات</th></tr></thead>
+                        <tbody><tr v-for="b in yearRows" :key="b.level" class="border-t">
+                            <td class="p-3">{{ faNumber(b.level) }}</td><td class="p-3">{{ faNumber(b.lower_amount) }}</td>
+                            <td class="p-3">{{ b.upper_amount === null ? 'بدون سقف' : faNumber(b.upper_amount) }}</td>
+                            <td class="p-3">{{ faNumber(b.percent) }}٪</td><td class="p-3">{{ faNumber(b.previous_tax) }}</td>
+                            <td class="p-3"><button type="button" class="font-semibold text-indigo-700" @click="openBracket('edit', b)">ویرایش</button></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <p v-else class="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">هنوز پله‌ای ثبت نشده است. ابتدا یک سال تعریف کنید.</p>
+            <Modal :show="taxDialog" max-width="lg" @close="!tax.processing && (taxDialog = false)">
+                <form dir="rtl" class="space-y-5 p-6" @submit.prevent="saveBracket">
+                    <div><h3 class="text-lg font-bold">{{ editingBracket ? 'ویرایش پله مالیاتی' : 'ثبت پله مالیاتی' }}</h3>
+                        <p class="mt-2 text-sm text-slate-500">مبالغ را به ریال وارد کنید.</p></div>
+                    <Errors :errors="tax.errors" />
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="text-sm">سال<PersianNumberInput v-model="tax.year" :min="1300" :max="1600" :readonly="bracketMode !== 'newYear'" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">شماره پله<PersianNumberInput v-model="tax.level" :min="1" :max="100" :readonly="editingBracket" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">حد پایین<PersianNumberInput v-model="tax.lower_amount" grouped :min="0" :max="1000000000000" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">حد بالا<PersianNumberInput v-model="tax.upper_amount" grouped :min="0" :max="1000000000000" :disabled="unlimited" :required="!unlimited" class="mt-2 block w-full rounded-xl border-slate-300 disabled:bg-slate-100" /></label>
+                        <label class="text-sm">درصد<PersianNumberInput v-model="tax.percent" :min="0" :max="100" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">مالیات پله‌های قبل<PersianNumberInput v-model="tax.previous_tax" grouped :min="0" :max="1000000000000" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                    </div>
+                    <label class="flex items-center gap-2 text-sm"><input v-model="unlimited" type="checkbox" class="rounded border-slate-300" />این پله سقف ندارد</label>
+                    <footer class="flex justify-end gap-3 border-t pt-4">
+                        <button type="button" class="rounded-xl border px-4 py-2 text-sm" @click="taxDialog = false">انصراف</button>
+                        <button :disabled="tax.processing" class="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white disabled:opacity-50">ذخیره پله</button>
+                    </footer>
+                </form>
+            </Modal>
         </section>
         <section v-if="canManageRules" class="space-y-4 rounded-2xl border bg-white p-5">
             <h2 class="font-bold">تعطیلات تقویم کارکرد</h2>
             <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="holiday.post(route('payroll.holidays.save'), { preserveScroll: true, onSuccess: () => holiday.defaults() })">
-                <label class="text-sm">سال<input v-model.number="holiday.year" type="number" min="1300" max="1600" required class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                <label class="text-sm">سال<PersianNumberInput v-model="holiday.year" :min="1300" :max="1600" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
                 <label class="text-sm">ماه<select v-model.number="holiday.month" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
-                <label class="text-sm">روز<input v-model.number="holiday.day" type="number" min="1" max="31" required class="mt-2 block w-full rounded-xl border-slate-300"></label>
+                <label class="text-sm">روز<PersianNumberInput v-model="holiday.day" :min="1" :max="31" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
                 <button class="self-end rounded-xl bg-indigo-700 px-4 py-3 text-sm text-white">ثبت تعطیلی</button>
             </form>
             <div class="max-h-64 overflow-auto">

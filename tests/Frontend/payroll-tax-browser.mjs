@@ -1,0 +1,64 @@
+import { createServer } from 'vite';
+import vue from '@vitejs/plugin-vue';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const profile = await mkdtemp(path.join(tmpdir(), 'payroll-settings-'));
+const fixture = `
+import { createApp, h, nextTick } from 'vue';
+import Settings from '/resources/js/Pages/Payroll/Settings.vue';
+window.route = name => '/' + name;
+const props = {
+ settings: {department_id:null,delegates:[],revision:1,shift_start:510,shift_end:1020,lunch_minutes:30,workweek_days:5,thursday_start:null,thursday_end:null,thursday_lunch:null},
+ departments:[], people:[], canConfigure:true, canEditSettings:true, canManageRules:true, holidays:[],
+ brackets:[
+ {year:1404,level:1,lower_amount:0,upper_amount:100000,percent:0,previous_tax:0},
+ {year:1405,level:1,lower_amount:0,upper_amount:null,percent:10,previous_tax:0}
+ ]};
+createApp({render:()=>h(Settings,props)}).mount('#app');
+(async()=>{
+ const check=(v,m)=>{if(!v)throw Error(m)};
+ const wait=async()=>{await nextTick();await new Promise(r=>setTimeout(r,250))};
+ const button=t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+ try {
+  await wait();
+  check(document.querySelectorAll('tbody tr').length===1,'Years mixed together');
+  const select=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='1404'));
+  select.value='1404';select.dispatchEvent(new Event('change',{bubbles:true}));await wait();
+  check(document.querySelector('tbody').textContent.includes('۱۰۰٬۰۰۰') || document.querySelector('tbody').textContent.includes('100'),'Year selection failed');
+  button('ویرایش').click();await wait();
+  check(document.querySelector('dialog[open]'),'Edit dialog did not open');
+  const fields=[...document.querySelectorAll('dialog[open] input[data-persian-number]')];
+  check(fields[0].value==='۱۴۰۴','Wrong year in dialog');
+  fields[4].value='۲۵';fields[4].dispatchEvent(new Event('input',{bubbles:true}));await wait();
+  check(fields[4].value==='۲۵','Persian input failed');
+  button('انصراف').click();await wait();
+  check(!document.querySelector('dialog[open]'),'Dialog did not close');
+  button('تعریف سال جدید').click();await wait();
+  check(document.querySelector('dialog[open]'),'New year dialog failed');
+  document.body.insertAdjacentHTML('beforeend','<pre id="result">PASS</pre>');
+ }catch(e){const p=document.createElement('pre');p.id='result';p.textContent='FAIL: '+e.message;document.body.append(p)}
+})();
+`;
+const server=await createServer({configFile:false,plugins:[vue(),{
+ name:'payroll-settings-fixture',
+ resolveId(id){if(id==='virtual:layout')return '\0layout';if(id==='virtual:test')return '\0test';},
+ load(id){if(id==='\0layout')return 'export default {setup(_, {slots}) {return ()=>slots.default?.()}}';if(id==='\0test')return fixture;},
+ configureServer(v){v.middlewares.use(async(req,res,next)=>{
+  if(req.url!=='/test')return next();
+  res.setHeader('Content-Type','text/html');
+  res.end(await v.transformIndexHtml('/test','<!doctype html><html dir="rtl"><meta charset="utf-8"><div id="app"></div><script type="module" src="/@id/virtual:test"></script></html>'));
+ });}
+}],resolve:{alias:[{find:'@/Components/PayrollLayout.vue',replacement:'virtual:layout'},{find:'@',replacement:path.resolve('resources/js')}]},server:{host:'127.0.0.1',port:0}});
+try{
+ await server.listen();
+ const port=server.httpServer.address().port;
+ const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
+ const {stdout}=await promisify(execFile)(chrome,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+profile,'--dump-dom','--virtual-time-budget=12000','http://127.0.0.1:'+port+'/test'],{timeout:120000,windowsHide:true,maxBuffer:8*1024*1024});
+ const result=stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
+ if(result!=='PASS')throw Error(result||'Browser test did not complete');
+ console.log('Payroll tax settings browser test: PASS');
+}finally{await server.close();await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}

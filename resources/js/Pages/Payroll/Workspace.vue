@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+import PersianTimeInput from "@/Components/PersianTimeInput.vue";
 import { computed, ref, watch } from "vue";
 import { Link, router, useForm } from "@inertiajs/vue3";
 import { normalizeDigits, persianDigits } from "@/Utils/persianNumbers";
@@ -101,6 +103,8 @@ function hours(minutes: number) {
     return [Math.floor(minutes / 60), minutes % 60].map(n => faNumber(n).padStart(2, "۰")).join(":");
 }
 function saveRows() {
+    const invalid = document.querySelector<HTMLInputElement>('[data-persian-number]:invalid, [data-persian-time]:invalid');
+    if (invalid) { invalid.reportValidity(); return; }
     if (!canSave.value) return;
     const changed = rows.value.filter(r => {
         const old = JSON.parse(initial.value) as AttendanceRow[];
@@ -162,8 +166,8 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                                 :class="days[i].holiday ? 'bg-purple-100' : days[i].weekday === 6 ? 'bg-emerald-50' : nonWorkingDay(days[i]) ? 'bg-amber-50' : 'bg-white'">
                                 <td class="whitespace-nowrap px-2 py-2">{{ dayLabels[days[i].weekday] }}<span v-if="nonWorkingDay(days[i])" class="block text-xs text-slate-600">{{ days[i].holiday ? 'تعطیل' : 'غیرکاری' }}</span></td><td dir="ltr" class="whitespace-nowrap">{{ days[i].date }}</td>
                                 <td><select v-model="row.status" :disabled="!!slipId" :aria-label="'وضعیت روز '+row.day" class="m-1 min-h-10 w-36 rounded-lg border-slate-300 bg-white py-2 pe-9 ps-3 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></td>
-                                <td v-for="key in (['enter','left','leave','home'] as const)" :key="key"><input v-model="row[key]" type="time" :disabled="!!slipId || row.status !== 'work'" :aria-label="key+' روز '+row.day" dir="ltr" class="m-1 w-28 rounded-lg border-slate-300 text-xs"></td>
-                                <td><input v-model.number="row.lunch" type="number" min="0" max="24" :disabled="!!slipId || row.status !== 'work'" :aria-label="'ناهار روز '+row.day" class="m-1 w-16 rounded-lg border-slate-300 text-xs"></td>
+                                <td v-for="key in (['enter','left','leave','home'] as const)" :key="key"><PersianTimeInput v-model="row[key]" :disabled="!!slipId || row.status !== 'work'" :aria-label="key+' روز '+row.day" dir="ltr" class="m-1 w-28 rounded-lg border-slate-300 text-xs" /></td>
+                                <td><PersianNumberInput v-model="row.lunch" :min="0" :max="24" :disabled="!!slipId || row.status !== 'work'" :aria-label="'ناهار روز '+row.day" class="m-1 w-16 rounded-lg border-slate-300 text-xs" /></td>
                             </tr></tbody>
                         </table>
                     </div>
@@ -197,7 +201,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                     <div class="max-h-[65vh] overflow-auto rounded-xl border"><table class="min-w-max text-sm"><thead class="sticky top-0 bg-slate-100"><tr><th class="p-3">ماه</th><th class="p-3">نوع حقوق</th><th v-for="(label,key) in salaryFields" :key="key" class="p-3">{{ label }}</th></tr></thead>
                         <tbody><tr v-for="(row,i) in annual.rows" :key="row.month" class="border-t"><th class="p-2">{{ payrollMonths[i] }}<span v-if="publishedMonths?.includes(row.month)" class="block text-xs text-amber-800">فیش منتشرشده</span></th>
                             <td class="p-1"><select v-model.number="row.payload.Type" :disabled="publishedMonths?.includes(row.month)" :aria-label="'نوع حقوق '+payrollMonths[i]" class="w-32 rounded-lg text-sm"><option v-for="n in 5" :key="n" :value="n">{{ types[n] }}</option></select><button type="button" :disabled="publishedMonths?.includes(row.month)" :aria-label="'تکرار نوع حقوق از '+payrollMonths[i]" class="px-2 text-indigo-700 disabled:opacity-40" @click="copyDown(i,'Type')">↓</button></td>
-                            <td v-for="(label,key) in salaryFields" :key="key" class="whitespace-nowrap p-1"><input v-model.number="row.payload[key]" type="number" min="0" max="1000000000000" required :disabled="publishedMonths?.includes(row.month)" :aria-label="label+' '+payrollMonths[i]" class="w-32 rounded-lg text-sm disabled:bg-slate-100"><button type="button" :disabled="publishedMonths?.includes(row.month)" :aria-label="'تکرار '+label+' از '+payrollMonths[i]" class="px-2 text-indigo-700 disabled:opacity-40" @click="copyDown(i,String(key))">↓</button></td>
+                            <td v-for="(label,key) in salaryFields" :key="key" class="whitespace-nowrap p-1"><PersianNumberInput v-model="row.payload[key]" :min="0" :max="1000000000000" required :disabled="publishedMonths?.includes(row.month)" :aria-label="label+' '+payrollMonths[i]" class="w-32 rounded-lg text-sm disabled:bg-slate-100" /><button type="button" :disabled="publishedMonths?.includes(row.month)" :aria-label="'تکرار '+label+' از '+payrollMonths[i]" class="px-2 text-indigo-700 disabled:opacity-40" @click="copyDown(i,String(key))">↓</button></td>
                         </tr></tbody></table></div>
                     <button :disabled="!annualDirty || annual.processing" class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">ذخیره تغییرات سال</button>
                 </form>
@@ -223,7 +227,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 <form class="grid gap-4 rounded-2xl border bg-white p-5 sm:grid-cols-2" @submit.prevent="addMovement">
                     <h2 class="font-bold sm:col-span-2">ثبت تراکنش</h2>
                     <label class="text-sm">نوع<select v-model="movement.kind" class="mt-2 w-full rounded-xl border-slate-300"><option value="transaction">تراکنش عمومی</option><option value="loan">وام / کسر دوره</option><option value="payment">پرداخت حقوق</option></select></label>
-                    <label class="text-sm">مبلغ به ریال<input v-model.number="movement.amount" required type="number" min="1" class="mt-2 w-full rounded-xl border-slate-300"></label>
+                    <label class="text-sm">مبلغ به ریال<PersianNumberInput v-model="movement.amount" required :min="1" class="mt-2 w-full rounded-xl border-slate-300" /></label>
                     <label class="text-sm sm:col-span-2">شرح<input v-model="movement.note" required maxlength="500" class="mt-2 w-full rounded-xl border-slate-300"></label>
                     <button class="rounded-xl bg-indigo-700 px-5 py-3 text-sm text-white">ثبت تراکنش</button>
                 </form>

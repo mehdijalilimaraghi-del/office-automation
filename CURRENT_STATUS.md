@@ -3176,3 +3176,8 @@ Number presentation uses a shared display rule, including correspondence registr
 ## Phonebook and payroll number presentation
 
 Phonebook numbers now use Vazirmatn and isolated number presentation. Payroll year accepts Persian and Latin digits and submits a numeric year.
+
+
+## Persian inputs and tax brackets
+
+Payroll tax brackets are grouped by year, with separate create/edit dialogs. Numeric and time controls now use shared Persian inputs across the affected screens.

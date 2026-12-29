@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import { ref } from "vue";
 import { useForm } from "@inertiajs/vue3";
 import OperationsLayout from "@/Components/OperationsLayout.vue";
@@ -120,12 +122,11 @@ function save() {
                         maxlength="150"
                         class="mt-2 w-full" /></label
                 ><label class="block text-sm"
-                    >دقیقه در هر روز کاری<input
-                        v-model.number="form.day_minutes"
+                    >دقیقه در هر روز کاری<PersianNumberInput
+                        v-model="form.day_minutes"
                         required
-                        type="number"
-                        min="1"
-                        max="1440"
+                        :min="1"
+                        :max="1440"
                         class="mt-2 w-full" /></label
                 ><label class="flex items-center gap-3 text-sm"
                     ><input

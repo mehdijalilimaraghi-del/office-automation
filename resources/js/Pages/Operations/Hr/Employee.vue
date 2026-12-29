@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import { computed, ref } from "vue";
 import { Link, useForm, usePage } from "@inertiajs/vue3";
 import OperationsLayout from "@/Components/OperationsLayout.vue";
@@ -558,12 +560,11 @@ const employmentStatuses: Record<string, string> = {
                         </option>
                     </select></label
                 ><label class="block text-sm"
-                    >تغییر مانده به دقیقه<input
-                        v-model.number="balance.delta_minutes"
+                    >تغییر مانده به دقیقه<PersianNumberInput
+                        v-model="balance.delta_minutes"
                         required
-                        type="number"
-                        min="-1000000"
-                        max="1000000"
+                        :min="-1000000"
+                        :max="1000000"
                         class="mt-2 w-full"
                     /><span class="mt-2 block text-xs text-slate-500"
                         >عدد مثبت برای افزایش و عدد منفی برای کاهش؛ صفر مجاز

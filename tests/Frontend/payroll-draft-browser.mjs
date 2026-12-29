@@ -30,6 +30,7 @@ import { createApp, h } from 'vue';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import Workspace from '/resources/js/Pages/Payroll/Workspace.vue';
 import { fillScheduledAttendance } from '/resources/js/Utils/payrollAttendance.ts';
+import { normalizeDigits } from '/resources/js/Utils/persianNumbers.ts';
 window.route = name => name === 'payroll.index' ? '/payroll' : '/fixture/' + name;
 window.confirm = () => { throw new Error('Native confirm must not be used'); };
 let visits = 0;
@@ -49,7 +50,7 @@ createInertiaApp({
         createApp({ render: () => h(App, props) }).use(plugin).mount(el);
         (async () => {
             try {
-                await wait(() => document.querySelector('input[type=time]'));
+                await wait(() => document.querySelector('input[data-persian-time]'));
                 const year = document.querySelector('input[inputmode=numeric][pattern]');
                 if (!year || year.value !== '۱۴۰۵') throw new Error('Year is not Persian');
                 year.value = '1406';
@@ -60,7 +61,7 @@ createInertiaApp({
                 submit();
                 await wait(() => visits === 1);
                 if (document.querySelector('dialog[open]')) throw new Error('Unexpected prompt without edits');
-                const input = document.querySelector('input[type=time]');
+                const input = document.querySelector('input[data-persian-time]');
                 input.value = '08:30';
                 input.dispatchEvent(new Event('input', { bubbles: true }));
                 await new Promise(resolve => setTimeout(resolve, 50));
@@ -69,7 +70,7 @@ createInertiaApp({
                 if (visits !== 1) throw new Error('Navigation occurred before confirmation');
                 button('بازگشت به صفحه').click();
                 await wait(() => !document.querySelector('dialog[open]'));
-                if (input.value !== '08:30') throw new Error('Cancel lost the edit');
+                if (normalizeDigits(input.value) !== '08:30') throw new Error('Cancel lost the edit');
                 submit();
                 await wait(() => document.querySelector('dialog[open]'));
                 button('صرف‌نظر و ادامه').click();
@@ -88,11 +89,11 @@ createInertiaApp({
                 button('تکمیل ساعت‌ها از شیفت').click();
                 await wait(() => document.querySelector('[role=status]'));
                 const times = [...document.querySelectorAll('tbody tr')].map(row =>
-                    [...row.querySelectorAll('input[type=time]')].slice(0, 2).map(input => input.value).join(','));
+                    [...row.querySelectorAll('input[data-persian-time]')].slice(0, 2).map(input => normalizeDigits(input.value)).join(','));
                 if (times.join('|') !== '08:30,17:00|09:00,16:00|,|,|,|09:00,13:00') throw new Error('Unexpected shift fill: ' + times.join('|'));
                 const totals = () => [...document.querySelectorAll('dl dd')].map(n => n.textContent).join('|');
                 if (totals() !== '۰۰:۰۰|۰۱:۰۰|۱ روز|۰ روز') throw new Error(totals());
-                const exit = document.querySelectorAll('tbody tr input[type=time]')[1];
+                const exit = document.querySelectorAll('tbody tr input[data-persian-time]')[1];
                 exit.value = '19:00';
                 exit.dispatchEvent(new Event('input', { bubbles: true }));
                 await wait(() => totals() === '۰۱:۰۰|۰۰:۰۰|۱ روز|۰ روز');
@@ -100,7 +101,7 @@ createInertiaApp({
                 const fiveDay = fillScheduledAttendance([{ day: 1, revision: 0, status: 'work', enter: '', left: '', leave: '', home: '', lunch: 0 }],
                     [{ day: 1, weekday: 5, date: '', holiday: false }], { start: 510, end: 1020, lunch: 30 }, 5, { start: 540, end: 780, lunch: 0 });
                 if (fiveDay.filled || fiveDay.rows[0].enter) throw new Error('Five-day schedule filled Thursday');
-                if (document.querySelector('tbody tr input[type=number]').value !== '1') throw new Error('Shift lunch not applied');
+                if (document.querySelector('tbody tr input[data-persian-number]').value !== '۱') throw new Error('Shift lunch not applied');
                 if (visits !== 3) throw new Error('Shift fill saved without review');
                 submit();
                 await wait(() => document.querySelector('dialog[open]'));

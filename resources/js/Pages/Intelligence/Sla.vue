@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import { computed, ref } from "vue";
 import { Link, useForm, router } from "@inertiajs/vue3";
 import IntelligenceLayout from "@/Components/IntelligenceLayout.vue";
@@ -229,23 +231,21 @@ const duration = (minutes: number) =>
                             </option>
                         </select></label
                     ><label class="text-sm"
-                        >مهلت پس از مبدأ (دقیقه)<input
-                            v-model.number="form.duration_minutes"
-                            type="number"
+                        >مهلت پس از مبدأ (دقیقه)<PersianNumberInput
+                            v-model="form.duration_minutes"
                             required
-                            min="1"
-                            max="525600"
+                            :min="1"
+                            :max="525600"
                             class="mt-2 w-full"
                         /><span class="mt-2 block text-xs text-slate-500">{{
                             duration(form.duration_minutes)
                         }}</span></label
                     ><label class="text-sm"
-                        >فاصله تا ارجاع تأخیر (دقیقه)<input
-                            v-model.number="form.escalation_minutes"
-                            type="number"
+                        >فاصله تا ارجاع تأخیر (دقیقه)<PersianNumberInput
+                            v-model="form.escalation_minutes"
                             required
-                            min="0"
-                            max="525600"
+                            :min="0"
+                            :max="525600"
                             class="mt-2 w-full"
                         /><span class="mt-2 block text-xs text-slate-500"
                             >پس از پایان مهلت؛ صفر یعنی ارجاع فوری</span

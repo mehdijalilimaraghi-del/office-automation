@@ -46,6 +46,11 @@ export function previewAttendance(rows: AttendanceRow[], days: PayrollDay[], reg
         if (error) return;
         if (row.status === "leave") { Leave++; return; }
         if (row.status === "mission") { Mission++; return; }
+        if ([row.enter, row.left, row.leave, row.home].some(value =>
+            value !== "" && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))) {
+            error = "ساعت روز " + days[i].date + " را به صورت ساعت و دقیقه وارد کنید.";
+            return;
+        }
         if (!row.enter && !row.left && !row.leave && !row.home && !row.lunch) return;
         if (!row.enter || !row.left) {
             error = "ورود و خروج روز " + days[i].date + " را کامل کنید.";

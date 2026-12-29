@@ -1287,3 +1287,8 @@ Run npm run build after changes to number presentation. Verify mixed-script phra
 ## Phonebook and payroll number presentation
 
 Check phonebook numbers and payroll year input with Persian, Arabic and Latin digits after frontend changes.
+
+
+## Persian inputs and tax brackets
+
+Run npm run build, node tests/Frontend/payroll-draft-browser.mjs and node tests/Frontend/payroll-tax-browser.mjs for payroll input changes.

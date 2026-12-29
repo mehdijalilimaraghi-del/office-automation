@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersianNumberInput from '@/Components/PersianNumberInput.vue';
 import AppSelect from '@/Components/AppSelect.vue';
 import JalaliDatePicker from '@/Components/JalaliDatePicker.vue';
 
@@ -136,13 +137,7 @@ const onSelectChange = (key: string, event: { target: { value: string } }): void
                     @update:model-value="setValue(field.key, $event)"
                 />
 
-                <input
-                    v-else-if="field.type === 'number'"
-                    :value="valueOf(field.key) ?? ''"
-                    type="number"
-                    class="w-full rounded-xl border-slate-200 bg-white text-sm shadow-sm focus:border-teal-500 focus:ring-teal-500"
-                    @input="onNumberInput(field.key, $event)"
-                />
+                <PersianNumberInput v-else-if="field.type === 'number'" :model-value="valueOf(field.key) === null ? null : Number(valueOf(field.key))" :step="0.000001" class="w-full rounded-xl border-slate-200 bg-white text-sm shadow-sm" @update:model-value="setValue(field.key, $event)" />
 
                 <input
                     v-else

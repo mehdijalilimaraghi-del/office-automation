@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
 import ArchiveVisibilityFields from '@/Components/ArchiveVisibilityFields.vue';
 import JalaliDatePicker from '@/Components/JalaliDatePicker.vue';
 import { computed, ref } from 'vue';
@@ -150,7 +151,7 @@ function save(event: Event): void {
                         </select>
                     </label>
                     <label class="grid gap-1">شناسه سابقه
-                        <input v-model="referenceForm.target_id" type="number" min="1" required class="w-36 rounded-md border p-2" />
+                        <PersianNumberInput v-model="referenceForm.target_id" :min="1" required class="w-36 rounded-md border p-2" />
                     </label>
                     <button type="submit" :disabled="referenceForm.processing" class="rounded-md bg-indigo-700 px-4 py-2 text-white disabled:opacity-60">ثبت پیوند</button>
                     <ul v-if="referenceForm.hasErrors" role="alert" class="w-full text-sm text-red-700">

@@ -2014,3 +2014,8 @@ Use the shared number presentation rule: phrases containing Latin letters use La
 ## Phonebook and payroll number presentation
 
 Phone numbers have their own number phrase boundary. Editable numeric controls require explicit formatting.
+
+
+## Persian inputs and tax brackets
+
+Use PersianNumberInput and PersianTimeInput for editable numeric values and clock times. Preserve canonical values submitted to the backend.

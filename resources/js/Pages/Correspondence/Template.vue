@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -94,9 +96,8 @@ function coordinateMm(field:'x'|'y'|'width'):number {
  if(!selected.value)return 0;
  return Math.round(selected.value[field]*(field==='y'?pageHeightMm.value:pageWidthMm.value)/100*10)/10;
 }
-function updateCoordinateMm(field:'x'|'y'|'width',event:Event):void {
- if(!selected.value)return;
- const value=Number((event.target as HTMLInputElement).value);
+function updateCoordinateMm(field:'x'|'y'|'width',value:number | null):void {
+ if(!selected.value || value === null)return;
  if(!Number.isFinite(value))return;
  selected.value[field]=roundCoordinate(value/(field==='y'?pageHeightMm.value:pageWidthMm.value)*100);
  normalizeSelectedBounds();
@@ -225,11 +226,11 @@ function pageNumberElementStyle(item:ElementBox):Record<string,string> {
       <p v-if="selected.role==='issuer'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">این بخش پس از متن نامه قرار می‌گیرد. برای المان متنی این بخش، متغیرهای نام تنظیم‌کننده، عنوان و نام واحد ایجادکننده، نام مدیر واحد و سمت/عنوان سازمانی مدیر در دسترس است. فاصله منفی باعث هم‌پوشانی با بخش قبلی می‌شود؛ برای قرار گرفتن مهر یا امضا روی نام تنظیم‌کننده از مقدار منفی استفاده کنید.</p>
       <p v-if="selected.role==='repeat'" class="rounded-lg bg-slate-50 p-2 text-xs leading-5">این بخش در مختصات تعیین‌شده در تمام صفحات تکرار می‌شود؛ برای هدر آن را نزدیک بالای صفحه و برای فوتر نزدیک پایین صفحه قرار دهید. محدوده بدنه چاپ با حاشیه‌ها و ناحیه‌های رزروشده سربرگ و پاصفحه محافظت می‌شود.</p>
       <div class="grid grid-cols-2 gap-2">
-       <label class="text-xs">عرض (mm)<input :value="coordinateMm('width')" type="number" min="10" :max="pageWidthMm" step="0.5" @change="updateCoordinateMm('width',$event)" class="mt-1 w-full rounded-lg border-slate-300"/><span class="mt-1 block text-[11px] font-normal text-slate-500">با افزایش عرض، موقعیت از راست در صورت نیاز خودکار اصلاح می‌شود تا المان از صفحه بیرون نزند.</span></label>
-       <label v-if="selected.role==='issuer' || selected.role==='body'" class="text-xs">فاصله از بخش قبل (mm)<input v-model.number="selected.spacing" type="number" :min="selected.role==='body'?0:-80" max="80" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label v-if="['meta','heading','header','footer','repeat','page_number','appendix_page_number'].includes(selected.role)" class="text-xs">موقعیت از بالای صفحه (mm)<input :value="coordinateMm('y')" type="number" min="0" :max="pageHeightMm" step="0.5" @change="updateCoordinateMm('y',$event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label v-if="selected.role!=='body'" class="text-xs">موقعیت از راست صفحه (mm)<input :value="coordinateMm('x')" type="number" min="0" :max="pageWidthMm-coordinateMm('width')" step="0.5" @change="updateCoordinateMm('x',$event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label v-if="selected.kind==='text'" class="text-xs">اندازه قلم<input v-model.number="selected.font_size" type="number" min="7" max="48" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-xs">عرض (mm)<PersianNumberInput :model-value="coordinateMm('width')" :min="10" :max="pageWidthMm" :step="0.5" @update:model-value="updateCoordinateMm('width', $event)" class="mt-1 w-full rounded-lg border-slate-300"/><span class="mt-1 block text-[11px] font-normal text-slate-500">با افزایش عرض، موقعیت از راست در صورت نیاز خودکار اصلاح می‌شود تا المان از صفحه بیرون نزند.</span></label>
+       <label v-if="selected.role==='issuer' || selected.role==='body'" class="text-xs">فاصله از بخش قبل (mm)<PersianNumberInput v-model="selected.spacing" :min="selected.role==='body'?0:-80" :max="80" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label v-if="['meta','heading','header','footer','repeat','page_number','appendix_page_number'].includes(selected.role)" class="text-xs">موقعیت از بالای صفحه (mm)<PersianNumberInput :model-value="coordinateMm('y')" :min="0" :max="pageHeightMm" :step="0.5" @update:model-value="updateCoordinateMm('y', $event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label v-if="selected.role!=='body'" class="text-xs">موقعیت از راست صفحه (mm)<PersianNumberInput :model-value="coordinateMm('x')" :min="0" :max="pageWidthMm-coordinateMm('width')" :step="0.5" @update:model-value="updateCoordinateMm('x', $event)" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label v-if="selected.kind==='text'" class="text-xs">اندازه قلم<PersianNumberInput v-model="selected.font_size" :min="7" :max="48" class="mt-1 w-full rounded-lg border-slate-300"/></label>
        <label v-if="selected.kind==='text'" class="text-xs">نوع قلم<select v-model="selected.font_family" class="mt-1 w-full rounded-lg border-slate-300"><option v-for="font in fontOptions" :key="font.value" :value="font.value">{{font.label}}</option></select></label>
        <label v-if="isPageNumber(selected.role)" class="col-span-2 text-xs">قالب شماره صفحه<select v-model="selected.page_format" class="mt-1 w-full rounded-lg border-slate-300"><option value="number_of">۱ از ۵</option><option value="slash">۱/۵</option><option value="short">ص۱ از ۵</option><option value="page">صفحه ۱ از ۵</option></select></label>
        <label v-if="selected.role==='appendix_page_number'" class="col-span-2 text-xs">عبارت قبل از شماره صفحه<input :value="selected.page_prefix === undefined ? 'پیوست' : selected.page_prefix ?? ''" maxlength="80" @input="selected.page_prefix = ($event.target as HTMLInputElement).value" class="mt-1 w-full rounded-lg border-slate-300"/><span class="mt-1 block text-slate-600">کادر خالی یعنی فقط شماره صفحه نمایش داده شود.</span></label>
@@ -246,12 +247,12 @@ function pageNumberElementStyle(item:ElementBox):Record<string,string> {
      <section role="dialog" aria-modal="true" aria-labelledby="page-layout-title" class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
       <div class="mb-4 flex items-center justify-between"><div><h3 id="page-layout-title" class="text-lg font-bold">تنظیمات محدوده چاپ {{props.pageSize}}</h3><p class="mt-1 text-xs text-slate-500">حاشیه متن و فضای رزروشده سربرگ و پاصفحه مستقل هستند.</p></div><button type="button" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="بستن" @click="showPageLayoutDialog=false">✕</button></div>
       <div class="grid grid-cols-2 gap-3">
-       <label class="text-sm">حاشیه متن از بالا (mm)<input v-model.number="form.page_layout.top" type="number" min="5" max="80" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label class="text-sm">حاشیه متن از پایین (mm)<input v-model.number="form.page_layout.bottom" type="number" min="5" max="70" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label class="text-sm">حاشیه متن از راست (mm)<input v-model.number="form.page_layout.right" type="number" min="5" max="50" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label class="text-sm">حاشیه متن از چپ (mm)<input v-model.number="form.page_layout.left" type="number" min="5" max="50" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label class="text-sm">ارتفاع ناحیه سربرگ (mm)<input v-model.number="form.page_layout.header_height" type="number" min="0" max="100" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
-       <label class="text-sm">ارتفاع ناحیه پاصفحه (mm)<input v-model.number="form.page_layout.footer_height" type="number" min="0" max="70" step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-sm">حاشیه متن از بالا (mm)<PersianNumberInput v-model="form.page_layout.top" :min="5" :max="80" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-sm">حاشیه متن از پایین (mm)<PersianNumberInput v-model="form.page_layout.bottom" :min="5" :max="70" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-sm">حاشیه متن از راست (mm)<PersianNumberInput v-model="form.page_layout.right" :min="5" :max="50" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-sm">حاشیه متن از چپ (mm)<PersianNumberInput v-model="form.page_layout.left" :min="5" :max="50" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-sm">ارتفاع ناحیه سربرگ (mm)<PersianNumberInput v-model="form.page_layout.header_height" :min="0" :max="100" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
+       <label class="text-sm">ارتفاع ناحیه پاصفحه (mm)<PersianNumberInput v-model="form.page_layout.footer_height" :min="0" :max="70" :step="0.5" class="mt-1 w-full rounded-lg border-slate-300"/></label>
       </div>
       <p class="mt-4 rounded-lg bg-slate-50 p-3 text-xs leading-6 text-slate-600">ناحیه‌های رنگی سربرگ و پاصفحه و کادر خط‌چین محدوده امن متن را در پیش‌نمایش نشان می‌دهند. بدنه نامه خارج از این محدوده‌ها قرار می‌گیرد.</p>
       <div class="mt-5 flex justify-end gap-2"><button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm" @click="showPageLayoutDialog=false">بستن</button><button type="button" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white" @click="showPageLayoutDialog=false">اعمال تنظیمات</button></div>

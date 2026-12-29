@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PersianNumberInput from "@/Components/PersianNumberInput.vue";
+
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -29,7 +31,7 @@ function submit(): void { form.post(route('telephony.faxes.dispatch.store'), { f
             <label class="block text-sm font-semibold">شماره فکس مقصد<input v-model="form.destination_number" required inputmode="tel" dir="ltr" pattern="[0-9]{3,20}" class="mt-2 w-full rounded-xl border-slate-300 text-left" /><span class="mt-2 block text-xs font-normal leading-6 text-slate-500">شماره کامل با کد شهر، بدون پیش‌شمارهٔ تماس داخلی؛ با ارقام انگلیسی.</span><span v-if="form.errors.destination_number" class="block text-xs text-red-700">{{ form.errors.destination_number }}</span></label>
             <div class="grid gap-4 sm:grid-cols-2">
                 <label class="block text-sm font-semibold">داخلی فکس مقصد (اختیاری)<input v-model="form.destination_extension" dir="ltr" maxlength="20" pattern="[0-9*#]{1,20}" placeholder="105#" class="mt-2 w-full rounded-xl border-slate-300 text-left" /><span v-if="form.errors.destination_extension" class="block text-xs text-red-700">{{ form.errors.destination_extension }}</span></label>
-                <label v-if="form.destination_extension" class="block text-sm font-semibold">انتظار پیش از گرفتن داخلی (ثانیه)<input v-model.number="form.extension_wait_seconds" type="number" min="1" max="60" class="mt-2 w-full rounded-xl border-slate-300" /><span v-if="form.errors.extension_wait_seconds" class="block text-xs text-red-700">{{ form.errors.extension_wait_seconds }}</span></label>
+                <label v-if="form.destination_extension" class="block text-sm font-semibold">انتظار پیش از گرفتن داخلی (ثانیه)<PersianNumberInput v-model="form.extension_wait_seconds" :min="1" :max="60" class="mt-2 w-full rounded-xl border-slate-300" /><span v-if="form.errors.extension_wait_seconds" class="block text-xs text-red-700">{{ form.errors.extension_wait_seconds }}</span></label>
                 <p class="text-xs leading-6 text-slate-500 sm:col-span-2">برای مقصد دارای راهنمای صوتی، کلیدهای داخلی و زمان انتظار پس از شماره‌گیری اصلی را وارد کنید؛ در صورت نیاز # را انتهای داخلی بنویسید. انتقال توسط اپراتور انسانی پشتیبانی نمی‌شود.</p>
             </div>
             <label class="block text-sm font-semibold">خط ارسال<select v-model="form.device_id" required class="mt-2 w-full rounded-xl border-slate-300"><option :value="null" disabled>انتخاب کامپیوتر متصل</option><option v-for="device in devices" :key="device.id" :value="device.id">{{ device.name }}</option></select><span v-if="form.errors.device_id" class="mt-2 block text-xs text-red-700">{{ form.errors.device_id }}</span></label>

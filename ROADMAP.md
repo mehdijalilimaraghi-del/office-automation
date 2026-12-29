@@ -1971,3 +1971,8 @@ Verify mixed-script number presentation in browser and print, including live Ine
 ## Phonebook and payroll number presentation
 
 Verify phonebook and payroll year presentation in RTL browser.
+
+
+## Persian inputs and tax brackets
+
+Verify payroll tax dialog and numeric inputs with real users on narrow RTL screens.
