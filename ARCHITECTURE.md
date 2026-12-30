@@ -1404,3 +1404,5 @@ Holiday preview and import check the occasion column before reading or writing i
 
 
 MonthlyAttendance supplies the same period-filtered roster to the attendance workspace and print preview, using attendance, positive salary workdays and nonzero attendance summaries. Payroll staff authorization protects both. The print view receives names and calendar dates only. The separate new-entry picker excludes roster IDs.
+
+The attendance print component owns A4 sizing and distributes the available table height across the days of the month.

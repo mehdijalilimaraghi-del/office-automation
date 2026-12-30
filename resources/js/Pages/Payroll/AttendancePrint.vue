@@ -45,7 +45,7 @@ onMounted(async () => {
                     </tr>
                     <tr>
                         <template v-for="(_, i) in sheet" :key="i">
-                            <th>ورود</th><th>خروج</th><th class="group-end">م. ساعتی</th>
+                            <th>ورود</th><th>خروج</th><th>م. ساعتی</th>
                         </template>
                     </tr>
                 </thead>
@@ -53,7 +53,7 @@ onMounted(async () => {
                     <tr v-for="day in days" :key="day.day" :class="day.holiday ? 'holiday' : day.weekday === 6 ? 'friday' : day.weekday === 5 ? 'thursday' : ''">
                         <th>{{ weekdays[day.weekday] }}</th><td dir="ltr">{{ persianDigits(day.date) }}</td>
                         <template v-for="(_, i) in sheet" :key="i">
-                            <td></td><td></td><td class="group-end"></td>
+                            <td></td><td></td><td></td>
                         </template>
                     </tr>
                 </tbody>
@@ -71,15 +71,13 @@ onMounted(async () => {
 .print-button:hover { background: #3730a3; }
 .print-button:focus-visible { outline: 2px solid #4338ca; outline-offset: 3px; }
 .sheet { width: 194mm; max-width: none; background: white; margin: 0 auto 1.5rem; padding: 3mm; box-shadow: 0 2px 12px #0002; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; color: #111; }
+table { width: 100%; height: 279mm; border-collapse: collapse; table-layout: fixed; font-size: 10pt; color: #111; }
 .day-col { width: 19mm; } .date-col { width: 22mm; }
-th, td { border: .25mm solid #333; text-align: center; vertical-align: middle; padding: .5mm; overflow-wrap: anywhere; }
+th, td { border: .25mm solid #333; text-align: center; vertical-align: middle; padding: 0 .5mm; line-height: 1.15; overflow-wrap: anywhere; }
 thead th { font-weight: 700; }
 .month-title { background: #83b9ba; font-size: 13pt; height: 9mm; }
-.person-name { height: 7mm; border-left-width: .7mm; }
-.group-end { border-left-width: .7mm; }
+.person-name { height: 7mm; }
 thead tr:last-child { height: 6mm; }
-tbody tr { height: 7.7mm; }
 .holiday { background: #e6b6e6; }
 .thursday { background: #fff3a1; }
 .friday { background: #c3ed9b; }

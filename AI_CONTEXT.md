@@ -2037,3 +2037,5 @@ Holiday occasion support requires the nullable payroll_holidays.occasion migrati
 
 
 The attendance tab has a single paper-print action. The employee selector contains only the monthly roster, including salary workdays and daily attendance. New entries use a separate, explicitly opened picker.
+
+Attendance print sheets use uniform borders and a fixed A4-safe height, with row height distributed across the month's days.

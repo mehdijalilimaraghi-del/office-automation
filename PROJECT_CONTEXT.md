@@ -2610,3 +2610,5 @@ Holiday import requires the occasion column to compare and update existing holid
 
 
 Employees can complete the printed timesheet by hand. The monthly roster includes employees with recorded daily attendance or monthly workdays. Registering another employee is a separate action.
+
+The paper timesheet uses evenly spaced day rows across the printable A4 area.
