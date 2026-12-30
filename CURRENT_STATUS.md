@@ -3190,3 +3190,4 @@ Payroll holiday settings now show one year at a time with a separate registratio
 ## Payroll holiday import
 
 Payroll holidays can be previewed from the Persian Calendar API and imported by payroll staff. Existing dates are preserved; estimated dates are skipped.
+Offline snapshots cover 1405 and 1406. The holiday grid displays four columns on large screens.

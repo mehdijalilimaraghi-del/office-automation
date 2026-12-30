@@ -131,6 +131,9 @@ final class PayrollController extends Controller
             'departments' => $configure ? Department::where('is_active', true)->with('manager:id,name')->orderBy('name')->get(['id', 'name', 'manager_id']) : [],
             'people' => $this->people()->when(! $configure, fn ($q) => $q->whereHas('departments', fn ($d) => $d->where('departments.id', $s->department_id)))->with('departments:id,name')->orderBy('name')->get(['id', 'name']),
             'canConfigure' => $configure, 'canEditSettings' => $configure || $access->manager($r->user()), 'canManageRules' => $access->staff($r->user()),
+            'holidayEndpoints' => $access->staff($r->user()) ? [
+                'preview' => route('payroll.holidays.preview', [], false), 'import' => route('payroll.holidays.import', [], false),
+            ] : null,
             'brackets' => $access->staff($r->user()) ? DB::table('payroll_tax_brackets')->orderByDesc('year')->orderBy('level')->get() : [],
             'holidays' => $access->staff($r->user()) ? DB::table('payroll_holidays')->orderByDesc('year')->orderBy('month')->orderBy('day')->get()
                 ->map(fn ($h) => ['year' => (int) $h->year, 'month' => (int) $h->month, 'day' => (int) $h->day, 'is_active' => (bool) $h->is_active]) : [],
@@ -242,7 +245,8 @@ final class PayrollController extends Controller
             ->keyBy(fn ($h) => sprintf('%02d/%02d', $h->month, $h->day));
         $days = array_map(fn ($d) => $d + ['exists' => $existing->has(sprintf('%02d/%02d', $d['month'], $d['day']))], $result['days']);
 
-        return response()->json(['year' => $year, 'days' => $days, 'fingerprint' => $result['fingerprint'], 'source' => IranHolidaySource::SOURCE]);
+        return response()->json(['year' => $year, 'days' => $days, 'fingerprint' => $result['fingerprint'],
+            'source' => IranHolidaySource::SOURCE, 'offline' => $result['offline']]);
     }
 
     public function importHolidays(Request $r, IranHolidaySource $source)
@@ -270,7 +274,7 @@ final class PayrollController extends Controller
                     'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
                 $count++;
             }
-            app(AuditService::class)->record('payroll.holidays.imported', $r->user(), null, ['year' => $year, 'count' => $count, 'source' => IranHolidaySource::SOURCE]);
+            app(AuditService::class)->record('payroll.holidays.imported', $r->user(), null, ['year' => $year, 'count' => $count, 'source' => IranHolidaySource::SOURCE, 'offline' => $result['offline']]);
 
             return $count;
         });

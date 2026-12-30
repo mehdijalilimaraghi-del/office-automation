@@ -19,6 +19,7 @@ const props = defineProps<{
     departments: Array<{ id: number; name: string; manager: { name: string } | null }>;
     people: Array<{ id: number; name: string; departments: Array<{ id: number }> }>;
     canConfigure: boolean; canEditSettings: boolean; canManageRules: boolean; brackets: Bracket[];
+    holidayEndpoints: { preview: string; import: string } | null;
     holidays: Array<{ year: number; month: number; day: number; is_active: boolean | number }>;
 }>();
 const clock = (n: number | null) => n === null ? "" : String(Math.floor(n / 60)).padStart(2,"0") + ":" + String(n % 60).padStart(2,"0");
@@ -43,7 +44,7 @@ const holidayYears = computed(() => [...new Set([Number(holidayYear.value), curr
 const holidayRows = computed(() => props.holidays.filter(h => Number(h.year) === Number(holidayYear.value))
     .map(h => ({ year: Number(h.year), month: Number(h.month), day: Number(h.day), is_active: h.is_active === true || Number(h.is_active) === 1 }))
     .sort((a, b) => a.month - b.month || a.day - b.day));
-type HolidayPreview = { year: number; fingerprint: string; source: string; days: Array<{ month: number; day: number; title: string; estimate: boolean; exists: boolean }> };
+type HolidayPreview = { year: number; fingerprint: string; source: string; offline: boolean; days: Array<{ month: number; day: number; title: string; estimate: boolean; exists: boolean }> };
 const importDialog = ref(false);
 const importYear = ref(currentYear);
 const preview = ref<HolidayPreview | null>(null);
@@ -65,10 +66,11 @@ async function loadPreview() {
     importError.value = '';
     preview.value = null;
     try {
-        const { data } = await axios.get<HolidayPreview>(route('payroll.holidays.preview'), { params: { year: importYear.value } });
+        if (!props.holidayEndpoints) throw new Error('Missing holiday endpoints');
+        const { data } = await axios.get<HolidayPreview>(props.holidayEndpoints.preview, { params: { year: importYear.value } });
         preview.value = data;
     } catch (error) {
-        importError.value = axios.isAxiosError(error) ? error.response?.data?.message ?? 'دریافت تعطیلات ممکن نشد.' : 'دریافت تعطیلات ممکن نشد.';
+        importError.value = holidayRequestError(error, 'دریافت تعطیلات ممکن نشد.');
     } finally { importBusy.value = false; }
 }
 async function confirmImport() {
@@ -77,15 +79,25 @@ async function confirmImport() {
     importBusy.value = true;
     importError.value = '';
     try {
-        const { data } = await axios.post<{ count: number }>(route('payroll.holidays.import'), { year: selected.year, fingerprint: selected.fingerprint });
+        if (!props.holidayEndpoints) throw new Error('Missing holiday endpoints');
+        const { data } = await axios.post<{ count: number }>(props.holidayEndpoints.import, { year: selected.year, fingerprint: selected.fingerprint });
         holidayYear.value = selected.year;
         importMessage.value = `${persianDigits(String(data.count))} تعطیلی جدید ثبت شد.`;
         importDialog.value = false;
         router.reload({ only: ['holidays'] });
     } catch (error) {
-        importError.value = axios.isAxiosError(error) ? error.response?.data?.message ?? 'ثبت تعطیلات ممکن نشد.' : 'ثبت تعطیلات ممکن نشد.';
+        importError.value = holidayRequestError(error, 'ثبت تعطیلات ممکن نشد.');
         if (axios.isAxiosError(error) && error.response?.status === 409) preview.value = null;
     } finally { importBusy.value = false; }
+}
+function holidayRequestError(error: unknown, fallback: string): string {
+    if (!axios.isAxiosError(error)) return 'مسیر دریافت تعطیلات در دسترس نیست. صفحه را تازه‌سازی کنید.';
+    const message = error.response?.data?.message;
+    if (typeof message === 'string' && /[\u0600-\u06ff]/.test(message)) return message;
+    if (error.response?.status === 401 || error.response?.status === 419) return 'نشست شما پایان یافته است. صفحه را تازه‌سازی کنید.';
+    if (error.response?.status === 403) return 'دسترسی به تنظیمات تعطیلات ندارید.';
+    if (error.response?.status === 404) return 'مسیر دریافت تعطیلات روی سرور یافت نشد. نسخه سامانه را بررسی کنید.';
+    return error.response?.status ? `${fallback} (HTTP ${error.response.status})` : `${fallback} ارتباط با سرور را بررسی کنید.`;
 }
 const members = computed(() => props.people.filter(p => p.departments.some(d => d.id === Number(form.department_id))));
 const leaveDialog = useDraftLeaveDialog(() => !form.processing && (form.isDirty || (holidayDialog.value && holiday.isDirty)));
@@ -247,7 +259,7 @@ function saveBracket() {
                     <option v-for="year in holidayYears" :key="year" :value="year">{{ persianDigits(String(year)) }}</option>
                 </select>
             </label>
-            <div v-if="holidayRows.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div v-if="holidayRows.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <article v-for="h in holidayRows" :key="h.month+':'+h.day" class="flex items-center justify-between gap-3 rounded-xl border p-4">
                     <div><p class="font-semibold">{{ persianDigits(String(h.day)) }} {{ payrollMonths[h.month-1] }}</p>
                         <span class="mt-2 inline-block rounded-full px-2 py-1 text-xs" :class="h.is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'">{{ h.is_active ? 'فعال' : 'غیرفعال' }}</span>
@@ -285,6 +297,7 @@ function saveBracket() {
                             </table>
                         </div>
                         <p class="text-xs text-slate-500">منبع داده <a href="https://www.persian-calendar.com/developers" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline">Persian Calendar API</a></p>
+                        <p v-if="preview.offline" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">منبع آنلاین در دسترس نبود. پیش‌نمایش از نسخه محلی تقویم نمایش داده شده است.</p>
                     </template>
                     <footer class="flex flex-wrap justify-end gap-3 border-t pt-4">
                         <button type="button" :disabled="importBusy" class="rounded-xl border px-4 py-2 text-sm" @click="importDialog = false">بستن</button>

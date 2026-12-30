@@ -60,8 +60,21 @@ class PayrollHolidayImportTest extends TestCase
     public function test_invalid_or_unavailable_source_cannot_write(): void
     {
         Http::fake(fn () => throw new ConnectionException('offline'));
-        $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1405]))->assertStatus(503);
-        $this->postJson(route('payroll.holidays.import'), ['year' => 1405, 'fingerprint' => str_repeat('a', 64)])->assertStatus(503);
+        $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1404]))->assertStatus(503);
+        $this->postJson(route('payroll.holidays.import'), ['year' => 1404, 'fingerprint' => str_repeat('a', 64)])->assertStatus(503);
         $this->assertDatabaseCount('payroll_holidays', 0);
+    }
+
+    public function test_offline_snapshot_import_is_idempotent_and_preserves_disabled_dates(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('offline'));
+        DB::table('payroll_holidays')->insert(['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => false]);
+        $preview = $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1405]))
+            ->assertOk()->assertJsonPath('offline', true)->assertJsonPath('days.0.exists', true);
+        $payload = ['year' => 1405, 'fingerprint' => $preview->json('fingerprint')];
+        $this->postJson(route('payroll.holidays.import'), $payload)->assertOk()->assertJsonPath('count', 25);
+        $this->postJson(route('payroll.holidays.import'), $payload)->assertOk()->assertJsonPath('count', 0);
+        $this->assertDatabaseCount('payroll_holidays', 26);
+        $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => false]);
     }
 }

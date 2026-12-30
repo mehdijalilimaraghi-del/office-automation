@@ -12,25 +12,33 @@ final class IranHolidaySource
 
     public function __construct(private PayrollCalendar $calendar) {}
 
-    /** @return array{days: array, fingerprint: string} */
+    /** @return array{days: array, fingerprint: string, offline: bool} */
     public function fetch(int $year): array
     {
+        $body = null;
         try {
             $request = Http::acceptJson()->withUserAgent('OfficeAutomation/1.0')
-                ->withoutRedirecting()->timeout(15)->connectTimeout(5);
+                ->withoutRedirecting()->timeout(8)->connectTimeout(3);
             // Windows installations can use the OS trust store while retaining TLS verification.
             if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA') && defined('CURLOPT_SSL_OPTIONS')) {
                 $request->withOptions(['curl' => [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA]]);
             }
             $response = $request->get('https://www.persian-calendar.com/api/holidays', ['year' => $year]);
-        } catch (ConnectionException $e) {
-            throw new RuntimeException('دریافت تعطیلات ممکن نشد. اتصال اینترنت سرور را بررسی کنید.', previous: $e);
+            if ($response->successful() && strlen($response->body()) <= 1_000_000) {
+                $body = $response->json();
+            }
+        } catch (ConnectionException) {
+            // A bundled snapshot keeps supported years available without internet access.
         }
 
-        if (! $response->successful() || strlen($response->body()) > 1_000_000) {
-            throw new RuntimeException('منبع تقویم پاسخ معتبر نداد. دوباره تلاش کنید.');
+        $offline = $body === null;
+        if ($offline) {
+            $path = resource_path("data/iran-holidays/{$year}.json");
+            if ($year < 1347 || $year > 1600 || ! is_file($path)) {
+                throw new RuntimeException('دریافت تعطیلات ممکن نشد و نسخه محلی این سال موجود نیست. اتصال اینترنت سرور را بررسی کنید.');
+            }
+            $body = json_decode(file_get_contents($path), true);
         }
-        $body = $response->json();
         if (! is_array($body) || ($body['year'] ?? null) !== $year || ! is_array($body['data'] ?? null) || count($body['data']) > 366) {
             throw new RuntimeException('ساختار پاسخ منبع تقویم معتبر نیست.');
         }
@@ -68,6 +76,6 @@ final class IranHolidaySource
         ksort($days);
         $days = array_values($days);
 
-        return ['days' => $days, 'fingerprint' => hash('sha256', json_encode([$year, $days], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))];
+        return ['days' => $days, 'offline' => $offline, 'fingerprint' => hash('sha256', json_encode([$year, $days], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))];
     }
 }
