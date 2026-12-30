@@ -2623,3 +2623,5 @@ The paper timesheet uses evenly spaced day rows across the printable A4 area, wi
 Payslip printing groups employee details, earnings, deductions and net payment. Unrecorded details appear as a dash. Published amounts remain immutable.
 
 The organization administrator sets the logo and name in organization settings. Both appear on the payslip header.
+
+Payroll staff may confirm the company/personal split of net pay and maintain supplemental print identity fields. Insurance sheets use recorded insurance inputs. Settlement estimates require reviewed service days, leave balance, minimum wage and prior payments.

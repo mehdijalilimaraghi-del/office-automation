@@ -28,6 +28,7 @@ const tabs = [
                     <Link v-for="tab in tabs" :key="tab.key" :href="route('payroll.index', { mode: tab.key })"
                         class="module-tab" :aria-current="active === tab.key ? 'page' : undefined">{{ tab.label }}</Link>
                 </template>
+                <Link v-if="abilities?.payroll_staff" :href="route('payroll.print.center')" class="module-tab" :aria-current="active === 'print' ? 'page' : undefined">مرکز چاپ فیش</Link>
                 <Link v-if="abilities?.payroll_import_users" :href="route('payroll.links')" class="module-tab" :aria-current="active === 'links' ? 'page' : undefined">ورود کارکنان به کاربران</Link>
                 <Link :href="route('payroll.mine')" class="module-tab" :aria-current="active === 'mine' ? 'page' : undefined">فیش‌های من</Link>
                 <Link v-if="abilities?.payroll_settings" :href="route('payroll.settings')" class="module-tab" :aria-current="active === 'settings' ? 'page' : undefined">تنظیمات مالی</Link>

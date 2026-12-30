@@ -1417,3 +1417,5 @@ The attendance print component owns A4 sizing, day-row distribution and the sepa
 PayslipPrintDetails captures available profile, position, organization and period details in the encrypted publication snapshot. The print view reads this snapshot without modifying historical slips.
 
 The logo is stored on the private local disk. The payslip logo endpoint applies the same ownership and payroll-staff checks as the slip.
+
+PayslipPrintData resolves print-only details and payment allocations without changing published amounts. PayrollSettlement calculates reviewable estimates. PayrollPrintController protects staff-only batch printing and encrypted, revision-checked print records.

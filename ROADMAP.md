@@ -2001,3 +2001,5 @@ Verify the monthly roster and paper timesheet with the owner, including employee
 Verify the payslip layout on the target printer and confirm any additional personnel fields before adding them to the source model.
 
 Confirm the configured organization logo and name in the physical payslip print.
+
+Verify the A5 margins, A4 batch layout, insurance figures and settlement estimates with payroll staff and the target printer.

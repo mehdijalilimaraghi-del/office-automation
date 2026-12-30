@@ -136,12 +136,12 @@ final class PayrollController extends Controller
         $access = $this->guard($r);
         abort_unless($slip->user_id == $r->user()->id || $access->staff($r->user()), 404);
 
-        $snapshot = $slip->snapshot;
+        $snapshot = app(\App\Modules\Payroll\Services\PayslipPrintData::class)->slip($slip);
         $branding = app(\App\Core\Settings\Services\SystemSettingsService::class)
             ->get(['organization.name' => null, 'organization.logo.path' => null]);
         $organization = $branding['organization.name'] ?: ($snapshot['print_details']['organization'] ?? null);
 
-        return Inertia::render('Payroll/Slip', ['slip' => ['year' => $slip->year, 'month' => $slip->month,
+        return Inertia::render('Payroll/Slip', ['canManage' => $access->staff($r->user()), 'slip' => ['year' => $slip->year, 'month' => $slip->month,
             'snapshot' => $snapshot, 'organization' => $organization,
             'logo_url' => $branding['organization.logo.path'] ? route('payroll.slip.logo', $slip, false) : null,
             'published_at' => $slip->created_at]])

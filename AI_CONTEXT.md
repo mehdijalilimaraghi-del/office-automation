@@ -2050,3 +2050,5 @@ Attendance print sheets use thin grid borders and thicker separators between emp
 Payslip printing uses the published encrypted snapshot and an A5 landscape form. Do not invent missing employee fields or rewrite published slips.
 
 Organization branding is managed in organization settings. Payslip names and logos use the current configured branding.
+
+The payroll print center is restricted to payroll staff. It supports normal, insurance-based and reviewed settlement sheets, individual or four-per-A4 batch printing. Payment splits are suggestions until confirmed by staff. Preserve published salary snapshots and never infer missing personal fields.

@@ -1325,3 +1325,5 @@ The attendance print browser test checks thin grid lines, thicker employee separ
 Run PayrollWorkspaceTest and node tests/Frontend/payroll-slip-print-browser.mjs for payslip changes. Set PAYROLL_SLIP_PDF to a temporary path for a Chrome print sample. Verify physical printing separately.
 
 Run OrganizationSettingsTest and verify the protected payslip logo endpoint, upload validation and removal when changing branding.
+
+Run PayrollPrintTest, PayrollWorkspaceTest and the payslip print browser test. Inspect the A5 PDF page size and verify A4 batch and physical printer output separately.

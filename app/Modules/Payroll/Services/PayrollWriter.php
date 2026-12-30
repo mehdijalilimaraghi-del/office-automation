@@ -57,6 +57,7 @@ final class PayrollWriter
             }
             $snapshot['employee_name'] = $user->name;
             $snapshot['print_details'] = app(PayslipPrintDetails::class)->capture($user, $year, $month);
+            $snapshot['insurance_print'] = app(PayslipPrintData::class)->insurance($user->id, $year, $month);
             $slip = Payslip::create(['user_id' => $user->id, 'year' => $year, 'month' => $month, 'snapshot' => $snapshot, 'published_by' => $actor->id]);
             app(AuditService::class)->record('payroll.payslip.published', $slip, null, ['year' => $year, 'month' => $month]);
 

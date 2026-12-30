@@ -3212,3 +3212,5 @@ Attendance print uses thicker employee-group separators, thin grid lines and day
 Payslip print now uses a landscape, grouped form with income, deductions and net pay in words. Available identity and work-time details are captured at publication. Older slips retain their original data.
 
 Organization settings now support a validated logo upload and removal. Payslip printing reads the configured organization name and logo.
+
+The payroll print center provides staff-managed print details, confirmed company/personal payment splits, insurance-based sheets and reviewed settlement calculations. A5 uses a reduced print margin. Physical printer acceptance remains pending.

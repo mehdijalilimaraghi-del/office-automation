@@ -32,13 +32,16 @@ final class PayrollCalculator
         $n = fn (string $key) => max(0, (int) ($salary[$key] ?? 0));
         $kind = $n('Type');
         $days = $n('Karkard');
+        if ($days > 31 || $n('KarkardBime') > 31) {
+            throw ValidationException::withMessages(['salary' => 'روزهای کارکرد و بیمه نمی‌توانند بیشتر از ۳۱ روز باشند.']);
+        }
         $base = $n('Base') * $days;
         $seniority = $kind === 4 ? 0 : $n('Sanavat') * $days;
         $overtime = $this->minutes($summary['OverTime'] ?? 0);
         $under = $this->minutes($summary['UnderTime'] ?? 0);
         $insuranceBase = $n('BimeDastmozd') * $n('KarkardBime') + $n('BimeMazaya');
-        $employeeInsurance = (int) ceil($insuranceBase * .07);
-        $companyInsurance = (int) ceil($insuranceBase * .23);
+        $employeeInsurance = intdiv($insuranceBase * 7 + 99, 100);
+        $companyInsurance = intdiv($insuranceBase * 23 + 99, 100);
         $insurance = match ($kind) {
             1 => (int) ceil($companyInsurance * (1 - min($overtime / 60, 176) / 176)) + $employeeInsurance,
             2 => $companyInsurance + $employeeInsurance,
