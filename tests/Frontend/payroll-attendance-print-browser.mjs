@@ -35,9 +35,18 @@ for (const count of [29, 30, 31]) {
     const style = getComputedStyle(cell); return [style.borderLeftWidth, style.borderRightWidth, style.borderTopWidth, style.borderBottomWidth];
   });
   const heights = rows.map(row => row.getBoundingClientRect().height);
+  const thin = parseFloat(getComputedStyle(table.querySelector('tbody td')).borderTopWidth);
+  const dividers = [...table.querySelectorAll('.group-divider')];
+  const bordersCorrect = dividers.length === 2 * (count + 2)
+    && [...table.querySelectorAll('th,td')].every(cell => {
+      const style = getComputedStyle(cell);
+      return parseFloat(style.borderTopWidth) === thin && parseFloat(style.borderBottomWidth) === thin
+        && parseFloat(style.borderRightWidth) === thin
+        && (cell.classList.contains('group-divider') ? parseFloat(style.borderLeftWidth) > thin : parseFloat(style.borderLeftWidth) === thin);
+    });
   measurements.push({count, tableHeight:table.getBoundingClientRect().height, borders:[...new Set(widths)], min:Math.min(...heights), max:Math.max(...heights)});
   geometry &&= Math.abs(table.getBoundingClientRect().height - 279*96/25.4) < 3
-    && new Set(widths).size === 1 && Math.max(...heights)-Math.min(...heights) < 2;
+    && bordersCorrect && Math.max(...heights)-Math.min(...heights) < 2;
   app.unmount(); host.remove();
 }
 const result=document.createElement('pre'); result.id='result'; result.textContent=ok && geometry?'PASS':'FAIL '+JSON.stringify(measurements); document.body.append(result);

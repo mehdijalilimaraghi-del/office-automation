@@ -41,11 +41,11 @@ onMounted(async () => {
                     <tr><th :colspan="2 + sheet.length * 3" class="month-title">{{ payrollMonths[month - 1] }} {{ persianDigits(String(year)) }}</th></tr>
                     <tr>
                         <th rowspan="2">روز</th><th rowspan="2">تاریخ</th>
-                        <th v-for="(person, i) in sheet" :key="i" colspan="3" class="person-name">{{ person?.name ?? '' }}</th>
+                        <th v-for="(person, i) in sheet" :key="i" colspan="3" class="person-name" :class="{ 'group-divider': i < sheet.length - 1 }">{{ person?.name ?? '' }}</th>
                     </tr>
                     <tr>
                         <template v-for="(_, i) in sheet" :key="i">
-                            <th>ورود</th><th>خروج</th><th>م. ساعتی</th>
+                            <th>ورود</th><th>خروج</th><th :class="{ 'group-divider': i < sheet.length - 1 }">م. ساعتی</th>
                         </template>
                     </tr>
                 </thead>
@@ -53,7 +53,7 @@ onMounted(async () => {
                     <tr v-for="day in days" :key="day.day" :class="day.holiday ? 'holiday' : day.weekday === 6 ? 'friday' : day.weekday === 5 ? 'thursday' : ''">
                         <th>{{ weekdays[day.weekday] }}</th><td dir="ltr">{{ persianDigits(day.date) }}</td>
                         <template v-for="(_, i) in sheet" :key="i">
-                            <td></td><td></td><td></td>
+                            <td></td><td></td><td :class="{ 'group-divider': i < sheet.length - 1 }"></td>
                         </template>
                     </tr>
                 </tbody>
@@ -77,6 +77,7 @@ th, td { border: .25mm solid #333; text-align: center; vertical-align: middle; p
 thead th { font-weight: 700; }
 .month-title { background: #83b9ba; font-size: 13pt; height: 9mm; }
 .person-name { height: 7mm; }
+.group-divider { border-left: .6mm solid #333; }
 thead tr:last-child { height: 6mm; }
 .holiday { background: #e6b6e6; }
 .thursday { background: #fff3a1; }

@@ -1313,4 +1313,4 @@ If holiday preview reports a missing schema, check migrate:status for 2026_12_30
 
 Run MonthlyAttendancePrintTest and node tests/Frontend/payroll-attendance-print-browser.mjs to verify salary-only workdays, period isolation and blank paper cells. Run node tests/Frontend/payroll-draft-browser.mjs to check the custom roster selector and separate new-entry picker.
 
-The attendance print browser test checks uniform borders and table height for 29-, 30- and 31-day months. Set PAYROLL_PRINT_PDF to save a Chrome print sample for inspection.
+The attendance print browser test checks thin grid lines, thicker employee separators and table height for 29-, 30- and 31-day months. Set PAYROLL_PRINT_PDF to save a Chrome print sample for inspection.

@@ -3200,4 +3200,4 @@ The local holiday HTTP 500 was traced to an undefined occasion property with the
 
 Attendance provides a monthly roster and an A4 paper-print action, with three employee groups per sheet. The roster selector uses AppSelect and excludes employees without workdays; a separate picker starts new entries. Historical inactive employees are read-only.
 
-Attendance print borders are uniform and the day rows expand to fit the printable A4 height.
+Attendance print uses thicker employee-group separators, thin grid lines and day rows sized to the printable A4 height.

@@ -1993,4 +1993,4 @@ Verify occasion updates and the new nullable SQL Server column during deployment
 Verify the holiday occasion migration through the approved server deployment process and retry preview after activation.
 
 
-Verify the monthly roster and paper timesheet with the owner, including uniform lines, A4 spacing, long employee names and a physical printer.
+Verify the monthly roster and paper timesheet with the owner, including employee separators, A4 spacing, long employee names and a physical printer.
