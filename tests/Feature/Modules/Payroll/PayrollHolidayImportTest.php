@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PayrollHolidayImportTest extends TestCase
@@ -63,6 +64,34 @@ class PayrollHolidayImportTest extends TestCase
         Http::fake(fn () => throw new ConnectionException('offline'));
         $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1404]))->assertStatus(503);
         $this->postJson(route('payroll.holidays.import'), ['year' => 1404, 'fingerprint' => str_repeat('a', 64)])->assertStatus(503);
+        $this->assertDatabaseCount('payroll_holidays', 0);
+    }
+
+    public function test_holiday_operations_explain_a_missing_occasion_column(): void
+    {
+        $builder = Schema::getFacadeRoot();
+        Schema::swap(new class($builder)
+        {
+            public function __construct(private $builder) {}
+
+            public function hasColumn($table, $column)
+            {
+                return $table === 'payroll_holidays' && $column === 'occasion' ? false : $this->builder->hasColumn($table, $column);
+            }
+
+            public function __call($method, $arguments)
+            {
+                return $this->builder->$method(...$arguments);
+            }
+        });
+        Http::fake();
+        $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1405]))
+            ->assertStatus(503)->assertJsonFragment(['message' => 'ساختار مناسبت تعطیلات هنوز به‌روز نشده است. ابتدا به‌روزرسانی پایگاه داده را انجام دهید.']);
+        $this->postJson(route('payroll.holidays.import'), ['year' => 1405, 'fingerprint' => str_repeat('a', 64)])
+            ->assertStatus(503);
+        $this->postJson(route('payroll.holidays.save'), ['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => true, 'occasion' => 'نوروز'])
+            ->assertUnprocessable()->assertJsonValidationErrors('occasion');
+        Http::assertNothingSent();
         $this->assertDatabaseCount('payroll_holidays', 0);
     }
 

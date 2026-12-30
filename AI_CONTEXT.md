@@ -2031,3 +2031,6 @@ Use the payroll holiday preview and explicit confirmation. Preserve existing dat
 The 1405 and 1406 bundled snapshots are available when the online source is unreachable.
 Holiday requests support settings pages retained with older Inertia props.
 Import updates differing or empty holiday occasions after preview confirmation, preserving the active flag.
+
+
+Holiday occasion support requires the nullable payroll_holidays.occasion migration; do not bypass the schema guard.

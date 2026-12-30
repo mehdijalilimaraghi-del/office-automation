@@ -1306,3 +1306,6 @@ Validate holiday import with PayrollHolidayImportTest and payroll-tax-browser.mj
 Test offline snapshots and repeated imports as well. Snapshot provenance is documented in resources/data/iran-holidays/README.md.
 The payroll settings browser test also exercises a retained page without holiday endpoint props.
 Run the holiday import tests for missing, changed and unchanged occasions and verify the nullable occasion migration on SQL Server.
+
+
+If holiday preview reports a missing schema, check migrate:status for 2026_12_30_100000_add_occasion_to_payroll_holidays. Run PayrollHolidayImportTest for the schema guard.

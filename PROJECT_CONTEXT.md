@@ -2604,3 +2604,6 @@ Payroll staff may import reviewed holiday dates from a third-party calendar API.
 The 1405 and 1406 snapshots provide the same review workflow when the source is unavailable.
 Payroll staff can preview and import from a settings page retained across deployment.
 An imported holiday includes its occasion. Existing dates retain their active status when their occasion is updated.
+
+
+Holiday import requires the occasion column to compare and update existing holiday titles safely.

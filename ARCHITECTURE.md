@@ -1398,3 +1398,6 @@ Payroll uses IranHolidaySource for bounded HTTPS requests and server-side valida
 The source can fall back to bundled, validated snapshots. Relative import URLs are provided by the settings controller.
 The settings view derives same-origin holiday URLs from its settings path when retained Inertia props lack the URLs.
 The holiday import updates the nullable occasion column for changed dates in the same transaction, leaving their active state intact.
+
+
+Holiday preview and import check the occasion column before reading or writing it; settings tolerate older rows.

@@ -20,6 +20,7 @@ use App\Modules\Payroll\Services\PayrollWorkSchedule;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -137,7 +138,7 @@ final class PayrollController extends Controller
             'brackets' => $access->staff($r->user()) ? DB::table('payroll_tax_brackets')->orderByDesc('year')->orderBy('level')->get() : [],
             'holidays' => $access->staff($r->user()) ? DB::table('payroll_holidays')->orderByDesc('year')->orderBy('month')->orderBy('day')->get()
                 ->map(fn ($h) => ['year' => (int) $h->year, 'month' => (int) $h->month, 'day' => (int) $h->day,
-                    'is_active' => (bool) $h->is_active, 'occasion' => $h->occasion]) : [],
+                    'is_active' => (bool) $h->is_active, 'occasion' => $h->occasion ?? null]) : [],
         ]);
     }
 
@@ -225,6 +226,9 @@ final class PayrollController extends Controller
         if ($v['day'] > count($calendar->days($v['year'], $v['month']))) {
             throw ValidationException::withMessages(['day' => 'تاریخ تعطیلی معتبر نیست.']);
         }
+        if (array_key_exists('occasion', $v) && ! $this->holidayOccasionReady()) {
+            throw ValidationException::withMessages(['occasion' => self::HOLIDAY_SCHEMA_MESSAGE]);
+        }
         $values = ['is_active' => $v['is_active'], 'updated_at' => now()];
         if (array_key_exists('occasion', $v)) {
             $occasion = trim($v['occasion'] ?? '');
@@ -239,6 +243,9 @@ final class PayrollController extends Controller
     public function previewHolidays(Request $r, IranHolidaySource $source)
     {
         $this->guard($r, true);
+        if (! $this->holidayOccasionReady()) {
+            return response()->json(['message' => self::HOLIDAY_SCHEMA_MESSAGE], 503);
+        }
         $v = $r->validate(['year' => 'required|integer|between:1347,1600']);
         $year = (int) $v['year'];
         try {
@@ -262,6 +269,9 @@ final class PayrollController extends Controller
     public function importHolidays(Request $r, IranHolidaySource $source)
     {
         $this->guard($r, true);
+        if (! $this->holidayOccasionReady()) {
+            return response()->json(['message' => self::HOLIDAY_SCHEMA_MESSAGE], 503);
+        }
         $v = $r->validate(['year' => 'required|integer|between:1347,1600', 'fingerprint' => 'required|string|size:64|regex:/^[a-f0-9]{64}$/']);
         $year = (int) $v['year'];
         try {
@@ -300,6 +310,13 @@ final class PayrollController extends Controller
         });
 
         return response()->json(['count' => $count, 'updated' => $updated]);
+    }
+
+    private const HOLIDAY_SCHEMA_MESSAGE = 'ساختار مناسبت تعطیلات هنوز به‌روز نشده است. ابتدا به‌روزرسانی پایگاه داده را انجام دهید.';
+
+    private function holidayOccasionReady(): bool
+    {
+        return Schema::hasColumn('payroll_holidays', 'occasion');
     }
 
     public function link(Request $r, LegacyPayrollUsers $users)
