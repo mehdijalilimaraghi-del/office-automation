@@ -10,6 +10,7 @@ use App\Modules\Payroll\Models\LegacyRow;
 use App\Modules\Payroll\Models\PayrollEntry;
 use App\Modules\Payroll\Models\Payslip;
 use App\Modules\Payroll\Services\AttendanceWorkbook;
+use App\Modules\Payroll\Services\IranHolidaySource;
 use App\Modules\Payroll\Services\LegacyPayrollUsers;
 use App\Modules\Payroll\Services\PayrollAccess;
 use App\Modules\Payroll\Services\PayrollCalculator;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use IntlCalendar;
+use RuntimeException;
 
 final class PayrollController extends Controller
 {
@@ -130,7 +132,8 @@ final class PayrollController extends Controller
             'people' => $this->people()->when(! $configure, fn ($q) => $q->whereHas('departments', fn ($d) => $d->where('departments.id', $s->department_id)))->with('departments:id,name')->orderBy('name')->get(['id', 'name']),
             'canConfigure' => $configure, 'canEditSettings' => $configure || $access->manager($r->user()), 'canManageRules' => $access->staff($r->user()),
             'brackets' => $access->staff($r->user()) ? DB::table('payroll_tax_brackets')->orderByDesc('year')->orderBy('level')->get() : [],
-            'holidays' => $access->staff($r->user()) ? DB::table('payroll_holidays')->orderByDesc('year')->orderBy('month')->orderBy('day')->get() : [],
+            'holidays' => $access->staff($r->user()) ? DB::table('payroll_holidays')->orderByDesc('year')->orderBy('month')->orderBy('day')->get()
+                ->map(fn ($h) => ['year' => (int) $h->year, 'month' => (int) $h->month, 'day' => (int) $h->day, 'is_active' => (bool) $h->is_active]) : [],
         ]);
     }
 
@@ -223,6 +226,56 @@ final class PayrollController extends Controller
         app(AuditService::class)->record('payroll.holiday.updated', $r->user(), null, $v);
 
         return back()->with('success', 'تعطیلی دوره ذخیره شد.');
+    }
+
+    public function previewHolidays(Request $r, IranHolidaySource $source)
+    {
+        $this->guard($r, true);
+        $v = $r->validate(['year' => 'required|integer|between:1347,1600']);
+        $year = (int) $v['year'];
+        try {
+            $result = $source->fetch($year);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+        $existing = DB::table('payroll_holidays')->where('year', $year)->get()
+            ->keyBy(fn ($h) => sprintf('%02d/%02d', $h->month, $h->day));
+        $days = array_map(fn ($d) => $d + ['exists' => $existing->has(sprintf('%02d/%02d', $d['month'], $d['day']))], $result['days']);
+
+        return response()->json(['year' => $year, 'days' => $days, 'fingerprint' => $result['fingerprint'], 'source' => IranHolidaySource::SOURCE]);
+    }
+
+    public function importHolidays(Request $r, IranHolidaySource $source)
+    {
+        $this->guard($r, true);
+        $v = $r->validate(['year' => 'required|integer|between:1347,1600', 'fingerprint' => 'required|string|size:64|regex:/^[a-f0-9]{64}$/']);
+        $year = (int) $v['year'];
+        try {
+            $result = $source->fetch($year);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+        if (! hash_equals($result['fingerprint'], $v['fingerprint'])) {
+            return response()->json(['message' => 'اطلاعات منبع تغییر کرده است. پیش‌نمایش را دوباره دریافت کنید.'], 409);
+        }
+        $count = DB::transaction(function () use ($year, $result, $r) {
+            $existing = DB::table('payroll_holidays')->where('year', $year)->lockForUpdate()->get()
+                ->keyBy(fn ($h) => sprintf('%02d/%02d', $h->month, $h->day));
+            $count = 0;
+            foreach ($result['days'] as $day) {
+                if ($day['estimate'] || $existing->has(sprintf('%02d/%02d', $day['month'], $day['day']))) {
+                    continue;
+                }
+                DB::table('payroll_holidays')->insert(['year' => $year, 'month' => $day['month'], 'day' => $day['day'],
+                    'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+                $count++;
+            }
+            app(AuditService::class)->record('payroll.holidays.imported', $r->user(), null, ['year' => $year, 'count' => $count, 'source' => IranHolidaySource::SOURCE]);
+
+            return $count;
+        });
+
+        return response()->json(['count' => $count]);
     }
 
     public function link(Request $r, LegacyPayrollUsers $users)

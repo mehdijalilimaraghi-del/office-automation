@@ -10,11 +10,13 @@ const profile = await mkdtemp(path.join(tmpdir(), 'payroll-settings-'));
 const fixture = `
 import { createApp, h, nextTick } from 'vue';
 import Settings from '/resources/js/Pages/Payroll/Settings.vue';
+import axios from 'axios';
+axios.defaults.adapter = async config => ({config, status:200, statusText:'OK', headers:{}, data:{year:1405, fingerprint:'a'.repeat(64), source:'', days:[{month:1,day:1,title:'نوروز',estimate:false,exists:false}]}});
 window.route = name => '/' + name;
 const props = {
  settings: {department_id:null,delegates:[],revision:1,shift_start:510,shift_end:1020,lunch_minutes:30,workweek_days:5,thursday_start:null,thursday_end:null,thursday_lunch:null},
  departments:[], people:[], canConfigure:true, canEditSettings:true, canManageRules:true,
- holidays:[{year:1404,month:1,day:1,is_active:true},{year:1405,month:2,day:12,is_active:false}],
+ holidays:[{year:1404,month:1,day:1,is_active:true},{year:'1405',month:2,day:12,is_active:'0'},{year:1405,month:3,day:1,is_active:true}],
  brackets:[
  {year:1404,level:1,lower_amount:0,upper_amount:100000,percent:0,previous_tax:0},
  {year:1405,level:1,lower_amount:0,upper_amount:null,percent:10,previous_tax:0}
@@ -28,6 +30,16 @@ createApp({render:()=>h(Settings,props)}).mount('#app');
   await wait();
   check(![...document.querySelectorAll('option')].some(o=>o.textContent.includes('۱٬۴۰۵')),'Year contains grouping');
   check(document.querySelector('article').textContent.includes('۱۲ اردیبهشت'),'Holiday date order failed');
+  check(document.querySelector('article').textContent.includes('غیرفعال'),'Holiday active state failed');
+  const hs=[...document.querySelectorAll('label')].find(l=>l.textContent.includes('سال تقویم')).querySelector('select');
+  check([...hs.options].filter(o=>o.value==='1405').length===1,'Duplicate holiday year');
+  hs.value='1404';hs.dispatchEvent(new Event('change',{bubbles:true}));await wait();
+  check(document.querySelector('article').textContent.includes('۱ فروردین'),'Holiday year selection failed');
+  hs.value='1405';hs.dispatchEvent(new Event('change',{bubbles:true}));await wait();
+  button('دریافت تعطیلات سال').click();await wait();
+  button('دریافت پیش‌نمایش').click();await wait();
+  check(document.querySelector('dialog[open]').textContent.includes('نوروز'),'Holiday preview failed');
+  button('بستن').click();await wait();
   button('ثبت تعطیلی').click();await wait();
   check(document.querySelector('dialog[open]'),'Holiday dialog did not open');
   button('انصراف').click();await wait();

@@ -1299,3 +1299,7 @@ Run npm run build, node tests/Frontend/payroll-draft-browser.mjs and node tests/
 Check year selection, day-first dates and holiday registration in the payroll settings browser test.
 
 Meeting calendar visibility tests specify the meeting date range to remain valid across month boundaries.
+
+## Payroll holiday import
+
+Validate holiday import with PayrollHolidayImportTest and payroll-tax-browser.mjs. The external API needs HTTPS trust and network access. Windows uses the OS certificate store where supported.

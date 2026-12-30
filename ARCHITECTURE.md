@@ -1391,3 +1391,7 @@ Shared Persian numeric and time inputs keep display drafts separate from canonic
 ## Payroll holiday settings
 
 Holiday settings use existing payroll holiday endpoints and preserve the stored date format.
+
+## Payroll holiday import
+
+Payroll uses IranHolidaySource for bounded HTTPS requests and server-side validation. Import rechecks the preview fingerprint and inserts missing non-estimated dates transactionally.

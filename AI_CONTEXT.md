@@ -2024,3 +2024,7 @@ Use PersianNumberInput and PersianTimeInput for editable numeric values and cloc
 ## Payroll holiday settings
 
 Render calendar years without thousands separators. Keep holiday dates in day–month order.
+
+## Payroll holiday import
+
+Use the payroll holiday preview and explicit confirmation. Preserve existing dates and exclude estimated dates.

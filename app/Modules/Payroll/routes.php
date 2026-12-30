@@ -11,6 +11,8 @@ Route::middleware(['web', 'auth'])->prefix('payroll')->name('payroll.')->group(f
     Route::put('/settings', [PayrollController::class, 'saveSettings'])->name('settings.save');
     Route::post('/tax-brackets', [PayrollController::class, 'taxBracket'])->name('tax.save');
     Route::post('/holidays', [PayrollController::class, 'holiday'])->name('holidays.save');
+    Route::get('/holidays/preview', [PayrollController::class, 'previewHolidays'])->name('holidays.preview');
+    Route::post('/holidays/import', [PayrollController::class, 'importHolidays'])->name('holidays.import');
     Route::get('/links', [PayrollController::class, 'links'])->name('links');
     Route::post('/links', [PayrollController::class, 'link'])->name('links.save');
     Route::post('/entries', [PayrollController::class, 'saveEntry'])->name('entries.save');

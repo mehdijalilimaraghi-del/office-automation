@@ -3186,3 +3186,7 @@ Payroll tax brackets are grouped by year, with separate create/edit dialogs. Num
 ## Payroll holiday settings
 
 Payroll holiday settings now show one year at a time with a separate registration dialog. No automatic holiday import is enabled.
+
+## Payroll holiday import
+
+Payroll holidays can be previewed from the Persian Calendar API and imported by payroll staff. Existing dates are preserved; estimated dates are skipped.

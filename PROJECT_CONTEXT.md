@@ -2597,3 +2597,7 @@ Tax brackets are managed per year. An unlimited upper bound is stored as null. P
 ## Payroll holiday settings
 
 Holiday settings distinguish active and inactive dates for each year.
+
+## Payroll holiday import
+
+Payroll staff may import reviewed holiday dates from a third-party calendar API. Existing and estimated dates are left unchanged.

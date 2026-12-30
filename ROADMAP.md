@@ -1981,3 +1981,7 @@ Verify payroll tax dialog and numeric inputs with real users on narrow RTL scree
 ## Payroll holiday settings
 
 Consider a reviewed yearly holiday import from the University of Tehran Calendar Center official publications.
+
+## Payroll holiday import
+
+Payroll holiday import is implemented. Verify the source against the official University of Tehran calendar during acceptance.
