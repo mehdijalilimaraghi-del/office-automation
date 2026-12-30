@@ -12,6 +12,7 @@ use App\Modules\Payroll\Models\Payslip;
 use App\Modules\Payroll\Services\AttendanceWorkbook;
 use App\Modules\Payroll\Services\IranHolidaySource;
 use App\Modules\Payroll\Services\LegacyPayrollUsers;
+use App\Modules\Payroll\Services\MonthlyAttendance;
 use App\Modules\Payroll\Services\PayrollAccess;
 use App\Modules\Payroll\Services\PayrollCalculator;
 use App\Modules\Payroll\Services\PayrollCalendar;
@@ -63,9 +64,12 @@ final class PayrollController extends Controller
         [$year, $month] = $this->period($r);
         $v = $r->validate(['mode' => 'nullable|in:attendance,salary,slips,transactions', 'user_id' => 'nullable|integer']);
         $mode = $v['mode'] ?? 'attendance';
-        $people = $this->people()->orderBy('name')->get(['id', 'name']);
+        $eligible = $this->people()->orderBy('name')->get(['id', 'name']);
+        $roster = $mode === 'attendance' ? app(MonthlyAttendance::class) : null;
+        $people = $roster ? $roster->people($roster->records($year, $month)) : $eligible;
         $id = (int) ($v['user_id'] ?? 0);
-        abort_if($id && ! $people->contains('id', $id), 404);
+        $selected = $people->firstWhere('id', $id) ?? $eligible->firstWhere('id', $id);
+        abort_if($id && ! $selected, 404);
         $entries = $id ? PayrollEntry::where('user_id', $id)->where('year', $year)
             ->where(function ($q) use ($month) {
                 $q->where('month', $month)->orWhere('month', 0);
@@ -88,6 +92,8 @@ final class PayrollController extends Controller
             'annualSalaries' => $id && $mode === 'salary' ? PayrollEntry::where('user_id', $id)->where('year', $year)->where('kind', 'salary')->where('day', 0)->get(['month', 'revision', 'payload'])->map(fn ($e) => ['month' => $e->month, 'revision' => $e->revision, 'payload' => $e->payload]) : [],
             'publishedMonths' => $id && $mode === 'salary' ? Payslip::where('user_id', $id)->where('year', $year)->pluck('month')->map(fn ($m) => (int) $m) : [],
             'mode' => $mode, 'people' => $people, 'userId' => $id ?: null, 'year' => $year, 'month' => $month,
+            'selectedPerson' => $selected, 'availablePeople' => $roster ? $eligible->whereNotIn('id', $people->pluck('id'))->values() : [],
+            'attendanceReadOnly' => $roster && $id && ! $eligible->contains('id', $id),
             'shift' => ['start' => $settings->shift_start === null ? null : (int) $settings->shift_start,
                 'end' => $settings->shift_end === null ? null : (int) $settings->shift_end,
                 'lunch' => $settings->lunch_minutes === null ? null : (int) $settings->lunch_minutes],
@@ -99,6 +105,28 @@ final class PayrollController extends Controller
                 'id' => $e->id, 'kind' => $e->kind, 'day' => $e->day, 'month' => $e->month, 'revision' => $e->revision, 'payload' => $e->payload,
             ]), 'preview' => $preview, 'slipId' => $slip?->id,
         ]);
+    }
+
+    public function printAttendance(Request $r, MonthlyAttendance $roster, PayrollCalendar $calendar)
+    {
+        $this->guard($r, true);
+        $v = $r->validate(['year' => 'required|integer|between:1300,1600', 'month' => 'required|integer|between:1,12']);
+        $year = (int) $v['year'];
+        $month = (int) $v['month'];
+        $records = $roster->records($year, $month);
+        $byPerson = $records->groupBy('user_id');
+        $people = $roster->people($records)->map(fn ($person) => [
+            'id' => $person->id, 'name' => $person->name,
+            'days' => $byPerson->get($person->id)->mapWithKeys(fn ($entry) => [
+                $entry->day => collect($entry->payload)->only(['Enter', 'Left', 'Leave'])->all(),
+            ]),
+        ]);
+        $holidays = DB::table('payroll_holidays')->where('year', $year)->where('month', $month)
+            ->where('is_active', true)->pluck('day')->map(fn ($day) => (int) $day)->all();
+        $days = array_map(fn ($day) => $day + ['holiday' => in_array($day['day'], $holidays, true)], $calendar->days($year, $month));
+
+        return Inertia::render('Payroll/AttendancePrint', compact('year', 'month', 'people', 'days'))
+            ->toResponse($r)->header('Cache-Control', 'private, no-store');
     }
 
     public function mine(Request $r)

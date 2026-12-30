@@ -2034,3 +2034,6 @@ Import updates differing or empty holiday occasions after preview confirmation, 
 
 
 Holiday occasion support requires the nullable payroll_holidays.occasion migration; do not bypass the schema guard.
+
+
+Monthly attendance print uses recorded daily entries for the selected period. Keep new-employee registration separate from the monthly roster.

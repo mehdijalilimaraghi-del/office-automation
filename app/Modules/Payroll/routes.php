@@ -21,5 +21,6 @@ Route::middleware(['web', 'auth'])->prefix('payroll')->name('payroll.')->group(f
     Route::post('/movements', [PayrollController::class, 'movement'])->name('movements.save');
     Route::post('/publish', [PayrollController::class, 'publish'])->name('publish');
     Route::get('/attendance/export', [PayrollController::class, 'export'])->name('attendance.export');
+    Route::get('/attendance/print', [PayrollController::class, 'printAttendance'])->name('attendance.print');
     Route::post('/attendance/import', [PayrollController::class, 'import'])->name('attendance.import');
 });

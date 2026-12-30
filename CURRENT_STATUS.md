@@ -3196,3 +3196,6 @@ Holiday occasions are stored, displayed and editable. Import updates differing o
 
 
 The local holiday HTTP 500 was traced to an undefined occasion property with the migration pending. The local additive migration has been applied; missing-schema requests now return an actionable response.
+
+
+Attendance now provides a monthly roster and A4 print preview, with three employee groups per sheet. Historical inactive employees are read-only.
