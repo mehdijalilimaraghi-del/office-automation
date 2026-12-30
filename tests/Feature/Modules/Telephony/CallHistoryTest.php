@@ -213,6 +213,21 @@ class CallHistoryTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles('telephony/voicemail'));
     }
 
+    public function test_only_unanswered_calls_notify_the_target_and_replays_do_not_notify_again(): void
+    {
+        $owner = $this->user();
+        $other = $this->user();
+        $this->extension($owner);
+        $revision = $this->revision();
+        foreach (['busy', 'abandoned', 'missed'] as $result) {
+            $data = $this->data($revision, ['result' => $result, 'connected_seconds' => 0]);
+            $this->completion($data)->assertOk();
+            $this->completion($data)->assertOk();
+        }
+        Notification::assertSentToTimes($owner, \App\Modules\Notifications\Notifications\MissedCallNotification::class, 1);
+        Notification::assertNotSentTo($other, \App\Modules\Notifications\Notifications\MissedCallNotification::class);
+    }
+
     public function test_history_uses_telephone_timezone_and_local_date_boundaries_with_utc_storage(): void
     {
         config(['app.timezone' => 'UTC', 'telephony.timezone' => 'Asia/Tehran']);

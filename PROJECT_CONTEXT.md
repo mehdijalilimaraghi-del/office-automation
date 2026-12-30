@@ -2625,3 +2625,7 @@ Payslip printing groups employee details, earnings, deductions and net payment. 
 The organization administrator sets the logo and name in organization settings. Both appear on the payslip header.
 
 Payroll staff may confirm the company/personal split of net pay and maintain supplemental print identity fields. Insurance sheets use recorded insurance inputs. Settlement estimates require reviewed service days, leave balance, minimum wage and prior payments.
+
+## External notifications through Bale
+
+Users may link their own private Bale chat and choose notifications, reminders and call alerts independently. A separate opt-in permits voicemail WAV attachments. Telephone numbers do not establish a Bot API destination. Call and mailbox permissions are checked again before delivery.

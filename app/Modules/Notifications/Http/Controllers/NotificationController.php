@@ -9,14 +9,26 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Modules\Notifications\Services\BaleConnections;
 
 final class NotificationController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, BaleConnections $bale): Response
     {
         $user = $request->user();
 
         return Inertia::render('Notifications/Index', [
+            'bale' => [
+                ...$bale->state($user),
+                'canConfigure' => $user->hasPermission('settings.manage'),
+                'pairingCode' => session('bale_pairing_code'),
+                'lastPollAt' => $user->hasPermission('settings.manage') ? $bale->bot()?->last_poll_at?->toIso8601String() : null,
+                'lastError' => $user->hasPermission('settings.manage') ? $bale->bot()?->last_error : null,
+                'lastDelivery' => \Illuminate\Support\Facades\DB::table('bale_deliveries')->where('user_id', $user->id)
+                    ->orderByDesc('id')->value('status'),
+                'lastAudio' => \Illuminate\Support\Facades\DB::table('bale_deliveries')->where('user_id', $user->id)
+                    ->whereNotNull('audio_status')->orderByDesc('id')->value('audio_status'),
+            ],
             'notifications' => $user->notifications()
                 ->reorder()
                 ->latest()

@@ -2003,3 +2003,7 @@ Verify the payslip layout on the target printer and confirm any additional perso
 Confirm the configured organization logo and name in the physical payslip print.
 
 Verify the A5 margins, A4 batch layout, insurance figures and settlement estimates with payroll staff and the target printer.
+
+## Bale delivery acceptance
+
+Verify bot pairing, notification and reminder delivery, missed-call alerts and optional voicemail attachment with an organization-owned bot. Confirm the provider's current rate limits and business API requirements before broad rollout.

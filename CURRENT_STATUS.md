@@ -3214,3 +3214,7 @@ Payslip print now uses a landscape, grouped form with income, deductions and net
 Organization settings now support a validated logo upload and removal. Payslip printing reads the configured organization name and logo.
 
 The payroll print center provides staff-managed print details, confirmed company/personal payment splits, insurance-based sheets and reviewed settlement calculations. A5 uses a reduced print margin. Physical printer acceptance remains pending.
+
+## Bale notifications
+
+The notification center supports administrator bot configuration, private account pairing and per-user notification, reminder and call preferences. Optional voicemail files are sent as WAV attachments after a current mailbox authorization check. Scheduled polling and durable delivery require the application scheduler and internet access to Bale. SQL Server tests and frontend build passed, including isolated browser fixtures at 390 and 1280 pixels. Real bot delivery remains unverified.

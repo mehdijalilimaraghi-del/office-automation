@@ -12,11 +12,14 @@ use App\Modules\Tasks\Events\TaskReturned;
 use App\Modules\Tasks\Events\TaskSubmitted;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Notifications\Events\NotificationSent;
+use App\Modules\Notifications\Services\BaleDelivery;
 
 final class NotificationServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        Event::listen(NotificationSent::class, [BaleDelivery::class, 'enqueue']);
         $listener = $this->app->make(TaskNotificationListener::class);
 
         Event::listen(TaskAssigned::class, [$listener, 'assigned']);

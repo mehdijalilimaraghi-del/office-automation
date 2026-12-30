@@ -110,7 +110,7 @@ final class CallCompletionService
                 if ($participants !== []) {
                     $record->participants()->createMany($participants);
                 }
-                if ($path) {
+                if ($path || ($record->result === 'missed' && in_array($record->direction, ['incoming', 'internal'], true))) {
                     $this->notifyMailbox($record);
                 }
 
@@ -151,7 +151,12 @@ final class CallCompletionService
         $access = app(TelephonyAccessService::class);
         foreach (User::query()->whereIn('id', array_filter($ids))->where('status', 'active')->get() as $recipient) {
             if ($access->mayRead($record, $recipient, true)) {
-                app(NotificationService::class)->telephonyVoicemail($recipient, $record->id, $record->target_extension);
+                $notifications = app(NotificationService::class);
+                if ($record->voicemail_path) {
+                    $notifications->telephonyVoicemail($recipient, $record->id, $record->target_extension);
+                } else {
+                    $notifications->telephonyMissed($recipient, $record->id, $record->target_extension);
+                }
             }
         }
     }

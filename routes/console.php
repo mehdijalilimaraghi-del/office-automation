@@ -66,6 +66,11 @@ Schedule::command('reminders:dispatch')
 
 Schedule::command('email:check')->everyMinute()->withoutOverlapping(10);
 
+Schedule::call(fn () => app(\App\Modules\Notifications\Services\BaleDelivery::class)->poll())
+    ->name('bale:poll')->everyMinute()->withoutOverlapping(2);
+Schedule::call(fn () => app(\App\Modules\Notifications\Services\BaleDelivery::class)->dispatch())
+    ->name('bale:deliver')->everyMinute()->withoutOverlapping(10);
+
 Schedule::command('sales:tax-inquire --limit=10')->everyMinute()->withoutOverlapping(20);
 
 Schedule::call(fn () => app(MeetingReminders::class)->dispatch())->name('planning:meeting-reminders')->everyMinute()->withoutOverlapping(10);

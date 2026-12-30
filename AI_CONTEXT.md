@@ -2052,3 +2052,7 @@ Payslip printing uses the published encrypted snapshot and an A5 landscape form.
 Organization branding is managed in organization settings. Payslip names and logos use the current configured branding.
 
 The payroll print center is restricted to payroll staff. It supports normal, insurance-based and reviewed settlement sheets, individual or four-per-A4 batch printing. Payment splits are suggestions until confirmed by staff. Preserve published salary snapshots and never infer missing personal fields.
+
+## Bale notification channel
+
+Use the official Bale Bot API with private-chat `chat_id` and one-time account pairing. Never log or commit bot tokens, pairing codes or chat IDs. Keep external delivery opt-in and recheck call mailbox access before sending audio. Real Bale acceptance remains separate from HTTP-fake tests.

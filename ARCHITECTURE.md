@@ -1419,3 +1419,7 @@ PayslipPrintDetails captures available profile, position, organization and perio
 The logo is stored on the private local disk. The payslip logo endpoint applies the same ownership and payroll-staff checks as the slip.
 
 PayslipPrintData resolves print-only details and payment allocations without changing published amounts. PayrollSettlement calculates reviewable estimates. PayrollPrintController protects staff-only batch printing and encrypted, revision-checked print records.
+
+## Bale notification delivery
+
+The Notifications module observes persisted database notifications and records a durable delivery per notification. The scheduler polls Bale updates for single-use private pairing and dispatches pending deliveries. Bot tokens and chat IDs use encrypted casts. Ambiguous sends remain unconfirmed without automatic resend. Voicemail attachments have separate delivery state and current mailbox authorization.

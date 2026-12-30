@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
+import BaleNotificationSettings from '@/Components/BaleNotificationSettings.vue';
 
 interface NotificationItem {
     id: string;
@@ -16,6 +17,7 @@ interface NotificationItem {
 defineProps<{
     notifications: NotificationItem[];
     unreadCount: number;
+    bale: InstanceType<typeof BaleNotificationSettings>['$props']['state'];
 }>();
 
 const formatDate = (value: string | null) => {
@@ -60,6 +62,8 @@ const markAllAsRead = () => {
                         </button>
                     </div>
                 </section>
+
+                <BaleNotificationSettings :state="bale" />
 
                 <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                     <div

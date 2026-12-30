@@ -1327,3 +1327,7 @@ Run PayrollWorkspaceTest and node tests/Frontend/payroll-slip-print-browser.mjs 
 Run OrganizationSettingsTest and verify the protected payslip logo endpoint, upload validation and removal when changing branding.
 
 Run PayrollPrintTest, PayrollWorkspaceTest and the payslip print browser test. Inspect the A5 PDF page size and verify A4 batch and physical printer output separately.
+
+## Bale notifications
+
+Run `BaleNotificationTest` and `CallHistoryTest`, then the full Laravel suite, `npm run build` and `node tests/Frontend/bale-notifications-browser.mjs`. Configure a dedicated organization-owned bot in the notification center with `settings.manage`. Polling consumes the bot's updates, so do not share it with another integration. Each user pairs from the same center, sends the one-time `/start` command to the bot and saves delivery preferences. Run the existing Laravel scheduler every minute. Set `APP_URL` to the address reachable by users for links. Bot API testing requires internet access and an actual bot; automated HTTP fakes do not verify live delivery. The standard API has interaction-based rate limits and Bale offers a separately charged business API for higher-volume notifications.
