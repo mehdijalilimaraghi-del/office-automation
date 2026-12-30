@@ -2609,4 +2609,4 @@ An imported holiday includes its occasion. Existing dates retain their active st
 Holiday import requires the occasion column to compare and update existing holiday titles safely.
 
 
-The attendance report includes employees with recorded daily attendance in the selected month, including leave and mission records.
+Employees can complete the printed timesheet by hand. The monthly roster includes employees with recorded daily attendance or monthly workdays.

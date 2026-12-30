@@ -1993,4 +1993,4 @@ Verify occasion updates and the new nullable SQL Server column during deployment
 Verify the holiday occasion migration through the approved server deployment process and retry preview after activation.
 
 
-Verify the monthly attendance print with the organization printer and representative long employee names.
+Verify the paper timesheet with the owner on a physical printer, including representative long employee names.

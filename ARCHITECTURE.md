@@ -1403,4 +1403,4 @@ The holiday import updates the nullable occasion column for changed dates in the
 Holiday preview and import check the occasion column before reading or writing it; settings tolerate older rows.
 
 
-MonthlyAttendance supplies the same period-filtered roster to the attendance workspace and print preview. Payroll staff authorization protects both.
+MonthlyAttendance supplies the same period-filtered roster to the attendance workspace and print preview, using attendance, positive salary workdays and nonzero attendance summaries. Payroll staff authorization protects both. The print view receives names and calendar dates only.

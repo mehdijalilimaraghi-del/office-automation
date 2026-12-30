@@ -12,15 +12,15 @@ import { createApp, h, nextTick } from 'vue';
 import '/resources/css/app.css';
 import AttendancePrint from '/resources/js/Pages/Payroll/AttendancePrint.vue';
 const days = Array.from({length:31}, (_, i) => ({day:i+1, weekday:i%7, date:'1405/01/'+String(i+1).padStart(2,'0'), holiday:i===1}));
-const people = ['علی', 'مریم', 'رضا', 'زهرا'].map((name, i) => ({id:i+1, name, days:{2:{Enter:'08:30', Left:'17:00', Leave:'01:00'}, 3:{Enter:'*'}}}));
+const people = ['علی', 'مریم', 'رضا', 'زهرا'].map((name, i) => ({id:i+1, name}));
 createApp({render:()=>h(AttendancePrint, {year:1405, month:1, days, people})}).mount('#app');
 await nextTick();
 let printed=false; window.print=()=>{printed=true};
 document.querySelector('.print-button').click();
 const ok = printed && document.querySelectorAll('.sheet').length===2
   && document.querySelector('.sheet').querySelectorAll('tbody tr').length===31
-  && document.querySelectorAll('.person-name').length===4
-  && document.querySelector('table').textContent.includes('۰۸:۳۰')
+  && [...document.querySelectorAll('.person-name')].filter(n => n.textContent.trim()).length===4
+  && [...document.querySelectorAll('tbody td')].filter(n => !n.hasAttribute('dir')).every(n => !n.textContent.trim())
   && document.querySelectorAll('tr.holiday').length===2;
 const result=document.createElement('pre'); result.id='result'; result.textContent=ok?'PASS':'FAIL'; document.body.append(result);
 `;

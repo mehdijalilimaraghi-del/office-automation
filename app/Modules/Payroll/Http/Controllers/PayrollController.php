@@ -66,7 +66,7 @@ final class PayrollController extends Controller
         $mode = $v['mode'] ?? 'attendance';
         $eligible = $this->people()->orderBy('name')->get(['id', 'name']);
         $roster = $mode === 'attendance' ? app(MonthlyAttendance::class) : null;
-        $people = $roster ? $roster->people($roster->records($year, $month)) : $eligible;
+        $people = $roster ? $roster->peopleForMonth($year, $month) : $eligible;
         $id = (int) ($v['user_id'] ?? 0);
         $selected = $people->firstWhere('id', $id) ?? $eligible->firstWhere('id', $id);
         abort_if($id && ! $selected, 404);
@@ -113,14 +113,7 @@ final class PayrollController extends Controller
         $v = $r->validate(['year' => 'required|integer|between:1300,1600', 'month' => 'required|integer|between:1,12']);
         $year = (int) $v['year'];
         $month = (int) $v['month'];
-        $records = $roster->records($year, $month);
-        $byPerson = $records->groupBy('user_id');
-        $people = $roster->people($records)->map(fn ($person) => [
-            'id' => $person->id, 'name' => $person->name,
-            'days' => $byPerson->get($person->id)->mapWithKeys(fn ($entry) => [
-                $entry->day => collect($entry->payload)->only(['Enter', 'Left', 'Leave'])->all(),
-            ]),
-        ]);
+        $people = $roster->peopleForMonth($year, $month);
         $holidays = DB::table('payroll_holidays')->where('year', $year)->where('month', $month)
             ->where('is_active', true)->pluck('day')->map(fn ($day) => (int) $day)->all();
         $days = array_map(fn ($day) => $day + ['holiday' => in_array($day['day'], $holidays, true)], $calendar->days($year, $month));

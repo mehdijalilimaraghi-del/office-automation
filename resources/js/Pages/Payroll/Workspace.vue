@@ -19,7 +19,6 @@ const props = defineProps<{
     selectedPerson?: { id: number; name: string } | null; availablePeople?: Array<{ id: number; name: string }>; attendanceReadOnly?: boolean;
 }>();
 const filters = ref({ user_id: props.userId, year: props.year, month: props.month });
-const newEmployee = ref<number | null>(null);
 const attendanceLocked = computed(() => !!props.slipId || !!props.attendanceReadOnly);
 const yearDraft = ref(persianDigits(String(props.year)));
 function updateYear(event: Event) {
@@ -56,7 +55,6 @@ const types = ["", "ساعتی", "ساعتی بیمه", "تمام وقت", "حق
 const busy = computed(() => attendance.processing || annual.processing || upload.processing || movement.processing || publish.processing);
 function entry(kind: string) { return props.entries.find(e => e.kind === kind && e.month === props.month); }
 function reset() {
-    newEmployee.value = null;
     annual.user_id = props.userId ?? 0; annual.year = props.year;
     annual.rows = Array.from({ length: 12 }, (_, i) => {
         const existing = props.annualSalaries?.find(e => e.month === i + 1);
@@ -101,12 +99,6 @@ function search() {
     const changedPeriod = year !== props.year || filters.value.month !== props.month;
     router.get(route("payroll.index"), { mode: props.mode, year, month: filters.value.month, user_id: props.mode === 'attendance' && changedPeriod ? null : filters.value.user_id }, { preserveState: true, replace: true });
 }
-function openNewEmployee() {
-    if (!newEmployee.value) return;
-    router.get(route('payroll.index'), { mode: 'attendance', year: props.year, month: props.month, user_id: newEmployee.value }, {
-        preserveState: true, replace: true, onSuccess: () => { newEmployee.value = null; },
-    });
-}
 const live = computed(() => previewAttendance(rows.value, props.days, props.shift, props.workweek, props.thursdayShift));
 const canSave = computed(() => !attendanceLocked.value && !busy.value && shiftReady.value && !live.value.error &&
     (rowsDirty.value || (props.entries.some(e => e.kind === "attendance" && e.month === props.month)
@@ -135,7 +127,12 @@ function saveRows() {
 function sendFile() { upload.post(route("payroll.attendance.import"), { forceFormData: true, preserveScroll: true, onSuccess: clearUpload }); }
 function addMovement() { movement.post(route("payroll.movements.save"), { preserveScroll: true, onSuccess: () => { movement.amount = 0; movement.note = ""; movement.request_key = requestId(); movement.defaults(); } }); }
 function exportUrl(all: boolean) { return route("payroll.attendance.export", { year: props.year, month: props.month, ...(all ? {} : { user_id: props.userId }) }); }
-function attendancePrintUrl() { return route('payroll.attendance.print', { year: props.year, month: props.month }); }
+const attendancePrintUrl = computed(() => {
+    const year = Number(normalizeDigits(yearDraft.value));
+    return year >= 1300 && year <= 1600
+        ? route('payroll.attendance.print', { year, month: filters.value.month, print: 1 })
+        : null;
+});
 function movementLabel(kind: string) { return ({ transaction: "تراکنش", loan: "وام / کسر", payment: "پرداخت حقوق" } as Record<string, string>)[kind] ?? kind; }
 const movements = computed(() => props.entries.filter(e => ["transaction", "loan", "payment"].includes(e.kind)));
 </script>
@@ -147,30 +144,19 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                 <select v-model="filters.user_id" :required="mode !== 'attendance'" class="mt-2 min-h-11 w-full rounded-xl border-slate-300">
                     <option :value="null" :disabled="mode !== 'attendance'">انتخاب کارمند</option>
                     <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    <option v-if="mode === 'attendance' && selectedPerson && !people.some(p => p.id === selectedPerson?.id)" :value="selectedPerson.id">{{ selectedPerson.name }} (ثبت جدید)</option>
+                    <optgroup v-if="mode === 'attendance' && availablePeople?.length" label="ثبت کارکرد کارمند دیگر">
+                        <option v-for="p in availablePeople" :key="p.id" :value="p.id">{{ p.name }}</option>
+                    </optgroup>
                 </select>
             </label>
             <label class="text-sm font-semibold">سال<input  :value="yearDraft" @input="updateYear" type="text" inputmode="numeric" pattern="(?:۱[۳-۵][۰-۹]{2}|۱۶۰۰)" title="سال باید بین ۱۳۰۰ و ۱۶۰۰ باشد" required dir="ltr" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"></label>
             <label v-if="mode !== 'salary'" class="text-sm font-semibold">ماه<select v-model.number="filters.month" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
-            <button class="self-end rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">نمایش دوره</button>
-        </form>
-        <section v-if="mode === 'attendance'" class="space-y-3 rounded-2xl border bg-white p-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div><h2 class="font-bold">گزارش کارکرد {{ payrollMonths[month-1] }} {{ persianDigits(String(year)) }}</h2>
-                    <p class="mt-1 text-xs text-slate-500">فهرست و چاپ بر اساس روزهای ثبت‌شده در دوره نمایش‌داده‌شده است.</p></div>
-                <a v-if="people.length" :href="attendancePrintUrl()" target="_blank" rel="noopener" class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800">پیش‌نمایش و چاپ کارکرد ماه</a>
-                <span v-else class="text-sm text-slate-500">کارکردی برای چاپ ثبت نشده است.</span>
+            <div class="flex flex-wrap items-end gap-2">
+                <button class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">نمایش دوره</button>
+                <a v-if="mode === 'attendance' && attendancePrintUrl" :href="attendancePrintUrl" target="_blank" rel="noopener"
+                    class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-800">چاپ ساعت کاری</a>
             </div>
-            <form v-if="availablePeople?.length" class="flex flex-wrap items-end gap-3 border-t pt-3" @submit.prevent="openNewEmployee">
-                <label class="min-w-52 flex-1 text-sm font-semibold">شروع ثبت کارکرد کارمند دیگر در همین دوره
-                    <select v-model="newEmployee" required class="mt-2 min-h-11 w-full rounded-xl border-slate-300">
-                        <option :value="null" disabled>انتخاب کارمند</option>
-                        <option v-for="p in availablePeople" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    </select>
-                </label>
-                <button class="rounded-xl border px-4 py-3 text-sm font-semibold">باز کردن تقویم</button>
-            </form>
-        </section>
+        </form>
         <p v-if="!userId" class="rounded-2xl border border-dashed bg-white p-10 text-center text-slate-500">برای مشاهده اطلاعات، کارمند و دوره را انتخاب کنید.</p>
         <template v-else>
             <template v-if="mode === 'attendance'">

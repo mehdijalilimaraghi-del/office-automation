@@ -1,34 +1,36 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { persianDigits } from '@/Utils/persianNumbers';
 import { payrollMonths } from '@/Utils/payroll';
 
 type Day = { day: number; weekday: number; date: string; holiday: boolean };
-type Values = { Enter?: string | null; Left?: string | null; Leave?: string | null };
-type Person = { id: number; name: string; days: Record<number, Values> };
+type Person = { id: number; name: string };
 const props = defineProps<{ year: number; month: number; days: Day[]; people: Person[] }>();
 const weekdays = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
 const sheets = computed(() => {
-    const result: Person[][] = [];
-    for (let i = 0; i < props.people.length; i += 3) result.push(props.people.slice(i, i + 3));
+    const result: Array<Array<Person | null>> = [];
+    for (let i = 0; i < Math.max(props.people.length, 1); i += 3) {
+        const sheet: Array<Person | null> = props.people.slice(i, i + 3);
+        while (sheet.length < 3) sheet.push(null);
+        result.push(sheet);
+    }
     return result;
 });
-function value(person: Person, day: number, field: keyof Values) {
-    const raw = person.days[day]?.[field] ?? '';
-    if (raw === '*') return field === 'Enter' ? 'مرخصی' : '';
-    if (raw === '**') return field === 'Enter' ? 'مأموریت' : '';
-    return persianDigits(String(raw));
-}
 function printReport() { window.print(); }
+onMounted(async () => {
+    if (new URLSearchParams(window.location.search).get('print') === '1') {
+        await document.fonts.ready;
+        printReport();
+    }
+});
 </script>
 
 <template>
     <main dir="rtl" class="report">
         <div class="report-actions">
-            <div><h1>پیش‌نمایش چاپ ساعت کاری</h1><p>کارکرد ثبت‌شدهٔ {{ payrollMonths[month - 1] }} {{ persianDigits(String(year)) }}</p></div>
-            <button v-if="sheets.length" type="button" class="print-button" @click="printReport">چاپ گزارش</button>
+            <div><h1>چاپ ساعت کاری</h1><p>فرم ثبت ساعت کاری {{ payrollMonths[month - 1] }} {{ persianDigits(String(year)) }}</p></div>
+            <button type="button" class="print-button" @click="printReport">چاپ ساعت کاری</button>
         </div>
-        <p v-if="!sheets.length" class="empty">برای این ماه کارکرد روزانه‌ای ثبت نشده است.</p>
         <div v-for="(sheet, index) in sheets" :key="index" class="sheet">
             <table>
                 <colgroup>
@@ -39,10 +41,10 @@ function printReport() { window.print(); }
                     <tr><th :colspan="2 + sheet.length * 3" class="month-title">{{ payrollMonths[month - 1] }} {{ persianDigits(String(year)) }}</th></tr>
                     <tr>
                         <th rowspan="2">روز</th><th rowspan="2">تاریخ</th>
-                        <th v-for="person in sheet" :key="person.id" colspan="3" class="person-name">{{ person.name }}</th>
+                        <th v-for="(person, i) in sheet" :key="i" colspan="3" class="person-name">{{ person?.name ?? '' }}</th>
                     </tr>
                     <tr>
-                        <template v-for="person in sheet" :key="person.id">
+                        <template v-for="(_, i) in sheet" :key="i">
                             <th>ورود</th><th>خروج</th><th class="group-end">م. ساعتی</th>
                         </template>
                     </tr>
@@ -50,10 +52,8 @@ function printReport() { window.print(); }
                 <tbody>
                     <tr v-for="day in days" :key="day.day" :class="day.holiday ? 'holiday' : day.weekday === 6 ? 'friday' : day.weekday === 5 ? 'thursday' : ''">
                         <th>{{ weekdays[day.weekday] }}</th><td dir="ltr">{{ persianDigits(day.date) }}</td>
-                        <template v-for="person in sheet" :key="person.id">
-                            <td>{{ value(person, day.day, 'Enter') }}</td>
-                            <td>{{ value(person, day.day, 'Left') }}</td>
-                            <td class="group-end">{{ value(person, day.day, 'Leave') }}</td>
+                        <template v-for="(_, i) in sheet" :key="i">
+                            <td></td><td></td><td class="group-end"></td>
                         </template>
                     </tr>
                 </tbody>
@@ -63,12 +63,13 @@ function printReport() { window.print(); }
 </template>
 
 <style scoped>
-.report { padding: 1.5rem; color: #17212b; font-family: Vazirmatn, Tahoma, sans-serif; }
+.report { padding: 1.5rem; color: #17212b; font-family: Vazirmatn, Tahoma, sans-serif; overflow-x: auto; }
 .report-actions { max-width: 194mm; margin: 0 auto 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .report-actions h1 { font-size: 1.2rem; font-weight: 700; }
 .report-actions p { color: #526170; font-size: .85rem; }
 .print-button { background: #4338ca; color: white; border-radius: .75rem; padding: .65rem 1.2rem; font-weight: 600; }
-.empty { text-align: center; padding: 2rem; }
+.print-button:hover { background: #3730a3; }
+.print-button:focus-visible { outline: 2px solid #4338ca; outline-offset: 3px; }
 .sheet { width: 194mm; max-width: none; background: white; margin: 0 auto 1.5rem; padding: 3mm; box-shadow: 0 2px 12px #0002; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10pt; color: #111; }
 .day-col { width: 19mm; } .date-col { width: 22mm; }
@@ -85,8 +86,8 @@ tbody tr { height: 7.7mm; }
 @page { size: A4 portrait; margin: 8mm; }
 @media print {
     :global(html), :global(body) { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: white !important; }
-    .report { padding: 0; }
-    .report-actions, .empty { display: none; }
+    .report { padding: 0; overflow: visible; }
+    .report-actions { display: none; }
     .sheet { width: 100%; padding: 0; margin: 0; box-shadow: none; break-after: page; }
     .sheet:last-child { break-after: auto; }
     table { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

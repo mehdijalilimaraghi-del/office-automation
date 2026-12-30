@@ -8,24 +8,24 @@ use Illuminate\Support\Collection;
 
 final class MonthlyAttendance
 {
-    /** Recorded days only. Empty rows left after clearing a day do not add a person to the roster. */
-    public function records(int $year, int $month): Collection
+    /** Monthly workdays may be recorded in salary data before daily attendance is entered. */
+    public function peopleForMonth(int $year, int $month): Collection
     {
-        return PayrollEntry::where('year', $year)->where('month', $month)
-            ->where('kind', 'attendance')->where('day', '>', 0)->where('day', '<=', 31)
-            ->orderBy('user_id')->orderBy('day')->get()
+        $ids = PayrollEntry::where('year', $year)->where('month', $month)
+            ->whereIn('kind', ['attendance', 'salary', 'summary'])->get()
             ->filter(function (PayrollEntry $entry) {
                 $payload = $entry->payload ?? [];
 
-                return collect(['Enter', 'Left', 'Leave', 'Home'])->contains(
-                    fn ($key) => isset($payload[$key]) && trim((string) $payload[$key]) !== ''
-                );
-            })->values();
-    }
+                return match ($entry->kind) {
+                    'attendance' => $entry->day >= 1 && $entry->day <= 31 && collect(['Enter', 'Left', 'Leave', 'Home'])
+                        ->contains(fn ($key) => isset($payload[$key]) && trim((string) $payload[$key]) !== ''),
+                    'salary' => $entry->day === 0 && (int) ($payload['Karkard'] ?? 0) > 0,
+                    'summary' => $entry->day === 0 && collect(['OverTime', 'UnderTime', 'Leave', 'Mission'])
+                        ->contains(fn ($key) => (int) ($payload[$key] ?? 0) > 0),
+                    default => false,
+                };
+            })->pluck('user_id')->unique();
 
-    public function people(Collection $records): Collection
-    {
-        // Historical employees remain visible in reports even if their account is now inactive.
-        return User::whereIn('id', $records->pluck('user_id')->unique())->orderBy('name')->get(['id', 'name']);
+        return User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name']);
     }
 }

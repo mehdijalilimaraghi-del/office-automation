@@ -12,7 +12,7 @@ const run = promisify(execFile);
 const profile = await mkdtemp(path.join(tmpdir(), 'payroll-browser-'));
 const initial = {
     component: 'PayrollWorkspace', url: '/payroll', version: null,
-    props: { errors: {}, mode: 'attendance', people: [{ id: 1, name: 'کارمند آزمایشی' }], userId: 1,
+    props: { errors: {}, mode: 'attendance', people: [{ id: 1, name: 'کارمند آزمایشی' }], selectedPerson: { id: 1, name: 'کارمند آزمایشی' }, availablePeople: [{ id: 2, name: 'کارمند دیگر' }], userId: 1,
         year: 1405, month: 1, shift: { start: 510, end: 1020, lunch: 30 }, workweek: 6, thursdayShift: { start: 540, end: 780, lunch: 0 }, days: [
             { day: 1, weekday: 0, date: '1405/01/01', holiday: false },
             { day: 2, weekday: 1, date: '1405/01/02', holiday: false },
@@ -51,6 +51,10 @@ createInertiaApp({
         (async () => {
             try {
                 await wait(() => document.querySelector('input[data-persian-time]'));
+                const printLink = [...document.querySelectorAll('a')].find(a => a.textContent.trim() === 'چاپ ساعت کاری');
+                if (!printLink || !printLink.href.includes('payroll.attendance.print')) throw new Error('Print action missing');
+                if (!document.querySelector('select optgroup option[value="2"]')) throw new Error('New employee selection missing');
+                if (document.body.textContent.includes('گزارش کارکرد')) throw new Error('Unexpected report section');
                 const year = document.querySelector('input[inputmode=numeric][pattern]');
                 if (!year || year.value !== '۱۴۰۵') throw new Error('Year is not Persian');
                 year.value = '1406';
