@@ -136,7 +136,8 @@ final class PayrollController extends Controller
             ] : null,
             'brackets' => $access->staff($r->user()) ? DB::table('payroll_tax_brackets')->orderByDesc('year')->orderBy('level')->get() : [],
             'holidays' => $access->staff($r->user()) ? DB::table('payroll_holidays')->orderByDesc('year')->orderBy('month')->orderBy('day')->get()
-                ->map(fn ($h) => ['year' => (int) $h->year, 'month' => (int) $h->month, 'day' => (int) $h->day, 'is_active' => (bool) $h->is_active]) : [],
+                ->map(fn ($h) => ['year' => (int) $h->year, 'month' => (int) $h->month, 'day' => (int) $h->day,
+                    'is_active' => (bool) $h->is_active, 'occasion' => $h->occasion]) : [],
         ]);
     }
 
@@ -220,12 +221,16 @@ final class PayrollController extends Controller
     {
         $this->guard($r, true);
         $v = $r->validate(['year' => 'required|integer|between:1300,1600', 'month' => 'required|integer|between:1,12',
-            'day' => 'required|integer|between:1,31', 'is_active' => 'required|boolean']);
+            'day' => 'required|integer|between:1,31', 'is_active' => 'required|boolean', 'occasion' => 'sometimes|nullable|string|max:1000']);
         if ($v['day'] > count($calendar->days($v['year'], $v['month']))) {
             throw ValidationException::withMessages(['day' => 'تاریخ تعطیلی معتبر نیست.']);
         }
-        DB::table('payroll_holidays')->updateOrInsert(['year' => $v['year'], 'month' => $v['month'], 'day' => $v['day']],
-            ['is_active' => $v['is_active'], 'updated_at' => now()]);
+        $values = ['is_active' => $v['is_active'], 'updated_at' => now()];
+        if (array_key_exists('occasion', $v)) {
+            $occasion = trim($v['occasion'] ?? '');
+            $values['occasion'] = $occasion === '' ? null : $occasion;
+        }
+        DB::table('payroll_holidays')->updateOrInsert(['year' => $v['year'], 'month' => $v['month'], 'day' => $v['day']], $values);
         app(AuditService::class)->record('payroll.holiday.updated', $r->user(), null, $v);
 
         return back()->with('success', 'تعطیلی دوره ذخیره شد.');
@@ -243,7 +248,12 @@ final class PayrollController extends Controller
         }
         $existing = DB::table('payroll_holidays')->where('year', $year)->get()
             ->keyBy(fn ($h) => sprintf('%02d/%02d', $h->month, $h->day));
-        $days = array_map(fn ($d) => $d + ['exists' => $existing->has(sprintf('%02d/%02d', $d['month'], $d['day']))], $result['days']);
+        $days = array_map(function ($d) use ($existing) {
+            $record = $existing->get(sprintf('%02d/%02d', $d['month'], $d['day']));
+
+            return $d + ['exists' => $record !== null, 'current_occasion' => $record->occasion ?? null,
+                'occasion_changed' => $record !== null && (string) $record->occasion !== $d['title']];
+        }, $result['days']);
 
         return response()->json(['year' => $year, 'days' => $days, 'fingerprint' => $result['fingerprint'],
             'source' => IranHolidaySource::SOURCE, 'offline' => $result['offline']]);
@@ -262,24 +272,34 @@ final class PayrollController extends Controller
         if (! hash_equals($result['fingerprint'], $v['fingerprint'])) {
             return response()->json(['message' => 'اطلاعات منبع تغییر کرده است. پیش‌نمایش را دوباره دریافت کنید.'], 409);
         }
-        $count = DB::transaction(function () use ($year, $result, $r) {
+        [$count, $updated] = DB::transaction(function () use ($year, $result, $r) {
             $existing = DB::table('payroll_holidays')->where('year', $year)->lockForUpdate()->get()
                 ->keyBy(fn ($h) => sprintf('%02d/%02d', $h->month, $h->day));
             $count = 0;
+            $updated = 0;
             foreach ($result['days'] as $day) {
-                if ($day['estimate'] || $existing->has(sprintf('%02d/%02d', $day['month'], $day['day']))) {
+                if ($day['estimate']) {
+                    continue;
+                }
+                $record = $existing->get(sprintf('%02d/%02d', $day['month'], $day['day']));
+                if ($record) {
+                    if ((string) $record->occasion !== $day['title']) {
+                        DB::table('payroll_holidays')->where('id', $record->id)->update(['occasion' => $day['title'], 'updated_at' => now()]);
+                        $updated++;
+                    }
                     continue;
                 }
                 DB::table('payroll_holidays')->insert(['year' => $year, 'month' => $day['month'], 'day' => $day['day'],
-                    'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+                    'occasion' => $day['title'], 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
                 $count++;
             }
-            app(AuditService::class)->record('payroll.holidays.imported', $r->user(), null, ['year' => $year, 'count' => $count, 'source' => IranHolidaySource::SOURCE, 'offline' => $result['offline']]);
+            app(AuditService::class)->record('payroll.holidays.imported', $r->user(), null, ['year' => $year, 'count' => $count,
+                'updated' => $updated, 'source' => IranHolidaySource::SOURCE, 'offline' => $result['offline']]);
 
-            return $count;
+            return [$count, $updated];
         });
 
-        return response()->json(['count' => $count]);
+        return response()->json(['count' => $count, 'updated' => $updated]);
     }
 
     public function link(Request $r, LegacyPayrollUsers $users)

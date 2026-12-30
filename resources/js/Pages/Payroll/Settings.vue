@@ -13,6 +13,7 @@ import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { faNumber, payrollMonths } from "@/Utils/payroll";
 import { persianDigits } from "@/Utils/persianNumbers";
 type Bracket = { year: number; level: number; lower_amount: number; upper_amount: number | null; percent: number; previous_tax: number };
+type Holiday = { year: number; month: number; day: number; is_active: boolean | number; occasion?: string | null };
 const props = defineProps<{
     settings: { department_id: number | null; delegates: number[]; revision: number; shift_start: number | null; shift_end: number | null; lunch_minutes: number | null;
         workweek_days: number; thursday_start: number | null; thursday_end: number | null; thursday_lunch: number | null };
@@ -20,7 +21,7 @@ const props = defineProps<{
     people: Array<{ id: number; name: string; departments: Array<{ id: number }> }>;
     canConfigure: boolean; canEditSettings: boolean; canManageRules: boolean; brackets: Bracket[];
     holidayEndpoints?: { preview: string; import: string } | null;
-    holidays: Array<{ year: number; month: number; day: number; is_active: boolean | number }>;
+    holidays: Holiday[];
 }>();
 const clock = (n: number | null) => n === null ? "" : String(Math.floor(n / 60)).padStart(2,"0") + ":" + String(n % 60).padStart(2,"0");
 const minutes = (s: string) => s ? Number(s.split(":")[0]) * 60 + Number(s.split(":")[1]) : null;
@@ -37,21 +38,24 @@ const bracketMode = ref<'newYear' | 'add' | 'edit'>('newYear');
 const unlimited = ref(true);
 const yearRows = computed(() => props.brackets.filter(b => b.year === selectedYear.value).sort((a, b) => a.level - b.level));
 watch(years, values => { if (!values.includes(selectedYear.value) && values.length) selectedYear.value = values[0]; });
-const holiday = useForm({ year: currentYear, month: 1, day: 1, is_active: true });
+const holiday = useForm({ year: currentYear, month: 1, day: 1, is_active: true, occasion: '' });
 const holidayYear = ref(props.holidays.length ? Math.max(...props.holidays.map(h => Number(h.year))) : currentYear);
 const holidayDialog = ref(false);
+const editingHoliday = ref(false);
 const holidayYears = computed(() => [...new Set([Number(holidayYear.value), currentYear, ...props.holidays.map(h => Number(h.year))])].sort((a, b) => b - a));
 const holidayRows = computed(() => props.holidays.filter(h => Number(h.year) === Number(holidayYear.value))
-    .map(h => ({ year: Number(h.year), month: Number(h.month), day: Number(h.day), is_active: h.is_active === true || Number(h.is_active) === 1 }))
+    .map(h => ({ year: Number(h.year), month: Number(h.month), day: Number(h.day), occasion: h.occasion ?? '', is_active: h.is_active === true || Number(h.is_active) === 1 }))
     .sort((a, b) => a.month - b.month || a.day - b.day));
-type HolidayPreview = { year: number; fingerprint: string; source: string; offline: boolean; days: Array<{ month: number; day: number; title: string; estimate: boolean; exists: boolean }> };
+type HolidayPreview = { year: number; fingerprint: string; source: string; offline: boolean; days: Array<{ month: number; day: number; title: string; estimate: boolean; exists: boolean; current_occasion: string | null; occasion_changed: boolean }> };
 const importDialog = ref(false);
 const importYear = ref(currentYear);
 const preview = ref<HolidayPreview | null>(null);
 const importBusy = ref(false);
 const importError = ref('');
 const importMessage = ref('');
-const importable = computed(() => preview.value?.days.filter(d => !d.estimate && !d.exists).length ?? 0);
+const newHolidays = computed(() => preview.value?.days.filter(d => !d.estimate && !d.exists).length ?? 0);
+const changedOccasions = computed(() => preview.value?.days.filter(d => !d.estimate && d.occasion_changed).length ?? 0);
+const importable = computed(() => newHolidays.value + changedOccasions.value);
 function openImport() {
     importYear.value = holidayYear.value;
     preview.value = null;
@@ -86,9 +90,9 @@ async function confirmImport() {
     importBusy.value = true;
     importError.value = '';
     try {
-        const { data } = await axios.post<{ count: number }>(holidayEndpoint('import'), { year: selected.year, fingerprint: selected.fingerprint });
+        const { data } = await axios.post<{ count: number; updated: number }>(holidayEndpoint('import'), { year: selected.year, fingerprint: selected.fingerprint });
         holidayYear.value = selected.year;
-        importMessage.value = `${persianDigits(String(data.count))} تعطیلی جدید ثبت شد.`;
+        importMessage.value = `${persianDigits(String(data.count))} تعطیلی جدید ثبت و مناسبت ${persianDigits(String(data.updated ?? 0))} تاریخ به‌روز شد.`;
         importDialog.value = false;
         router.reload({ only: ['holidays'] });
     } catch (error) {
@@ -107,14 +111,17 @@ function holidayRequestError(error: unknown, fallback: string): string {
 }
 const members = computed(() => props.people.filter(p => p.departments.some(d => d.id === Number(form.department_id))));
 const leaveDialog = useDraftLeaveDialog(() => !form.processing && (form.isDirty || (holidayDialog.value && holiday.isDirty)));
-function openHoliday() {
+function openHoliday(record?: Holiday) {
     holiday.clearErrors();
-    holiday.defaults({ year: holidayYear.value, month: 1, day: 1, is_active: true });
+    editingHoliday.value = !!record;
+    holiday.defaults({ year: record ? Number(record.year) : holidayYear.value, month: record ? Number(record.month) : 1,
+        day: record ? Number(record.day) : 1, is_active: record ? record.is_active === true || Number(record.is_active) === 1 : true,
+        occasion: record?.occasion ?? '' });
     holiday.reset();
     holidayDialog.value = true;
 }
 function saveHoliday() {
-    if (props.holidays.some(h => Number(h.year) === Number(holiday.year) && Number(h.month) === Number(holiday.month) && Number(h.day) === Number(holiday.day))) {
+    if (!editingHoliday.value && props.holidays.some(h => Number(h.year) === Number(holiday.year) && Number(h.month) === Number(holiday.month) && Number(h.day) === Number(holiday.day))) {
         holiday.setError('day', 'این تاریخ قبلاً ثبت شده است. وضعیت آن را در فهرست تغییر دهید.');
         return;
     }
@@ -256,7 +263,7 @@ function saveBracket() {
                     <p class="mt-2 text-sm leading-7 text-slate-500">تعطیلات فعال در محاسبه کارکرد روزهای غیرکاری لحاظ می‌شوند.</p></div>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" class="rounded-xl border border-indigo-200 px-4 py-2.5 text-sm font-semibold text-indigo-700" @click="openImport">دریافت تعطیلات سال</button>
-                    <button type="button" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white" @click="openHoliday">ثبت تعطیلی</button>
+                    <button type="button" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white" @click="openHoliday()">ثبت تعطیلی</button>
                 </div>
             </header>
             <p v-if="importMessage" role="status" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{{ importMessage }}</p>
@@ -266,11 +273,15 @@ function saveBracket() {
                 </select>
             </label>
             <div v-if="holidayRows.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <article v-for="h in holidayRows" :key="h.month+':'+h.day" class="flex items-center justify-between gap-3 rounded-xl border p-4">
+                <article v-for="h in holidayRows" :key="h.month+':'+h.day" class="flex flex-col items-start gap-3 rounded-xl border p-4">
                     <div><p class="font-semibold">{{ persianDigits(String(h.day)) }} {{ payrollMonths[h.month-1] }}</p>
+                        <p class="mt-1 break-words text-sm text-slate-600">{{ h.occasion || 'مناسبت ثبت نشده' }}</p>
                         <span class="mt-2 inline-block rounded-full px-2 py-1 text-xs" :class="h.is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'">{{ h.is_active ? 'فعال' : 'غیرفعال' }}</span>
                     </div>
-                    <button type="button" :disabled="holiday.processing" class="rounded-lg border px-3 py-2 text-xs font-semibold text-indigo-700" @click="toggleHoliday(h)">{{ h.is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" :disabled="holiday.processing" class="rounded-lg border px-3 py-2 text-xs font-semibold text-indigo-700" @click="openHoliday(h)">ویرایش مناسبت</button>
+                        <button type="button" :disabled="holiday.processing" class="rounded-lg border px-3 py-2 text-xs font-semibold text-indigo-700" @click="toggleHoliday(h)">{{ h.is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button>
+                    </div>
                 </article>
             </div>
             <div v-else class="space-y-3 rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">
@@ -291,14 +302,16 @@ function saveBracket() {
                     </form>
                     <p v-if="importError" role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ importError }}</p>
                     <template v-if="preview">
-                        <p class="text-sm text-slate-600">{{ persianDigits(String(preview.days.length)) }} تاریخ دریافت شد. {{ persianDigits(String(importable)) }} تاریخ جدید قابل ثبت است. تاریخ‌های موجود بدون تغییر می‌مانند. تاریخ‌های تخمینی ثبت نمی‌شوند.</p>
+                        <p class="text-sm text-slate-600">{{ persianDigits(String(newHolidays)) }} تاریخ جدید و {{ persianDigits(String(changedOccasions)) }} مناسبت نیازمند به‌روزرسانی است. وضعیت فعال یا غیرفعال تاریخ‌های موجود حفظ می‌شود. تاریخ‌های تخمینی ثبت نمی‌شوند.</p>
                         <div class="max-h-72 overflow-y-auto rounded-xl border">
                             <table class="w-full text-right text-sm">
                                 <thead class="sticky top-0 bg-slate-100"><tr><th class="p-3">تاریخ</th><th class="p-3">مناسبت</th><th class="p-3">وضعیت</th></tr></thead>
                                 <tbody><tr v-for="d in preview.days" :key="d.month+':'+d.day" class="border-t">
                                     <td class="whitespace-nowrap p-3">{{ persianDigits(String(d.day)) }} {{ payrollMonths[d.month-1] }}</td>
-                                    <td class="p-3">{{ d.title }}</td>
-                                    <td class="p-3 text-xs">{{ d.exists ? 'قبلاً ثبت شده' : d.estimate ? 'تخمینی، ثبت نمی‌شود' : 'جدید' }}</td>
+                                    <td class="p-3">{{ d.title }}
+                                        <p v-if="d.occasion_changed" class="mt-1 text-xs text-slate-500">مناسبت فعلی {{ d.current_occasion || 'خالی' }}</p>
+                                    </td>
+                                    <td class="p-3 text-xs">{{ d.estimate ? 'تخمینی، ثبت نمی‌شود' : d.occasion_changed ? 'به‌روزرسانی مناسبت' : d.exists ? 'بدون تغییر' : 'جدید' }}</td>
                                 </tr></tbody>
                             </table>
                         </div>
@@ -307,19 +320,22 @@ function saveBracket() {
                     </template>
                     <footer class="flex flex-wrap justify-end gap-3 border-t pt-4">
                         <button type="button" :disabled="importBusy" class="rounded-xl border px-4 py-2 text-sm" @click="importDialog = false">بستن</button>
-                        <button type="button" :disabled="importBusy || !importable" class="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white disabled:opacity-50" @click="confirmImport">تأیید و ثبت تاریخ‌های جدید</button>
+                        <button type="button" :disabled="importBusy || !importable" class="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white disabled:opacity-50" @click="confirmImport">تأیید و ثبت تغییرات</button>
                     </footer>
                 </div>
             </Modal>
             <Modal :show="holidayDialog" max-width="md" @close="!holiday.processing && (holidayDialog = false)">
                 <form dir="rtl" class="space-y-5 p-6" @submit.prevent="saveHoliday">
-                    <h3 class="text-lg font-bold">ثبت تعطیلی تقویم</h3>
+                    <h3 class="text-lg font-bold">{{ editingHoliday ? 'ویرایش مناسبت تعطیلی' : 'ثبت تعطیلی تقویم' }}</h3>
                     <Errors :errors="holiday.errors" />
                     <div class="grid grid-cols-2 gap-3">
-                        <label class="text-sm">روز<PersianNumberInput v-model="holiday.day" :min="1" :max="31" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
-                        <label class="text-sm">ماه<select v-model.number="holiday.month" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
-                        <label class="text-sm">سال<PersianNumberInput v-model="holiday.year" :min="1300" :max="1600" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">روز<PersianNumberInput v-model="holiday.day" :disabled="editingHoliday" :min="1" :max="31" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">ماه<select v-model.number="holiday.month" :disabled="editingHoliday" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
+                        <label class="text-sm">سال<PersianNumberInput v-model="holiday.year" :disabled="editingHoliday" :min="1300" :max="1600" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
                     </div>
+                    <label class="block text-sm">مناسبت
+                        <textarea v-model="holiday.occasion" maxlength="1000" rows="3" class="mt-2 block w-full rounded-xl border-slate-300" placeholder="نام مناسبت تعطیلی" />
+                    </label>
                     <footer class="flex justify-end gap-3 border-t pt-4">
                         <button type="button" class="rounded-xl border px-4 py-2 text-sm" @click="holidayDialog = false">انصراف</button>
                         <button :disabled="holiday.processing" class="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white">ذخیره تعطیلی</button>

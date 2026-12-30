@@ -57,17 +57,19 @@ final class IranHolidaySource
                 throw new RuntimeException('تاریخ‌های دریافتی از منبع تقویم معتبر نیستند.');
             }
             $titles = [];
+            $isHoliday = false;
             foreach ($row['events'] as $event) {
-                if (($event['is_holiday'] ?? false) === true && is_string($event['title_fa'] ?? null)) {
-                    $titles[] = mb_substr($event['title_fa'], 0, 250);
+                $isHoliday = $isHoliday || ($event['is_holiday'] ?? false) === true;
+                if (is_string($event['title_fa'] ?? null) && trim($event['title_fa']) !== '') {
+                    $titles[] = trim($event['title_fa']);
                 }
             }
-            if ($titles) {
+            if ($isHoliday && $titles) {
                 $key = sprintf('%02d/%02d', $month, $day);
                 if (isset($days[$key])) {
                     throw new RuntimeException('منبع تقویم تاریخ تکراری برگرداند.');
                 }
-                $days[$key] = ['month' => $month, 'day' => $day, 'title' => implode('، ', array_unique($titles)), 'estimate' => $row['estimate']];
+                $days[$key] = ['month' => $month, 'day' => $day, 'title' => mb_substr(implode('، ', array_unique($titles)), 0, 1000), 'estimate' => $row['estimate']];
             }
         }
         if (! $days) {

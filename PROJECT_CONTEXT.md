@@ -2603,3 +2603,4 @@ Holiday settings distinguish active and inactive dates for each year.
 Payroll staff may import reviewed holiday dates from a third-party calendar API. Existing and estimated dates are left unchanged.
 The 1405 and 1406 snapshots provide the same review workflow when the source is unavailable.
 Payroll staff can preview and import from a settings page retained across deployment.
+An imported holiday includes its occasion. Existing dates retain their active status when their occasion is updated.

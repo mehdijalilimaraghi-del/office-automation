@@ -30,7 +30,7 @@ class PayrollHolidayImportTest extends TestCase
     {
         return ['year' => 1405, 'data' => [
             ['year_sh' => 1405, 'month_sh' => 1, 'day_sh' => 1, 'estimate' => false, 'events' => [
-                ['title_fa' => 'نوروز', 'is_holiday' => true], ['title_fa' => 'مناسبت دوم', 'is_holiday' => true],
+                ['title_fa' => 'نوروز', 'is_holiday' => true], ['title_fa' => 'مناسبت دوم', 'is_holiday' => false],
             ]],
             ['year_sh' => 1405, 'month_sh' => 1, 'day_sh' => 2, 'estimate' => false, 'events' => [['title_fa' => 'تعطیلی', 'is_holiday' => true]]],
             ['year_sh' => 1405, 'month_sh' => 1, 'day_sh' => 3, 'estimate' => true, 'events' => [['title_fa' => 'تخمینی', 'is_holiday' => true]]],
@@ -50,9 +50,10 @@ class PayrollHolidayImportTest extends TestCase
         $this->assertDatabaseCount('payroll_holidays', 1);
         $this->postJson(route('payroll.holidays.import'), ['year' => 1405, 'fingerprint' => str_repeat('a', 64)])->assertConflict();
         $data = ['year' => 1405, 'fingerprint' => $preview->json('fingerprint')];
-        $this->postJson(route('payroll.holidays.import'), $data)->assertOk()->assertJsonPath('count', 1);
-        $this->postJson(route('payroll.holidays.import'), $data)->assertOk()->assertJsonPath('count', 0);
-        $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 2, 'is_active' => false]);
+        $this->postJson(route('payroll.holidays.import'), $data)->assertOk()->assertJsonPath('count', 1)->assertJsonPath('updated', 1);
+        $this->postJson(route('payroll.holidays.import'), $data)->assertOk()->assertJsonPath('count', 0)->assertJsonPath('updated', 0);
+        $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 1, 'occasion' => 'نوروز، مناسبت دوم']);
+        $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 2, 'is_active' => false, 'occasion' => 'تعطیلی']);
         $this->assertDatabaseMissing('payroll_holidays', ['year' => 1405, 'day' => 3]);
         $this->assertDatabaseCount('payroll_holidays', 2);
     }
@@ -72,9 +73,22 @@ class PayrollHolidayImportTest extends TestCase
         $preview = $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1405]))
             ->assertOk()->assertJsonPath('offline', true)->assertJsonPath('days.0.exists', true);
         $payload = ['year' => 1405, 'fingerprint' => $preview->json('fingerprint')];
-        $this->postJson(route('payroll.holidays.import'), $payload)->assertOk()->assertJsonPath('count', 25);
-        $this->postJson(route('payroll.holidays.import'), $payload)->assertOk()->assertJsonPath('count', 0);
+        $this->postJson(route('payroll.holidays.import'), $payload)->assertOk()->assertJsonPath('count', 25)->assertJsonPath('updated', 1);
+        $this->postJson(route('payroll.holidays.import'), $payload)->assertOk()->assertJsonPath('count', 0)->assertJsonPath('updated', 0);
         $this->assertDatabaseCount('payroll_holidays', 26);
         $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => false]);
+    }
+
+    public function test_existing_different_occasion_is_replaced_and_preview_shows_the_change(): void
+    {
+        Http::fake(['www.persian-calendar.com/*' => Http::response($this->source())]);
+        DB::table('payroll_holidays')->insert(['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => false, 'occasion' => 'عنوان قبلی']);
+        $preview = $this->actingAs($this->manager)->getJson(route('payroll.holidays.preview', ['year' => 1405]))
+            ->assertOk()->assertJsonPath('days.0.current_occasion', 'عنوان قبلی')->assertJsonPath('days.0.occasion_changed', true);
+        $this->postJson(route('payroll.holidays.import'), ['year' => 1405, 'fingerprint' => $preview->json('fingerprint')])
+            ->assertOk()->assertJsonPath('updated', 1);
+        $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => false, 'occasion' => 'نوروز، مناسبت دوم']);
+        $this->post(route('payroll.holidays.save'), ['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => true])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('payroll_holidays', ['year' => 1405, 'month' => 1, 'day' => 1, 'is_active' => true, 'occasion' => 'نوروز، مناسبت دوم']);
     }
 }

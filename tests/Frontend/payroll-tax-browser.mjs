@@ -22,13 +22,13 @@ axios.defaults.adapter = async config => {
   return {config,status:200,statusText:'OK',headers:{},data:{count:1}};
  }
  if(config.url!=='/office/payroll/holidays/preview') throw Error('Wrong endpoint');
- return {config, status:200, statusText:'OK', headers:{}, data:{year:1405, fingerprint:'a'.repeat(64), source:'', offline:true, days:[{month:1,day:1,title:'نوروز',estimate:false,exists:false}]}};
+  return {config, status:200, statusText:'OK', headers:{}, data:{year:1405, fingerprint:'a'.repeat(64), source:'', offline:true, days:[{month:1,day:1,title:'نوروز',estimate:false,exists:true,current_occasion:'عنوان قبلی',occasion_changed:true}]}};
 };
 window.route = name => '/' + name;
 const props = {
  settings: {department_id:null,delegates:[],revision:1,shift_start:510,shift_end:1020,lunch_minutes:30,workweek_days:5,thursday_start:null,thursday_end:null,thursday_lunch:null},
  departments:[], people:[], canConfigure:true, canEditSettings:true, canManageRules:true,
- holidays:[{year:1404,month:1,day:1,is_active:true},{year:'1405',month:2,day:12,is_active:'0'},{year:1405,month:3,day:1,is_active:true}],
+ holidays:[{year:1404,month:1,day:1,is_active:true},{year:'1405',month:2,day:12,is_active:'0',occasion:'مناسبت ثبت‌شده'},{year:1405,month:3,day:1,is_active:true}],
  brackets:[
  {year:1404,level:1,lower_amount:0,upper_amount:100000,percent:0,previous_tax:0},
  {year:1405,level:1,lower_amount:0,upper_amount:null,percent:10,previous_tax:0}
@@ -52,8 +52,12 @@ createApp({render:()=>h(Settings,props)}).mount('#app');
   button('دریافت پیش‌نمایش').click();await wait();
   check(document.querySelector('dialog[open]').textContent.includes('نوروز'),'Holiday preview failed');
   check(document.querySelector('dialog[open]').textContent.includes('نسخه محلی'),'Offline status missing');
-  button('تأیید و ثبت تاریخ‌های جدید').click();await wait();
+  check(document.querySelector('dialog[open]').textContent.includes('عنوان قبلی'),'Previous occasion missing');
+  button('تأیید و ثبت تغییرات').click();await wait();
   check(imported && reloaded,'Holiday import fallback failed');
+  button('ویرایش مناسبت').click();await wait();
+  check(document.querySelector('dialog[open] textarea').value==='مناسبت ثبت‌شده','Occasion editor failed');
+  button('انصراف').click();await wait();
   button('ثبت تعطیلی').click();await wait();
   check(document.querySelector('dialog[open]'),'Holiday dialog did not open');
   button('انصراف').click();await wait();
