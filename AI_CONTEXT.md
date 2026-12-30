@@ -2019,3 +2019,8 @@ Phone numbers have their own number phrase boundary. Editable numeric controls r
 ## Persian inputs and tax brackets
 
 Use PersianNumberInput and PersianTimeInput for editable numeric values and clock times. Preserve canonical values submitted to the backend.
+
+
+## Payroll holiday settings
+
+Render calendar years without thousands separators. Keep holiday dates in day–month order.

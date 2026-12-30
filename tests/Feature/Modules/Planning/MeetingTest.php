@@ -51,8 +51,10 @@ class MeetingTest extends TestCase
         $this->actingAs($this->guest)->get(route('planning.meetings.show', $m))->assertOk()->assertInertia(fn (Assert $p) => $p->component('Planning/Show')->where('canManage', false)->where('meeting.title', 'Private planning meeting'));
         $this->actingAs($this->other)->get(route('planning.meetings.show', $m))->assertNotFound();
         $this->get(route('planning.index'))->assertOk()->assertInertia(fn (Assert $p) => $p->has('meetings.data', 0));
-        $this->get(route('planning.calendar'))->assertOk()->assertDontSee('Private planning meeting');
-        $this->actingAs($this->guest)->get(route('planning.calendar'))->assertOk()->assertSee('Private planning meeting')->assertHeader('Cache-Control', 'no-store, private');
+        $day = $m->starts_at->copy()->setTimezone('Asia/Tehran')->format('Y-m-d');
+        $calendar = route('planning.calendar', ['from' => $day, 'to' => $day]);
+        $this->get($calendar)->assertOk()->assertDontSee('Private planning meeting');
+        $this->actingAs($this->guest)->get($calendar)->assertOk()->assertSee('Private planning meeting')->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_draft_is_private_even_to_invited_user_and_inactive_user_cannot_enter(): void

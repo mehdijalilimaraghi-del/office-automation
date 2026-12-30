@@ -1292,3 +1292,10 @@ Check phonebook numbers and payroll year input with Persian, Arabic and Latin di
 ## Persian inputs and tax brackets
 
 Run npm run build, node tests/Frontend/payroll-draft-browser.mjs and node tests/Frontend/payroll-tax-browser.mjs for payroll input changes.
+
+
+## Payroll holiday settings
+
+Check year selection, day-first dates and holiday registration in the payroll settings browser test.
+
+Meeting calendar visibility tests specify the meeting date range to remain valid across month boundaries.

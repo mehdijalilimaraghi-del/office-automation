@@ -3181,3 +3181,8 @@ Phonebook numbers now use Vazirmatn and isolated number presentation. Payroll ye
 ## Persian inputs and tax brackets
 
 Payroll tax brackets are grouped by year, with separate create/edit dialogs. Numeric and time controls now use shared Persian inputs across the affected screens.
+
+
+## Payroll holiday settings
+
+Payroll holiday settings now show one year at a time with a separate registration dialog. No automatic holiday import is enabled.

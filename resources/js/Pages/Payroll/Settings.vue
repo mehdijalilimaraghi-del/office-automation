@@ -10,6 +10,7 @@ import Errors from "@/Components/SalesErrors.vue";
 import { useDraftLeaveDialog } from "@/Utils/useDraftLeaveDialog";
 import DraftLeaveDialog from "@/Components/DraftLeaveDialog.vue";
 import { faNumber, payrollMonths } from "@/Utils/payroll";
+import { persianDigits } from "@/Utils/persianNumbers";
 type Bracket = { year: number; level: number; lower_amount: number; upper_amount: number | null; percent: number; previous_tax: number };
 const props = defineProps<{
     settings: { department_id: number | null; delegates: number[]; revision: number; shift_start: number | null; shift_end: number | null; lunch_minutes: number | null;
@@ -34,9 +35,36 @@ const bracketMode = ref<'newYear' | 'add' | 'edit'>('newYear');
 const unlimited = ref(true);
 const yearRows = computed(() => props.brackets.filter(b => b.year === selectedYear.value).sort((a, b) => a.level - b.level));
 watch(years, values => { if (!values.includes(selectedYear.value) && values.length) selectedYear.value = values[0]; });
-const holiday = useForm({ year: 1405, month: 1, day: 1, is_active: true });
+const holiday = useForm({ year: currentYear, month: 1, day: 1, is_active: true });
+const holidayYear = ref(props.holidays.length ? Math.max(...props.holidays.map(h => h.year)) : currentYear);
+const holidayDialog = ref(false);
+const holidayYears = computed(() => [...new Set([holidayYear.value, ...props.holidays.map(h => h.year)])].sort((a, b) => b - a));
+const holidayRows = computed(() => props.holidays.filter(h => h.year === holidayYear.value)
+    .sort((a, b) => a.month - b.month || a.day - b.day));
 const members = computed(() => props.people.filter(p => p.departments.some(d => d.id === Number(form.department_id))));
-const leaveDialog = useDraftLeaveDialog(() => !form.processing && !holiday.processing && (form.isDirty || holiday.isDirty));
+const leaveDialog = useDraftLeaveDialog(() => !form.processing && (form.isDirty || (holidayDialog.value && holiday.isDirty)));
+function openHoliday() {
+    holiday.clearErrors();
+    holiday.defaults({ year: holidayYear.value, month: 1, day: 1, is_active: true });
+    holiday.reset();
+    holidayDialog.value = true;
+}
+function saveHoliday() {
+    if (props.holidays.some(h => h.year === holiday.year && h.month === holiday.month && h.day === holiday.day)) {
+        holiday.setError('day', 'این تاریخ قبلاً ثبت شده است. وضعیت آن را در فهرست تغییر دهید.');
+        return;
+    }
+    holiday.post(route('payroll.holidays.save'), { preserveScroll: true, onSuccess: () => {
+        holidayYear.value = holiday.year;
+        holidayDialog.value = false;
+        holiday.defaults();
+    } });
+}
+function toggleHoliday(h: typeof props.holidays[number]) {
+    holiday.clearErrors();
+    holiday.transform(() => ({ year: h.year, month: h.month, day: h.day, is_active: !Boolean(h.is_active) }))
+        .post(route('payroll.holidays.save'), { preserveScroll: true, onFinish: () => holiday.transform(data => data) });
+}
 function save() {
     form.transform(data => ({ ...data, shift_start: minutes(data.shift_start), shift_end: minutes(data.shift_end),
         thursday_start: minutes(data.thursday_start), thursday_end: minutes(data.thursday_end) }))
@@ -120,7 +148,7 @@ function saveBracket() {
             <div v-if="years.length" class="space-y-4">
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <label class="text-sm font-semibold">سال مالیاتی
-                        <select v-model.number="selectedYear" class="mt-2 block min-h-11 w-40 rounded-xl border-slate-300"><option v-for="year in years" :key="year" :value="year">{{ faNumber(year) }}</option></select>
+                        <select v-model.number="selectedYear" class="mt-2 block min-h-11 w-40 rounded-xl border-slate-300"><option v-for="year in years" :key="year" :value="year">{{ persianDigits(String(year)) }}</option></select>
                     </label>
                     <button type="button" class="rounded-xl bg-indigo-700 px-4 py-3 text-sm text-white" @click="openBracket('add')">افزودن پله</button>
                 </div>
@@ -159,19 +187,40 @@ function saveBracket() {
             </Modal>
         </section>
         <section v-if="canManageRules" class="space-y-4 rounded-2xl border bg-white p-5">
-            <h2 class="font-bold">تعطیلات تقویم کارکرد</h2>
-            <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="holiday.post(route('payroll.holidays.save'), { preserveScroll: true, onSuccess: () => holiday.defaults() })">
-                <label class="text-sm">سال<PersianNumberInput v-model="holiday.year" :min="1300" :max="1600" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
-                <label class="text-sm">ماه<select v-model.number="holiday.month" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
-                <label class="text-sm">روز<PersianNumberInput v-model="holiday.day" :min="1" :max="31" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
-                <button class="self-end rounded-xl bg-indigo-700 px-4 py-3 text-sm text-white">ثبت تعطیلی</button>
-            </form>
-            <div class="max-h-64 overflow-auto">
-                <div v-for="h in holidays.filter(x => Number(x.year) === Number(holiday.year))" :key="h.month+':'+h.day" class="flex items-center justify-between border-b py-2 text-sm">
-                    <span>{{ payrollMonths[h.month-1] }} {{ faNumber(h.day) }}</span>
-                    <button class="text-indigo-700" @click="holiday.year=h.year; holiday.month=h.month; holiday.day=h.day; holiday.is_active=!Boolean(h.is_active); holiday.post(route('payroll.holidays.save'), { preserveScroll:true, onSuccess: () => holiday.defaults() })">{{ h.is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button>
-                </div>
+            <header class="flex flex-wrap items-start justify-between gap-4">
+                <div><h2 class="font-bold">تعطیلات تقویم کارکرد</h2>
+                    <p class="mt-2 text-sm leading-7 text-slate-500">تعطیلات فعال در محاسبه کارکرد روزهای غیرکاری لحاظ می‌شوند.</p></div>
+                <button type="button" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white" @click="openHoliday">ثبت تعطیلی</button>
+            </header>
+            <label class="block text-sm font-semibold">سال تقویم
+                <select v-model.number="holidayYear" class="mt-2 block min-h-11 w-40 rounded-xl border-slate-300">
+                    <option v-for="year in holidayYears" :key="year" :value="year">{{ persianDigits(String(year)) }}</option>
+                </select>
+            </label>
+            <div v-if="holidayRows.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <article v-for="h in holidayRows" :key="h.month+':'+h.day" class="flex items-center justify-between gap-3 rounded-xl border p-4">
+                    <div><p class="font-semibold">{{ persianDigits(String(h.day)) }} {{ payrollMonths[h.month-1] }}</p>
+                        <span class="mt-2 inline-block rounded-full px-2 py-1 text-xs" :class="h.is_active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'">{{ h.is_active ? 'فعال' : 'غیرفعال' }}</span>
+                    </div>
+                    <button type="button" :disabled="holiday.processing" class="rounded-lg border px-3 py-2 text-xs font-semibold text-indigo-700" @click="toggleHoliday(h)">{{ h.is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button>
+                </article>
             </div>
+            <p v-else class="rounded-xl border border-dashed p-6 text-center text-sm text-slate-500">برای این سال تعطیلی ثبت نشده است.</p>
+            <Modal :show="holidayDialog" max-width="md" @close="!holiday.processing && (holidayDialog = false)">
+                <form dir="rtl" class="space-y-5 p-6" @submit.prevent="saveHoliday">
+                    <h3 class="text-lg font-bold">ثبت تعطیلی تقویم</h3>
+                    <Errors :errors="holiday.errors" />
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="text-sm">روز<PersianNumberInput v-model="holiday.day" :min="1" :max="31" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                        <label class="text-sm">ماه<select v-model.number="holiday.month" class="mt-2 block w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
+                        <label class="text-sm">سال<PersianNumberInput v-model="holiday.year" :min="1300" :max="1600" required class="mt-2 block w-full rounded-xl border-slate-300" /></label>
+                    </div>
+                    <footer class="flex justify-end gap-3 border-t pt-4">
+                        <button type="button" class="rounded-xl border px-4 py-2 text-sm" @click="holidayDialog = false">انصراف</button>
+                        <button :disabled="holiday.processing" class="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white">ذخیره تعطیلی</button>
+                    </footer>
+                </form>
+            </Modal>
         </section>
         <DraftLeaveDialog :show="leaveDialog.showing.value" @cancel="leaveDialog.cancel" @discard="leaveDialog.discard" />
     </PayrollLayout>

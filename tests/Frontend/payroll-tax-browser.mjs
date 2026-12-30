@@ -13,7 +13,8 @@ import Settings from '/resources/js/Pages/Payroll/Settings.vue';
 window.route = name => '/' + name;
 const props = {
  settings: {department_id:null,delegates:[],revision:1,shift_start:510,shift_end:1020,lunch_minutes:30,workweek_days:5,thursday_start:null,thursday_end:null,thursday_lunch:null},
- departments:[], people:[], canConfigure:true, canEditSettings:true, canManageRules:true, holidays:[],
+ departments:[], people:[], canConfigure:true, canEditSettings:true, canManageRules:true,
+ holidays:[{year:1404,month:1,day:1,is_active:true},{year:1405,month:2,day:12,is_active:false}],
  brackets:[
  {year:1404,level:1,lower_amount:0,upper_amount:100000,percent:0,previous_tax:0},
  {year:1405,level:1,lower_amount:0,upper_amount:null,percent:10,previous_tax:0}
@@ -25,6 +26,11 @@ createApp({render:()=>h(Settings,props)}).mount('#app');
  const button=t=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
  try {
   await wait();
+  check(![...document.querySelectorAll('option')].some(o=>o.textContent.includes('۱٬۴۰۵')),'Year contains grouping');
+  check(document.querySelector('article').textContent.includes('۱۲ اردیبهشت'),'Holiday date order failed');
+  button('ثبت تعطیلی').click();await wait();
+  check(document.querySelector('dialog[open]'),'Holiday dialog did not open');
+  button('انصراف').click();await wait();
   check(document.querySelectorAll('tbody tr').length===1,'Years mixed together');
   const select=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='1404'));
   select.value='1404';select.dispatchEvent(new Event('change',{bubbles:true}));await wait();

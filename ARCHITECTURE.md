@@ -1386,3 +1386,8 @@ Use data-number-phrase to isolate a displayed value from surrounding text for nu
 ## Persian inputs and tax brackets
 
 Shared Persian numeric and time inputs keep display drafts separate from canonical numeric and HH:mm values.
+
+
+## Payroll holiday settings
+
+Holiday settings use existing payroll holiday endpoints and preserve the stored date format.
