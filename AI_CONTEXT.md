@@ -2029,3 +2029,4 @@ Render calendar years without thousands separators. Keep holiday dates in day–
 
 Use the payroll holiday preview and explicit confirmation. Preserve existing dates and exclude estimated dates.
 The 1405 and 1406 bundled snapshots are available when the online source is unreachable.
+Holiday requests support settings pages retained with older Inertia props.

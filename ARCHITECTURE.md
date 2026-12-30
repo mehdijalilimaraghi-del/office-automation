@@ -1396,3 +1396,4 @@ Holiday settings use existing payroll holiday endpoints and preserve the stored 
 
 Payroll uses IranHolidaySource for bounded HTTPS requests and server-side validation. Import rechecks the preview fingerprint and inserts missing non-estimated dates transactionally.
 The source can fall back to bundled, validated snapshots. Relative import URLs are provided by the settings controller.
+The settings view derives same-origin holiday URLs from its settings path when retained Inertia props lack the URLs.

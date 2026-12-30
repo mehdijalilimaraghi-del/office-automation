@@ -1986,3 +1986,4 @@ Consider a reviewed yearly holiday import from the University of Tehran Calendar
 
 Payroll holiday import is implemented. Verify the source against the official University of Tehran calendar during acceptance.
 Verify the online and bundled fallback paths on the deployed server.
+Verify holiday preview after refreshing a settings page retained across deployment.

@@ -1304,3 +1304,4 @@ Meeting calendar visibility tests specify the meeting date range to remain valid
 
 Validate holiday import with PayrollHolidayImportTest and payroll-tax-browser.mjs. The external API needs HTTPS trust and network access. Windows uses the OS certificate store where supported.
 Test offline snapshots and repeated imports as well. Snapshot provenance is documented in resources/data/iran-holidays/README.md.
+The payroll settings browser test also exercises a retained page without holiday endpoint props.

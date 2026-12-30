@@ -11,12 +11,23 @@ const fixture = `
 import { createApp, h, nextTick } from 'vue';
 import Settings from '/resources/js/Pages/Payroll/Settings.vue';
 import axios from 'axios';
-axios.defaults.adapter = async config => { if(config.url!=='/payroll/holidays/preview') throw Error('Wrong endpoint'); return {config, status:200, statusText:'OK', headers:{}, data:{year:1405, fingerprint:'a'.repeat(64), source:'', offline:true, days:[{month:1,day:1,title:'نوروز',estimate:false,exists:false}]}}; };
+import { router } from '@inertiajs/vue3';
+// Reproduce a settings page retained across a deployment without the new Inertia prop.
+history.replaceState({}, '', '/office/payroll/settings');
+let imported=false, reloaded=false;
+router.reload = () => { reloaded=true; };
+axios.defaults.adapter = async config => {
+ if(config.url==='/office/payroll/holidays/import' && config.method==='post') {
+  imported=JSON.parse(config.data).year===1405;
+  return {config,status:200,statusText:'OK',headers:{},data:{count:1}};
+ }
+ if(config.url!=='/office/payroll/holidays/preview') throw Error('Wrong endpoint');
+ return {config, status:200, statusText:'OK', headers:{}, data:{year:1405, fingerprint:'a'.repeat(64), source:'', offline:true, days:[{month:1,day:1,title:'نوروز',estimate:false,exists:false}]}};
+};
 window.route = name => '/' + name;
 const props = {
  settings: {department_id:null,delegates:[],revision:1,shift_start:510,shift_end:1020,lunch_minutes:30,workweek_days:5,thursday_start:null,thursday_end:null,thursday_lunch:null},
  departments:[], people:[], canConfigure:true, canEditSettings:true, canManageRules:true,
- holidayEndpoints:{preview:'/payroll/holidays/preview',import:'/payroll/holidays/import'},
  holidays:[{year:1404,month:1,day:1,is_active:true},{year:'1405',month:2,day:12,is_active:'0'},{year:1405,month:3,day:1,is_active:true}],
  brackets:[
  {year:1404,level:1,lower_amount:0,upper_amount:100000,percent:0,previous_tax:0},
@@ -41,7 +52,8 @@ createApp({render:()=>h(Settings,props)}).mount('#app');
   button('دریافت پیش‌نمایش').click();await wait();
   check(document.querySelector('dialog[open]').textContent.includes('نوروز'),'Holiday preview failed');
   check(document.querySelector('dialog[open]').textContent.includes('نسخه محلی'),'Offline status missing');
-  button('بستن').click();await wait();
+  button('تأیید و ثبت تاریخ‌های جدید').click();await wait();
+  check(imported && reloaded,'Holiday import fallback failed');
   button('ثبت تعطیلی').click();await wait();
   check(document.querySelector('dialog[open]'),'Holiday dialog did not open');
   button('انصراف').click();await wait();

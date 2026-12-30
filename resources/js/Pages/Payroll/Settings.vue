@@ -19,7 +19,7 @@ const props = defineProps<{
     departments: Array<{ id: number; name: string; manager: { name: string } | null }>;
     people: Array<{ id: number; name: string; departments: Array<{ id: number }> }>;
     canConfigure: boolean; canEditSettings: boolean; canManageRules: boolean; brackets: Bracket[];
-    holidayEndpoints: { preview: string; import: string } | null;
+    holidayEndpoints?: { preview: string; import: string } | null;
     holidays: Array<{ year: number; month: number; day: number; is_active: boolean | number }>;
 }>();
 const clock = (n: number | null) => n === null ? "" : String(Math.floor(n / 60)).padStart(2,"0") + ":" + String(n % 60).padStart(2,"0");
@@ -60,14 +60,21 @@ function openImport() {
     importDialog.value = true;
 }
 watch(importYear, () => { preview.value = null; importError.value = ''; });
+function holidayEndpoint(action: 'preview' | 'import'): string {
+    const provided = props.holidayEndpoints?.[action];
+    if (provided) return provided;
+    // An Inertia page can remain open across deployment with older props.
+    const path = window.location.pathname;
+    if (!/\/settings\/?$/.test(path)) throw new Error('Missing holiday endpoint');
+    return path.replace(/\/settings\/?$/, `/holidays/${action}`);
+}
 async function loadPreview() {
     if (importBusy.value) return;
     importBusy.value = true;
     importError.value = '';
     preview.value = null;
     try {
-        if (!props.holidayEndpoints) throw new Error('Missing holiday endpoints');
-        const { data } = await axios.get<HolidayPreview>(props.holidayEndpoints.preview, { params: { year: importYear.value } });
+        const { data } = await axios.get<HolidayPreview>(holidayEndpoint('preview'), { params: { year: importYear.value } });
         preview.value = data;
     } catch (error) {
         importError.value = holidayRequestError(error, 'دریافت تعطیلات ممکن نشد.');
@@ -79,8 +86,7 @@ async function confirmImport() {
     importBusy.value = true;
     importError.value = '';
     try {
-        if (!props.holidayEndpoints) throw new Error('Missing holiday endpoints');
-        const { data } = await axios.post<{ count: number }>(props.holidayEndpoints.import, { year: selected.year, fingerprint: selected.fingerprint });
+        const { data } = await axios.post<{ count: number }>(holidayEndpoint('import'), { year: selected.year, fingerprint: selected.fingerprint });
         holidayYear.value = selected.year;
         importMessage.value = `${persianDigits(String(data.count))} تعطیلی جدید ثبت شد.`;
         importDialog.value = false;
