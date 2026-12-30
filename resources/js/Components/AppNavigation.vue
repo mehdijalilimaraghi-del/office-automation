@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { Activity, CalendarDays, LayoutDashboard, Inbox, ListTodo, FolderKanban, Bell, Mails, Archive, Folders, Files, ContactRound, Phone, Mail, Handshake, Building2, Users, ShieldCheck, Globe, Settings, SlidersHorizontal, ChevronDown, Wallet } from '@lucide/vue';
+import { Activity, CalendarDays, LayoutDashboard, Inbox, ListTodo, FolderKanban, Bell, Mails, Archive, Folders, Files, ContactRound, Phone, Mail, MessageCircle, Handshake, Building2, Users, ShieldCheck, Globe, Settings, SlidersHorizontal, ChevronDown, Wallet } from '@lucide/vue';
 import type { Component } from 'vue';
 import type { NavigationGroup } from '@/Utils/navigation';
 const props = defineProps<{ groups: NavigationGroup[]; idPrefix: string }>();
 defineEmits<{ navigate: [] }>();
-const icons: Record<string, Component> = { Activity, CalendarDays, LayoutDashboard, Inbox, ListTodo, FolderKanban, Bell, Mails, Archive, Folders, Files, ContactRound, Phone, Mail, Handshake, Building2, Users, ShieldCheck, Globe, Settings, SlidersHorizontal, Wallet };
+const icons: Record<string, Component> = { Activity, CalendarDays, LayoutDashboard, Inbox, ListTodo, FolderKanban, Bell, Mails, Archive, Folders, Files, ContactRound, Phone, Mail, MessageCircle, Handshake, Building2, Users, ShieldCheck, Globe, Settings, SlidersHorizontal, Wallet };
 const expanded = ref<Record<string, boolean>>({});
 const activeGroup = computed(() => props.groups.find(group => group.items.some(item => item.active))?.id);
 watch(activeGroup, value => { if (value) expanded.value[value] = true; }, { immediate: true });

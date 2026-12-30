@@ -2007,3 +2007,4 @@ Verify the A5 margins, A4 batch layout, insurance figures and settlement estimat
 ## Bale delivery acceptance
 
 Verify bot pairing, notification and reminder delivery, missed-call alerts and optional voicemail attachment with an organization-owned bot. Confirm the provider's current rate limits and business API requirements before broad rollout.
+Include the Settings → Bale entry and its administrator permissions in acceptance.

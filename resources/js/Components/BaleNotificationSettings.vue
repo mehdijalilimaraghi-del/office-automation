@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/Components/ui/button';
 import Modal from '@/Components/Modal.vue';
@@ -16,18 +16,14 @@ interface BaleState {
     calls: boolean;
     previews: boolean;
     voice_files: boolean;
-    lastPollAt: string | null;
-    lastError: string | null;
     lastDelivery: string | null;
     lastAudio: string | null;
 }
 
 const props = defineProps<{ state: BaleState }>();
-const bot = useForm({ bot_token: '', enabled: props.state.enabled });
 const prefs = useForm({ notifications: props.state.notifications, reminders: props.state.reminders,
     calls: props.state.calls, previews: props.state.previews, voice_files: props.state.voice_files });
 watch(() => props.state, (state) => {
-    bot.enabled = state.enabled;
     prefs.notifications = state.notifications;
     prefs.reminders = state.reminders;
     prefs.calls = state.calls;
@@ -35,8 +31,8 @@ watch(() => props.state, (state) => {
     prefs.voice_files = state.voice_files;
 });
 const command = computed(() => props.state.pairingCode ? `/start ${props.state.pairingCode}` : '');
+const settingsUrl = computed(() => route('bale.settings.edit'));
 const confirmDisconnect = ref(false);
-const saveBot = () => bot.put(route('notifications.bale.configure'), { preserveScroll: true, onFinish: () => bot.reset('bot_token') });
 const savePrefs = () => prefs.put(route('notifications.bale.preferences'), { preserveScroll: true });
 watch(() => prefs.calls, (enabled) => { if (!enabled) prefs.voice_files = false; });
 const pair = () => router.post(route('notifications.bale.pair'), {}, { preserveScroll: true });
@@ -44,9 +40,6 @@ const disconnect = () => router.delete(route('notifications.bale.disconnect'), {
 const refresh = () => router.reload({ only: ['bale'] });
 const statuses: Record<string, string> = { pending: 'در انتظار ارسال', sending: 'در حال ارسال', sent: 'ارسال شد',
     failed: 'ارسال ناموفق', unknown: 'نتیجه ارسال نامشخص', skipped: 'ارسال انجام نشد' };
-const pollTime = computed(() => props.state.lastPollAt ? new Intl.DateTimeFormat('fa-IR', {
-    dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Tehran',
-}).format(new Date(props.state.lastPollAt)) : null);
 </script>
 
 <template>
@@ -59,19 +52,7 @@ const pollTime = computed(() => props.state.lastPollAt ? new Intl.DateTimeFormat
             </div>
         </div>
 
-        <form v-if="state.canConfigure" class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" @submit.prevent="saveBot">
-            <h3 class="font-bold text-slate-900">تنظیمات مدیر سامانه</h3>
-            <p class="text-xs leading-6 text-slate-600">توکن ربات ساخته‌شده در BotFather بله را وارد کنید. برای حفظ توکن فعلی، فیلد را خالی بگذارید. ربات باید وب‌هوک فعال نداشته باشد.</p>
-            <label class="block text-sm font-medium text-slate-700">توکن ربات
-                <input v-model="bot.bot_token" name="bot_token" type="password" autocomplete="new-password" :spellcheck="false" dir="ltr" class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-teal-700" />
-            </label>
-            <p v-if="bot.errors.bot_token" role="alert" class="text-sm text-red-700">{{ bot.errors.bot_token }}</p>
-            <label class="flex items-center gap-2 text-sm"><input v-model="bot.enabled" type="checkbox" class="accent-teal-700" /> فعال‌سازی ارسال و اتصال کاربران</label>
-            <p v-if="state.username" class="text-xs text-slate-600">ربات فعلی <b dir="ltr">@{{ state.username }}</b></p>
-            <p v-if="state.enabled" class="text-xs text-slate-600">آخرین بررسی موفق {{ pollTime ?? 'هنوز انجام نشده است' }}</p>
-            <p v-if="state.lastError" class="text-sm text-amber-700" role="status">دریافت پیام از بله ناموفق است. اتصال اینترنت و وضعیت وب‌هوک ربات را بررسی کنید.</p>
-            <Button type="submit" :disabled="bot.processing">ذخیره تنظیمات ربات</Button>
-        </form>
+        <Link v-if="state.canConfigure" :href="settingsUrl" class="inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700">تنظیمات ربات بله</Link>
 
         <p v-if="!state.enabled" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">اتصال بله هنوز توسط مدیر سامانه فعال نشده است.</p>
         <template v-else-if="!state.connected">

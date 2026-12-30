@@ -8,14 +8,26 @@ use App\Http\Controllers\Controller;
 use App\Modules\Notifications\Services\BaleConnections;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 final class BaleController extends Controller
 {
+    public function edit(BaleConnections $connections): Response
+    {
+        $bot = $connections->bot();
+
+        return Inertia::render('Core/Settings/Bale', ['bot' => [
+            'enabled' => (bool) $bot?->enabled, 'username' => $bot?->username,
+            'lastPollAt' => $bot?->last_poll_at?->toIso8601String(), 'lastError' => $bot?->last_error,
+        ]]);
+    }
+
     public function configure(Request $request, BaleConnections $connections): RedirectResponse
     {
         $data = $request->validate(['bot_token' => ['nullable', 'string', 'max:256', 'regex:/\A[0-9]+:[A-Za-z0-9_-]+\z/'],
             'enabled' => ['required', 'boolean']]);
-        $connections->configure($data['bot_token'] ?? null, $data['enabled']);
+        $connections->configure($data['bot_token'] ?? null, (bool) $data['enabled']);
 
         return back()->with('success', 'تنظیمات ربات بله ذخیره شد.');
     }

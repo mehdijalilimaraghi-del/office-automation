@@ -78,7 +78,22 @@ class BaleNotificationTest extends TestCase
         $this->assertDatabaseCount('bale_links', 1);
         $this->assertNotSame('123456', DB::table('bale_links')->value('chat_id'));
         $this->assertNotSame('123:TestToken', DB::table('bale_bots')->value('token'));
-        $this->actingAs($user)->put(route('notifications.bale.configure'), ['enabled' => true])->assertForbidden();
+        $this->actingAs($user)->put(route('bale.settings.update'), ['enabled' => true])->assertForbidden();
+        $this->get(route('bale.settings.edit'))->assertForbidden();
+    }
+
+    public function test_admin_configures_bot_in_settings_without_exposing_the_token(): void
+    {
+        $this->configureBot();
+        $this->seed(\Database\Seeders\CorePermissionSeeder::class);
+        $admin = User::factory()->create();
+        $role = \App\Core\Roles\Models\Role::query()->create(['name' => 'Settings operator', 'code' => 'bale-settings-test', 'is_active' => true, 'is_system' => false]);
+        $role->permissions()->attach(\App\Core\Permissions\Models\Permission::query()->where('code', 'settings.manage')->firstOrFail()->id, ['scope' => 'organization']);
+        $admin->roles()->attach($role);
+        $this->actingAs($admin)->put(route('bale.settings.update'), ['bot_token' => '456:NewToken', 'enabled' => true])->assertRedirect();
+        $this->get(route('bale.settings.edit'))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('Core/Settings/Bale')->where('bot.username', 'OfficeTestBot')->missing('bot.token'));
+        $this->assertNotSame('456:NewToken', DB::table('bale_bots')->value('token'));
     }
 
     public function test_notifications_are_opted_in_categorized_and_delivered_once(): void

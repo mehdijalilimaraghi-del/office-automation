@@ -3218,3 +3218,4 @@ The payroll print center provides staff-managed print details, confirmed company
 ## Bale notifications
 
 The notification center supports administrator bot configuration, private account pairing and per-user notification, reminder and call preferences. Optional voicemail files are sent as WAV attachments after a current mailbox authorization check. Scheduled polling and durable delivery require the application scheduler and internet access to Bale. SQL Server tests and frontend build passed, including isolated browser fixtures at 390 and 1280 pixels. Real bot delivery remains unverified.
+Bot configuration is now under Settings → Bale; the notification center links administrators to it.

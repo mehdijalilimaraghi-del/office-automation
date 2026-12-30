@@ -99,8 +99,10 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::put('/notifications/bale/bot', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'configure'])
-        ->middleware('permission:settings.manage')->name('notifications.bale.configure');
+    Route::get('/settings/bale', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'edit'])
+        ->middleware('permission:settings.manage')->name('bale.settings.edit');
+    Route::put('/settings/bale', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'configure'])
+        ->middleware('permission:settings.manage')->name('bale.settings.update');
     Route::post('/notifications/bale/pair', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'pair'])
         ->middleware('throttle:6,1')->name('notifications.bale.pair');
     Route::put('/notifications/bale/preferences', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'preferences'])

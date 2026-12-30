@@ -2629,3 +2629,4 @@ Payroll staff may confirm the company/personal split of net pay and maintain sup
 ## External notifications through Bale
 
 Users may link their own private Bale chat and choose notifications, reminders and call alerts independently. A separate opt-in permits voicemail WAV attachments. Telephone numbers do not establish a Bot API destination. Call and mailbox permissions are checked again before delivery.
+Only settings administrators configure the organization bot. Each user manages their own connection and preferences.

@@ -22,8 +22,6 @@ final class NotificationController extends Controller
                 ...$bale->state($user),
                 'canConfigure' => $user->hasPermission('settings.manage'),
                 'pairingCode' => session('bale_pairing_code'),
-                'lastPollAt' => $user->hasPermission('settings.manage') ? $bale->bot()?->last_poll_at?->toIso8601String() : null,
-                'lastError' => $user->hasPermission('settings.manage') ? $bale->bot()?->last_error : null,
                 'lastDelivery' => \Illuminate\Support\Facades\DB::table('bale_deliveries')->where('user_id', $user->id)
                     ->orderByDesc('id')->value('status'),
                 'lastAudio' => \Illuminate\Support\Facades\DB::table('bale_deliveries')->where('user_id', $user->id)
