@@ -1387,6 +1387,8 @@ Use data-number-phrase to isolate a displayed value from surrounding text for nu
 
 Shared Persian numeric and time inputs keep display drafts separate from canonical numeric and HH:mm values.
 
+The tax dialog maps the unlimited checkbox to a null upper bound on submission and restores it when editing an unlimited bracket.
+
 
 ## Payroll holiday settings
 

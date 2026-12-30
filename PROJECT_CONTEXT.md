@@ -2593,6 +2593,8 @@ Payroll year is entered in Persian digits and submitted as a numeric year.
 
 Tax brackets are managed per year. An unlimited upper bound is stored as null. Published payslips remain unchanged.
 
+The unlimited option must be selected explicitly when creating a bracket.
+
 
 ## Payroll holiday settings
 

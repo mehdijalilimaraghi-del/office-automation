@@ -1975,7 +1975,7 @@ Verify phonebook and payroll year presentation in RTL browser.
 
 ## Persian inputs and tax brackets
 
-Verify payroll tax dialog and numeric inputs with real users on narrow RTL screens.
+Verify payroll tax dialog defaults and numeric inputs with real users on narrow RTL screens.
 
 
 ## Payroll holiday settings

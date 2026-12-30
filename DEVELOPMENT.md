@@ -1293,6 +1293,8 @@ Check phonebook numbers and payroll year input with Persian, Arabic and Latin di
 
 Run npm run build, node tests/Frontend/payroll-draft-browser.mjs and node tests/Frontend/payroll-tax-browser.mjs for payroll input changes.
 
+The tax browser test checks the unchecked creation default and the saved unlimited state when editing.
+
 
 ## Payroll holiday settings
 

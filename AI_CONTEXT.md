@@ -2020,6 +2020,8 @@ Phone numbers have their own number phrase boundary. Editable numeric controls r
 
 Use PersianNumberInput and PersianTimeInput for editable numeric values and clock times. Preserve canonical values submitted to the backend.
 
+New tax brackets start with the unlimited option unchecked. Editing preserves the stored upper-bound state.
+
 
 ## Payroll holiday settings
 

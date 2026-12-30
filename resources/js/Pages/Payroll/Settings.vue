@@ -35,7 +35,7 @@ const selectedYear = ref(years.value[0] ?? currentYear);
 const taxDialog = ref(false);
 const editingBracket = ref(false);
 const bracketMode = ref<'newYear' | 'add' | 'edit'>('newYear');
-const unlimited = ref(true);
+const unlimited = ref(false);
 const yearRows = computed(() => props.brackets.filter(b => b.year === selectedYear.value).sort((a, b) => a.level - b.level));
 watch(years, values => { if (!values.includes(selectedYear.value) && values.length) selectedYear.value = values[0]; });
 const holiday = useForm({ year: currentYear, month: 1, day: 1, is_active: true, occasion: '' });
@@ -157,7 +157,7 @@ function openBracket(mode: 'newYear' | 'add' | 'edit', bracket?: Bracket) {
     };
     tax.defaults({ ...values });
     tax.reset();
-    unlimited.value = values.upper_amount === null;
+    unlimited.value = mode === 'edit' && values.upper_amount === null;
     taxDialog.value = true;
 }
 function saveBracket() {
