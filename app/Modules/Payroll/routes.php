@@ -7,6 +7,7 @@ Route::middleware(['web', 'auth'])->prefix('payroll')->name('payroll.')->group(f
     Route::get('/', [PayrollController::class, 'index'])->name('index');
     Route::get('/mine', [PayrollController::class, 'mine'])->name('mine');
     Route::get('/slips/{slip}', [PayrollController::class, 'slip'])->whereNumber('slip')->name('slip');
+    Route::get('/slips/{slip}/logo', [PayrollController::class, 'slipLogo'])->whereNumber('slip')->name('slip.logo');
     Route::get('/settings', [PayrollController::class, 'settings'])->name('settings');
     Route::put('/settings', [PayrollController::class, 'saveSettings'])->name('settings.save');
     Route::post('/tax-brackets', [PayrollController::class, 'taxBracket'])->name('tax.save');

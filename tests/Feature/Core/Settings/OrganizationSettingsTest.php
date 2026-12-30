@@ -46,7 +46,8 @@ class OrganizationSettingsTest extends TestCase
             'categories' => [['name' => 'نامه‌های وارده', 'approval_required' => true]],
         ]);
 
-        $response = $this->actingAs($admin)->put(route('settings.organization.update'), [
+        $payload = [
+            '_method' => 'put',
             'name' => 'شرکت نمونه',
             'manager_user_id' => $organizationManager->id,
             'organizational_title_prefix' => 'مدیرعامل',
@@ -63,6 +64,7 @@ class OrganizationSettingsTest extends TestCase
             'address' => 'تهران',
             'postal_code' => '1234567890',
             'stamp' => UploadedFile::fake()->image('stamp.png', 300, 300),
+            'logo' => UploadedFile::fake()->image('logo.png', 300, 200),
             'letterhead' => UploadedFile::fake()->image('letterhead.png', 2481, 3508),
             'stamp_active' => true,
             'numbering_template' => '{{PYY}}/{{Dept}}/{{Num-7-r}}',
@@ -82,7 +84,8 @@ class OrganizationSettingsTest extends TestCase
             'secretariat_department_id' => $secretariat->id,
             'central_archive_department_id' => $secretariat->id,
             'incoming_archive_category' => 'نامه‌های وارده',
-        ]);
+        ];
+        $response = $this->actingAs($admin)->post(route('settings.organization.update'), $payload);
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
@@ -108,6 +111,11 @@ class OrganizationSettingsTest extends TestCase
         ]);
         $this->assertDatabaseHas('system_settings', ['key' => 'organization.postal_code', 'value' => '1234567890']);
         $this->assertDatabaseHas('system_settings', ['key' => 'organization.stamp.active', 'value' => '1']);
+        $logoPath = SystemSetting::query()->where('key', 'organization.logo.path')->value('value');
+        $this->assertNotEmpty($logoPath);
+        Storage::disk('local')->assertExists($logoPath);
+        $this->actingAs($admin)->get(route('settings.organization.logo'))->assertOk();
+        $this->actingAs($organizationManager)->get(route('settings.organization.logo'))->assertForbidden();
         $letterheadPath = SystemSetting::query()->where('key', 'organization.letterhead.path')->value('value');
         $this->assertNotEmpty($letterheadPath);
         Storage::disk('local')->assertExists($letterheadPath);
@@ -139,6 +147,15 @@ class OrganizationSettingsTest extends TestCase
             'key' => OrganizationDepartmentRoleService::settingKey(OrganizationDepartmentRoleService::SECRETARIAT),
             'value' => (string) $secretariat->id,
         ]);
+
+        unset($payload['stamp'], $payload['letterhead']);
+        $payload['logo'] = UploadedFile::fake()->create('bad.txt', 1, 'text/plain');
+        $this->actingAs($admin)->post(route('settings.organization.update'), $payload)->assertSessionHasErrors('logo');
+        unset($payload['logo']);
+        $payload['remove_logo'] = true;
+        $this->actingAs($admin)->post(route('settings.organization.update'), $payload)->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($logoPath);
+        $this->get(route('settings.organization.logo'))->assertNotFound();
     }
 
     public function test_template_designer_uses_a5_when_selected_in_organization_settings(): void

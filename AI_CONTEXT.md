@@ -2043,3 +2043,10 @@ Holiday occasion support requires the nullable payroll_holidays.occasion migrati
 The attendance tab has a single paper-print action. The employee selector contains only the monthly roster, including salary workdays and daily attendance. New entries use a separate, explicitly opened picker.
 
 Attendance print sheets use thin grid borders and thicker separators between employee groups. Table height fits A4 and rows are distributed across the month's days.
+
+
+## Payslip print layout
+
+Payslip printing uses the published encrypted snapshot and an A5 landscape form. Do not invent missing employee fields or rewrite published slips.
+
+Organization branding is managed in organization settings. Payslip names and logos use the current configured branding.

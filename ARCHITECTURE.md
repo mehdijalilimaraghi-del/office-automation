@@ -1410,3 +1410,10 @@ Holiday preview and import check the occasion column before reading or writing i
 MonthlyAttendance supplies the same period-filtered roster to the attendance workspace and print preview, using attendance, positive salary workdays and nonzero attendance summaries. Payroll staff authorization protects both. The print view receives names and calendar dates only. The separate new-entry picker excludes roster IDs.
 
 The attendance print component owns A4 sizing, day-row distribution and the separators between employee groups.
+
+
+## Payslip print layout
+
+PayslipPrintDetails captures available profile, position, organization and period details in the encrypted publication snapshot. The print view reads this snapshot without modifying historical slips.
+
+The logo is stored on the private local disk. The payslip logo endpoint applies the same ownership and payroll-staff checks as the slip.

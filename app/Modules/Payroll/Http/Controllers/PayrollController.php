@@ -22,6 +22,7 @@ use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -135,7 +136,31 @@ final class PayrollController extends Controller
         $access = $this->guard($r);
         abort_unless($slip->user_id == $r->user()->id || $access->staff($r->user()), 404);
 
-        return Inertia::render('Payroll/Slip', ['slip' => ['year' => $slip->year, 'month' => $slip->month, 'snapshot' => $slip->snapshot, 'published_at' => $slip->created_at]]);
+        $snapshot = $slip->snapshot;
+        $branding = app(\App\Core\Settings\Services\SystemSettingsService::class)
+            ->get(['organization.name' => null, 'organization.logo.path' => null]);
+        $organization = $branding['organization.name'] ?: ($snapshot['print_details']['organization'] ?? null);
+
+        return Inertia::render('Payroll/Slip', ['slip' => ['year' => $slip->year, 'month' => $slip->month,
+            'snapshot' => $snapshot, 'organization' => $organization,
+            'logo_url' => $branding['organization.logo.path'] ? route('payroll.slip.logo', $slip, false) : null,
+            'published_at' => $slip->created_at]])
+            ->toResponse($r)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function slipLogo(Request $r, Payslip $slip): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $access = $this->guard($r);
+        abort_unless($slip->user_id == $r->user()->id || $access->staff($r->user()), 404);
+        $path = app(\App\Core\Settings\Services\SystemSettingsService::class)
+            ->get(['organization.logo.path' => null])['organization.logo.path'];
+        abort_unless(filled($path) && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, null, [
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function settings(Request $r)

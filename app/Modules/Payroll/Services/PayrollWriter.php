@@ -56,6 +56,7 @@ final class PayrollWriter
                 return ValidationException::withMessages(['period' => 'پیش از انتشار، هشدارهای محاسبه و خالص حقوق را بررسی کنید.']);
             }
             $snapshot['employee_name'] = $user->name;
+            $snapshot['print_details'] = app(PayslipPrintDetails::class)->capture($user, $year, $month);
             $slip = Payslip::create(['user_id' => $user->id, 'year' => $year, 'month' => $month, 'snapshot' => $snapshot, 'published_by' => $actor->id]);
             app(AuditService::class)->record('payroll.payslip.published', $slip, null, ['year' => $year, 'month' => $month]);
 

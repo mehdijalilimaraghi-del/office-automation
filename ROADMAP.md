@@ -1994,3 +1994,10 @@ Verify the holiday occasion migration through the approved server deployment pro
 
 
 Verify the monthly roster and paper timesheet with the owner, including employee separators, A4 spacing, long employee names and a physical printer.
+
+
+## Payslip print layout
+
+Verify the payslip layout on the target printer and confirm any additional personnel fields before adding them to the source model.
+
+Confirm the configured organization logo and name in the physical payslip print.

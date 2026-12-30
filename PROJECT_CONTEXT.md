@@ -2616,3 +2616,10 @@ Holiday import requires the occasion column to compare and update existing holid
 Employees can complete the printed timesheet by hand. The monthly roster includes employees with recorded daily attendance or monthly workdays. Registering another employee is a separate action.
 
 The paper timesheet uses evenly spaced day rows across the printable A4 area, with stronger vertical separators between employees.
+
+
+## Payslip print layout
+
+Payslip printing groups employee details, earnings, deductions and net payment. Unrecorded details appear as a dash. Published amounts remain immutable.
+
+The organization administrator sets the logo and name in organization settings. Both appear on the payslip header.

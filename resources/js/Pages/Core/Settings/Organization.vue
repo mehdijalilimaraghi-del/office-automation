@@ -26,6 +26,7 @@ interface OrganizationSettings {
     address: string | null;
     postal_code: string | null;
     stamp_url?: string | null;
+    logo_url?: string | null;
     letterhead_url?: string | null;
     stamp_active?: boolean;
     management_department_id: string | null;
@@ -87,6 +88,8 @@ const form = useForm({
     address: props.settings.address ?? '',
     postal_code: props.settings.postal_code ?? '',
     stamp: null as File | null,
+    logo: null as File | null,
+    remove_logo: false,
     stamp_active: props.settings.stamp_active ?? false,
     letterhead: null as File | null,
     remove_letterhead: false,
@@ -120,7 +123,7 @@ watch(incomingArchiveCategories, categories => {
 });
 
 function submit(): void {
-    form.put(route('settings.organization.update'), {
+    form.transform(data => ({ ...data, _method: 'put' })).post(route('settings.organization.update'), {
         preserveScroll: true,
         forceFormData: true,
     });
@@ -189,6 +192,18 @@ function submit(): void {
                                 <label for="organization_name" class="mb-2 block text-sm font-semibold text-slate-700">نام سازمان</label>
                                 <TextInput id="organization_name" v-model="form.name" class="block min-h-11 w-full rounded-xl text-right" required />
                                 <InputError class="mt-1.5" :message="form.errors.name" />
+                            </div>
+                            <div class="space-y-2">
+                                <label for="organization_logo" class="block text-sm font-semibold text-slate-700">لوگوی سازمان</label>
+                                <input id="organization_logo" type="file" accept="image/png,image/jpeg,image/webp"
+                                    class="block w-full text-sm text-slate-600 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2"
+                                    @change="(event) => { form.logo = (event.target as HTMLInputElement).files?.[0] ?? null; form.remove_logo = false; }" />
+                                <p class="text-xs leading-5 text-slate-500">در چاپ فیش حقوقی استفاده می‌شود. PNG، JPG یا WEBP تا ۲ مگابایت.</p>
+                                <InputError :message="form.errors.logo" />
+                                <div v-if="settings.logo_url" class="flex items-center gap-3">
+                                    <img v-if="!form.remove_logo" :src="settings.logo_url" alt="لوگوی فعلی سازمان" class="h-16 w-24 rounded border bg-white object-contain p-1" />
+                                    <label class="flex items-center gap-2 text-sm"><input v-model="form.remove_logo" type="checkbox" /> حذف لوگوی فعلی</label>
+                                </div>
                             </div>
 
                             <div>

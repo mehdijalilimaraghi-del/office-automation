@@ -15,6 +15,7 @@ use App\Modules\Payroll\Services\PayrollWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -138,6 +139,8 @@ class PayrollWorkspaceTest extends TestCase
 
     public function test_manager_saves_calculates_and_publishes_an_immutable_private_slip(): void
     {
+        $this->employee->profile()->create(['first_name' => 'مینا', 'last_name' => 'آزمایشی',
+            'employee_code' => '102', 'national_id' => '1234567890']);
         $writer = app(PayrollWriter::class);
         $writer->save($this->manager, $this->employee, 1405, 1, 0, 'salary',
             ['Type' => 4, 'Base' => 100000, 'Karkard' => 30, 'BimeDastmozd' => 0], 0);
@@ -146,8 +149,24 @@ class PayrollWorkspaceTest extends TestCase
         DB::table('payroll_tax_brackets')->insert(['year' => 1405, 'level' => 1, 'lower_amount' => 0, 'upper_amount' => null, 'percent' => 0, 'previous_tax' => 0]);
         $slip = $writer->publish($this->manager, $this->employee, 1405, 1);
         $this->assertSame(3000000, $slip->snapshot['net']);
+        $this->assertSame('102', $slip->snapshot['print_details']['employee_code']);
+        $this->assertSame(3 + 28, $slip->snapshot['print_details']['month_days']);
+        $this->assertSame(4, $slip->snapshot['print_details']['salary_type']);
+        $this->employee->profile()->update(['employee_code' => '103']);
+        $this->assertSame('102', $slip->fresh()->snapshot['print_details']['employee_code']);
         $this->assertStringNotContainsString('3000000', DB::table('payroll_payslips')->value('snapshot'));
-        $this->actingAs($this->employee)->get(route('payroll.slip', $slip))->assertOk();
+        $this->actingAs($this->employee)->get(route('payroll.slip', $slip))->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+        Storage::fake('local');
+        Storage::disk('local')->put('organization/logo/test.png', 'test-logo');
+        app(\App\Core\Settings\Services\SystemSettingsService::class)->set([
+            'organization.name' => 'شرکت آزمایشی', 'organization.logo.path' => 'organization/logo/test.png',
+        ]);
+        $this->get(route('payroll.slip', $slip))->assertInertia(fn (Assert $page) => $page
+            ->where('slip.organization', 'شرکت آزمایشی')
+            ->where('slip.logo_url', route('payroll.slip.logo', $slip, false)));
+        $this->get(route('payroll.slip.logo', $slip))->assertOk();
+        $this->actingAs($this->other)->get(route('payroll.slip.logo', $slip))->assertNotFound();
         $this->actingAs($this->manager)->post(route('payroll.entries.save'), [
             'user_id' => $this->employee->id, 'year' => 1405, 'month' => 1, 'day' => 0, 'kind' => 'summary',
             'revision' => 1, 'payload' => ['OverTime' => 5, 'UnderTime' => 0, 'Leave' => 0, 'Mission' => 0],

@@ -38,6 +38,8 @@ class UpdateOrganizationSettingsRequest extends FormRequest
             'address' => ['nullable', 'string', 'max:1000'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'stamp' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'],
+            'remove_logo' => ['sometimes', 'boolean'],
             'letterhead' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:min_width=150,max_width=2500,min_height=600,max_height=5000'],
             'remove_letterhead' => ['sometimes', 'boolean'],
             'stamp_active' => ['sometimes', 'boolean'],

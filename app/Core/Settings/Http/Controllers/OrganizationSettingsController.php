@@ -34,6 +34,7 @@ class OrganizationSettingsController extends Controller
         'organization.address' => null,
         'organization.postal_code' => null,
         'organization.stamp.path' => null,
+        'organization.logo.path' => null,
         'organization.stamp.active' => '0',
         'organization.letterhead.path' => null,
         'correspondence.numbering.format' => 'template',
@@ -88,6 +89,7 @@ class OrganizationSettingsController extends Controller
                 'address' => $stored['organization.address'],
                 'postal_code' => $stored['organization.postal_code'],
                 'stamp_url' => $stored['organization.stamp.path'] ? route('settings.organization.stamp') : null,
+                'logo_url' => $stored['organization.logo.path'] ? route('settings.organization.logo') : null,
                 'letterhead_url' => $stored['organization.letterhead.path'] ? route('settings.organization.letterhead') : null,
                 'stamp_active' => $stored['organization.stamp.active'] === '1',
                 'numbering_template' => $stored['correspondence.numbering.template'],
@@ -124,8 +126,14 @@ class OrganizationSettingsController extends Controller
         UpdateOrganizationSettingsRequest $request,
     ): RedirectResponse {
         $data = $request->validated();
-        unset($data['stamp'], $data['remove_stamp'], $data['letterhead'], $data['remove_letterhead']);
-        $previous = $this->settings->get(['organization.stamp.path' => null, 'organization.stamp.active' => '0', 'organization.letterhead.path' => null]);
+        unset($data['stamp'], $data['remove_stamp'], $data['letterhead'], $data['remove_letterhead'], $data['logo'], $data['remove_logo']);
+        $previous = $this->settings->get(['organization.stamp.path' => null, 'organization.stamp.active' => '0', 'organization.letterhead.path' => null, 'organization.logo.path' => null]);
+        $logoPath = $previous['organization.logo.path'];
+        if ($request->boolean('remove_logo')) {
+            $logoPath = null;
+        } elseif ($request->hasFile('logo')) {
+            $logoPath = $request->file('logo')->store('organization/logo', 'local');
+        }
         $stampPath = $previous['organization.stamp.path'];
         if ($request->boolean('remove_stamp')) {
             $stampPath = null;
@@ -160,6 +168,7 @@ class OrganizationSettingsController extends Controller
             'organization.address' => $data['address'] ?? null,
             'organization.postal_code' => $data['postal_code'] ?? null,
             'organization.stamp.path' => $stampPath,
+            'organization.logo.path' => $logoPath,
             'organization.stamp.active' => $stampActive ? '1' : '0',
             'organization.letterhead.path' => $letterheadPath,
             'correspondence.numbering.format' => 'template',
@@ -191,6 +200,9 @@ class OrganizationSettingsController extends Controller
             'projects.response_department.default' => $data['default_response_department_id'] ?? null,
         ]);
 
+        if ($previous['organization.logo.path'] && $previous['organization.logo.path'] !== $logoPath) {
+            Storage::disk('local')->delete($previous['organization.logo.path']);
+        }
         if ($previous['organization.letterhead.path'] && $previous['organization.letterhead.path'] !== $letterheadPath) {
             Storage::disk('local')->delete($previous['organization.letterhead.path']);
         }
@@ -207,6 +219,19 @@ class OrganizationSettingsController extends Controller
     {
         abort_unless($request->user()->hasPermission('settings.manage'), 403);
         $path = $this->settings->get(['organization.letterhead.path' => null])['organization.letterhead.path'];
+        abort_unless(filled($path) && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, null, [
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function logo(Request $request): StreamedResponse
+    {
+        abort_unless($request->user()->hasPermission('settings.manage'), 403);
+        $path = $this->settings->get(['organization.logo.path' => null])['organization.logo.path'];
         abort_unless(filled($path) && Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->response($path, null, [
