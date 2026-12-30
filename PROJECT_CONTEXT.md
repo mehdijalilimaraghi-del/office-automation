@@ -2609,4 +2609,4 @@ An imported holiday includes its occasion. Existing dates retain their active st
 Holiday import requires the occasion column to compare and update existing holiday titles safely.
 
 
-Employees can complete the printed timesheet by hand. The monthly roster includes employees with recorded daily attendance or monthly workdays.
+Employees can complete the printed timesheet by hand. The monthly roster includes employees with recorded daily attendance or monthly workdays. Registering another employee is a separate action.

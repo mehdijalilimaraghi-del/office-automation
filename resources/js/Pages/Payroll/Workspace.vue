@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import PersianNumberInput from "@/Components/PersianNumberInput.vue";
 import PersianTimeInput from "@/Components/PersianTimeInput.vue";
+import AppSelect from "@/Components/AppSelect.vue";
+
 import { computed, ref, watch } from "vue";
 import { Link, router, useForm } from "@inertiajs/vue3";
 import { normalizeDigits, persianDigits } from "@/Utils/persianNumbers";
@@ -19,6 +21,18 @@ const props = defineProps<{
     selectedPerson?: { id: number; name: string } | null; availablePeople?: Array<{ id: number; name: string }>; attendanceReadOnly?: boolean;
 }>();
 const filters = ref({ user_id: props.userId, year: props.year, month: props.month });
+const showEmployeePicker = ref(false);
+const newEmployeeId = ref<number | null>(null);
+const rosterSelection = computed(() => props.people.some(person => person.id === filters.value.user_id) ? filters.value.user_id : null);
+function selectRosterPerson(value: unknown) {
+    filters.value.user_id = typeof value === 'number' ? value : null;
+}
+function openEmployeeCalendar() {
+    if (!newEmployeeId.value) return;
+    router.get(route('payroll.index'), {
+        mode: 'attendance', year: props.year, month: props.month, user_id: newEmployeeId.value,
+    }, { preserveState: true, replace: true, onSuccess: () => { showEmployeePicker.value = false; newEmployeeId.value = null; } });
+}
 const attendanceLocked = computed(() => !!props.slipId || !!props.attendanceReadOnly);
 const yearDraft = ref(persianDigits(String(props.year)));
 function updateYear(event: Event) {
@@ -141,22 +155,32 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
         :active="mode" :subtitle="mode === 'salary' ? 'کارمند و سال را انتخاب کنید.' : 'دوره و کارمند را انتخاب کنید. اطلاعات هر دوره جداگانه نگهداری می‌شود.'">
         <form :class="mode === 'salary' ? 'md:grid-cols-[1fr_9rem_auto]' : 'md:grid-cols-[1fr_9rem_9rem_auto]'" class="grid gap-4 rounded-2xl border bg-white p-5" @submit.prevent="search()">
             <label class="text-sm font-semibold">{{ mode === 'attendance' ? 'کارمند دارای کارکرد در دوره' : 'کارمند' }}
-                <select v-model="filters.user_id" :required="mode !== 'attendance'" class="mt-2 min-h-11 w-full rounded-xl border-slate-300">
+                <AppSelect :model-value="mode === 'attendance' ? rosterSelection : filters.user_id" @update:model-value="selectRosterPerson" :required="mode !== 'attendance'" class="mt-2">
                     <option :value="null" :disabled="mode !== 'attendance'">انتخاب کارمند</option>
                     <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    <optgroup v-if="mode === 'attendance' && availablePeople?.length" label="ثبت کارکرد کارمند دیگر">
-                        <option v-for="p in availablePeople" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    </optgroup>
-                </select>
+                </AppSelect>
             </label>
             <label class="text-sm font-semibold">سال<input  :value="yearDraft" @input="updateYear" type="text" inputmode="numeric" pattern="(?:۱[۳-۵][۰-۹]{2}|۱۶۰۰)" title="سال باید بین ۱۳۰۰ و ۱۶۰۰ باشد" required dir="ltr" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"></label>
-            <label v-if="mode !== 'salary'" class="text-sm font-semibold">ماه<select v-model.number="filters.month" class="mt-2 min-h-11 w-full rounded-xl border-slate-300"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></select></label>
+            <label v-if="mode !== 'salary'" class="text-sm font-semibold">ماه<AppSelect v-model="filters.month" class="mt-2"><option v-for="(m,i) in payrollMonths" :key="m" :value="i+1">{{ m }}</option></AppSelect></label>
             <div class="flex flex-wrap items-end gap-2">
                 <button class="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">نمایش دوره</button>
                 <a v-if="mode === 'attendance' && attendancePrintUrl" :href="attendancePrintUrl" target="_blank" rel="noopener"
                     class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-800">چاپ ساعت کاری</a>
             </div>
         </form>
+        <div v-if="mode === 'attendance'" class="space-y-3">
+            <button type="button" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700" :aria-expanded="showEmployeePicker" @click="showEmployeePicker = !showEmployeePicker">
+                ثبت کارکرد کارمند دیگر
+            </button>
+            <div v-if="showEmployeePicker" class="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
+                <label class="min-w-52 flex-1 text-sm font-semibold">کارمند بدون کارکرد در این دوره
+                    <AppSelect v-model="newEmployeeId" class="mt-2"><option :value="null" disabled>انتخاب کارمند</option>
+                        <option v-for="p in availablePeople" :key="p.id" :value="p.id">{{ p.name }}</option>
+                    </AppSelect>
+                </label>
+                <button type="button" :disabled="!newEmployeeId" class="rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50" @click="openEmployeeCalendar">باز کردن تقویم</button>
+            </div>
+        </div>
         <p v-if="!userId" class="rounded-2xl border border-dashed bg-white p-10 text-center text-slate-500">برای مشاهده اطلاعات، کارمند و دوره را انتخاب کنید.</p>
         <template v-else>
             <template v-if="mode === 'attendance'">
@@ -183,7 +207,7 @@ const movements = computed(() => props.entries.filter(e => ["transaction", "loan
                             <tbody><tr v-for="(row,i) in rows" :key="row.day" class="border-t"
                                 :class="days[i].holiday ? 'bg-purple-100' : days[i].weekday === 6 ? 'bg-emerald-50' : nonWorkingDay(days[i]) ? 'bg-amber-50' : 'bg-white'">
                                 <td class="whitespace-nowrap px-2 py-2">{{ dayLabels[days[i].weekday] }}<span v-if="nonWorkingDay(days[i])" class="block text-xs text-slate-600">{{ days[i].holiday ? 'تعطیل' : 'غیرکاری' }}</span></td><td dir="ltr" class="whitespace-nowrap">{{ days[i].date }}</td>
-                                <td><select v-model="row.status" :disabled="attendanceLocked" :aria-label="'وضعیت روز '+row.day" class="m-1 min-h-10 w-36 rounded-lg border-slate-300 bg-white py-2 pe-9 ps-3 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></td>
+                                <td><AppSelect v-model="row.status" :disabled="attendanceLocked" :aria-label="'وضعیت روز '+row.day" class="m-1 w-36"><option value="work">کاری</option><option value="leave">مرخصی</option><option value="mission">مأموریت</option></AppSelect></td>
                                 <td v-for="key in (['enter','left','leave','home'] as const)" :key="key"><PersianTimeInput v-model="row[key]" :disabled="attendanceLocked || row.status !== 'work'" :aria-label="key+' روز '+row.day" dir="ltr" class="m-1 w-28 rounded-lg border-slate-300 text-xs" /></td>
                                 <td><PersianNumberInput v-model="row.lunch" :min="0" :max="24" :disabled="attendanceLocked || row.status !== 'work'" :aria-label="'ناهار روز '+row.day" class="m-1 w-16 rounded-lg border-slate-300 text-xs" /></td>
                             </tr></tbody>

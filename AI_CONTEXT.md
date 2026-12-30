@@ -2036,4 +2036,4 @@ Import updates differing or empty holiday occasions after preview confirmation, 
 Holiday occasion support requires the nullable payroll_holidays.occasion migration; do not bypass the schema guard.
 
 
-The attendance tab has a single paper-print action. Monthly employee selection includes recorded salary workdays as well as daily attendance.
+The attendance tab has a single paper-print action. The employee selector contains only the monthly roster, including salary workdays and daily attendance. New entries use a separate, explicitly opened picker.

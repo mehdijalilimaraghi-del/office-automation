@@ -1311,4 +1311,4 @@ Run the holiday import tests for missing, changed and unchanged occasions and ve
 If holiday preview reports a missing schema, check migrate:status for 2026_12_30_100000_add_occasion_to_payroll_holidays. Run PayrollHolidayImportTest for the schema guard.
 
 
-Run MonthlyAttendancePrintTest and node tests/Frontend/payroll-attendance-print-browser.mjs to verify salary-only workdays, period isolation and blank paper cells.
+Run MonthlyAttendancePrintTest and node tests/Frontend/payroll-attendance-print-browser.mjs to verify salary-only workdays, period isolation and blank paper cells. Run node tests/Frontend/payroll-draft-browser.mjs to check the custom roster selector and separate new-entry picker.
