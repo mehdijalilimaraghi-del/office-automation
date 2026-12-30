@@ -2595,6 +2595,8 @@ Tax brackets are managed per year. An unlimited upper bound is stored as null. P
 
 The unlimited option must be selected explicitly when creating a bracket.
 
+The first bracket creates a tax year. Additional brackets are entered for the same year and previous brackets remain available for review.
+
 
 ## Payroll holiday settings
 

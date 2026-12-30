@@ -2022,6 +2022,8 @@ Use PersianNumberInput and PersianTimeInput for editable numeric values and cloc
 
 New tax brackets start with the unlimited option unchecked. Editing preserves the stored upper-bound state.
 
+Normalize SQL numeric strings before selecting or incrementing tax brackets. One add action covers existing and new years.
+
 
 ## Payroll holiday settings
 

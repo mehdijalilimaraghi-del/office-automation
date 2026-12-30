@@ -1295,6 +1295,8 @@ Run npm run build, node tests/Frontend/payroll-draft-browser.mjs and node tests/
 
 The tax browser test checks the unchecked creation default and the saved unlimited state when editing.
 
+It also exercises string-valued SQL results, adding a new year, and returning to previously saved brackets.
+
 
 ## Payroll holiday settings
 

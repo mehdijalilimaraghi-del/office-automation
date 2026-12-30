@@ -1389,6 +1389,8 @@ Shared Persian numeric and time inputs keep display drafts separate from canonic
 
 The tax dialog maps the unlimited checkbox to a null upper bound on submission and restores it when editing an unlimited bracket.
 
+The settings view normalizes SQL numeric values before grouping brackets by year or calculating the next level.
+
 
 ## Payroll holiday settings
 

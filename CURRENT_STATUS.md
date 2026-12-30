@@ -3184,6 +3184,8 @@ Payroll tax brackets are grouped by year, with separate create/edit dialogs. Num
 
 New tax brackets default to a bounded upper limit.
 
+The tax section uses one add dialog for existing and new years, and displays normalized year and level values.
+
 
 ## Payroll holiday settings
 
