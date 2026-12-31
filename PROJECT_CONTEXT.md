@@ -2639,3 +2639,5 @@ Users see delivery modes only for connected accounts. Telegram-first falls back 
 ## Dashboard response time
 
 Read-only page rendering reuses identical permission and module readiness checks during a single request. Permission changes take effect on the next request.
+
+Messenger setup reports certificate, executable and network failures without exposing credentials.

@@ -2017,3 +2017,5 @@ Verify Telegram MTProto pairing, delivery and proxy connectivity on the target s
 ## Dashboard performance acceptance
 
 Verify dashboard response time on the development machine after request-local query deduplication. Investigate SQL connection latency separately if the initial connection remains slow.
+
+Verify actual bot authorization and Telegram MTProto connectivity using the configured proxy on the target host.

@@ -13,7 +13,15 @@ abstract class MessengerApi
     protected string $baseUrl = 'https://tapi.bale.ai/bot';
     protected function http(): \Illuminate\Http\Client\PendingRequest
     {
-        return Http::acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(15);
+        $request = Http::acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(15);
+
+        // Use the Windows trusted root store when PHP's OpenSSL curl has no CA bundle.
+        // Certificate and hostname verification remain enabled.
+        if (PHP_OS_FAMILY === 'Windows' && extension_loaded('curl') && defined('CURLSSLOPT_NATIVE_CA')) {
+            $request->withOptions(['curl' => [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA]]);
+        }
+
+        return $request;
     }
 
     /** @return array{ok: bool, result: mixed, code: int, retry_after: int} */
@@ -33,9 +41,10 @@ abstract class MessengerApi
             return ['ok' => $response->successful() && ($body['ok'] ?? false) === true,
                 'result' => $body['result'] ?? null, 'code' => (int) ($body['error_code'] ?? $response->status()),
                 'retry_after' => max(0, (int) ($body['parameters']['retry_after'] ?? 0))];
-        } catch (Throwable) {
+        } catch (Throwable $error) {
             // HTTP exceptions can contain the token in the URL. Never propagate or log them.
-            throw new RuntimeException('messenger_transport_unconfirmed');
+            throw new RuntimeException(str_contains($error->getMessage(), 'cURL error 60')
+                ? 'messenger_tls_untrusted' : 'messenger_transport_unconfirmed');
         }
     }
 

@@ -37,7 +37,14 @@ class TelegramApi
         }
         try {
             return Cache::lock('telegram-session-'.$key, 120)->block(3, function () use ($token, $method, $parameters, $configuration, $session): array {
-                $php = PHP_SAPI === 'cli' ? PHP_BINARY : PHP_BINDIR.DIRECTORY_SEPARATOR.(PHP_OS_FAMILY === 'Windows' ? 'php.exe' : 'php');
+                // PHP_BINDIR is a compile-time default and can differ from the running
+                // installation (including Scoop and IIS FastCGI).
+                $php = in_array(PHP_SAPI, ['cli', 'cli-server'], true)
+                    ? PHP_BINARY
+                    : dirname(PHP_BINARY).DIRECTORY_SEPARATOR.(PHP_OS_FAMILY === 'Windows' ? 'php.exe' : 'php');
+                if (! is_file($php)) {
+                    throw new RuntimeException('telegram_php_cli_unavailable');
+                }
                 $process = new Process([$php, base_path('app/Modules/Notifications/Runtime/mtproto.php')], $session, null,
                     json_encode(compact('token', 'method', 'parameters', 'configuration', 'session'), JSON_THROW_ON_ERROR), 45);
                 $process->run();
@@ -47,7 +54,10 @@ class TelegramApi
                 }
                 return $result;
             });
-        } catch (\Throwable) {
+        } catch (\Throwable $error) {
+            if ($error instanceof RuntimeException && $error->getMessage() === 'telegram_php_cli_unavailable') {
+                throw $error;
+            }
             throw new RuntimeException('telegram_transport_unconfirmed');
         }
     }

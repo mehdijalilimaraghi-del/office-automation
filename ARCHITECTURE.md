@@ -1433,3 +1433,5 @@ MessengerRouting selects Bale, Telegram, both or Telegram first using durable de
 ## Request-scoped checks
 
 Shared RequestMemo stores read-only results on the current HTTP request. RequestSchema uses it for module readiness checks. CLI and mutating requests resolve checks directly.
+
+Messenger HTTP requests use Windows native CA trust where supported. The Telegram subprocess uses the running PHP installation's CLI executable.

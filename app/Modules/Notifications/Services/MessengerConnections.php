@@ -49,8 +49,16 @@ abstract class MessengerConnections
                 if ($api instanceof TelegramApi) { $api = $api->usingConfiguration($transport); }
                 $identity = $api->request($candidate, 'getMe');
                 $webhook = $api->request($candidate, 'getWebhookInfo');
-            } catch (\RuntimeException) {
-                throw ValidationException::withMessages(['bot_token' => 'بررسی اتصال به پیام‌رسان ممکن نشد. دوباره تلاش کنید.']);
+            } catch (\RuntimeException $error) {
+                $message = match ($error->getMessage()) {
+                    'messenger_tls_untrusted' => 'گواهی امنیتی اتصال پیام‌رسان تأیید نشد. تنظیمات گواهی PHP را بررسی کنید.',
+                    'telegram_php_cli_unavailable' => 'فایل اجرایی PHP برای اتصال تلگرام پیدا نشد. نصب PHP را بررسی کنید.',
+                    default => 'بررسی اتصال به پیام‌رسان ممکن نشد. دسترسی شبکه و تنظیمات اتصال را بررسی کنید.',
+                };
+                throw ValidationException::withMessages(['bot_token' => $message]);
+            }
+            if (($identity['code'] ?? 0) >= 500 || ($identity['code'] ?? 0) === 429) {
+                throw ValidationException::withMessages(['bot_token' => 'پاسخ معتبر از پیام‌رسان دریافت نشد. اتصال شبکه و تنظیمات پروکسی را بررسی کنید.']);
             }
             if (! $identity['ok'] || ! is_string($identity['result']['username'] ?? null)
                 || ! preg_match('/\A[a-zA-Z0-9_]{1,100}\z/', $identity['result']['username'])) {

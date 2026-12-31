@@ -1342,3 +1342,5 @@ The MTProto client MadelineProto is licensed AGPL-3.0-only. Review its license o
 ## Dashboard performance
 
 Run `DashboardTest` and authorization regression tests after changing request memoization. Compare SQL timings and query counts separately; the first connection may be slow independently of page query count.
+
+For messenger connection errors, check PHP's curl support, trusted certificate chain, network access and the CLI executable beside php-cgi. Never disable TLS verification or print bot tokens. A public endpoint response verifies transport only.

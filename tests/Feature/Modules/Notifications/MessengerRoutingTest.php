@@ -24,6 +24,34 @@ class MessengerRoutingTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_tls_failure_is_reported_without_exposing_the_token(): void
+    {
+        Http::fake(fn () => throw new \RuntimeException('cURL error 60: synthetic certificate failure'));
+        try {
+            app(BaleConnections::class)->configure('123:PrivateTestToken', true);
+            $this->fail('Expected a certificate validation error.');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('گواهی امنیتی', $error->errors()['bot_token'][0]);
+            $this->assertStringNotContainsString('PrivateTestToken', json_encode($error->errors()));
+        }
+    }
+
+    public function test_telegram_transport_failure_is_not_reported_as_an_invalid_token(): void
+    {
+        $this->app->instance(TelegramApi::class, new class extends TelegramApi {
+            public function request(string $token, string $method, array $parameters = []): array
+            {
+                return ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0];
+            }
+        });
+        try {
+            app(TelegramConnections::class)->configure('123:PrivateTestToken', true, ['api_id' => 123]);
+            $this->fail('Expected a transport validation error.');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('شبکه', $error->errors()['bot_token'][0]);
+        }
+    }
+
     private function connect(User $user, string $provider): void
     {
         $service = $provider === 'bale' ? app(BaleConnections::class) : app(TelegramConnections::class);

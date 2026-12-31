@@ -3230,3 +3230,5 @@ Local verification passed 841 SQL Server tests (6619 assertions), the production
 
 Repeated system-admin, permission and module schema checks are reused within a safe HTTP request. Dashboard regression coverage verifies a fresh request rechecks role status. SQL connection latency remains dependent on the local environment.
 The full local SQL Server suite passed 842 tests and 6624 assertions, and the frontend build passed. Actual browser response time remains to be measured.
+
+Windows Bale TLS verification succeeds with native CA trust on the development machine. Telegram CLI executable resolution is corrected; real bot authorization and MTProxy acceptance remain unverified.

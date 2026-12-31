@@ -2066,3 +2066,5 @@ Telegram uses a private MTProto session and optional MTProxy. Never expose bot t
 ## Request performance
 
 RequestMemo and RequestSchema reuse read-only checks within a routed safe HTTP request only. Never cache authorization across requests or use this memo for writes.
+
+On Windows, messenger HTTPS uses the native trusted CA store when supported. Keep TLS verification enabled and never expose tokens in diagnostics.
