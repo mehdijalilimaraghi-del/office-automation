@@ -1348,3 +1348,5 @@ For messenger connection errors, check PHP's curl support, trusted certificate c
 Run MessengerRoutingTest after pairing or test-message changes. Test sends must target the signed-in user's current bot link and must not retry automatically when delivery is uncertain.
 
 Use synthetic MTProxy secrets for format tests. Preserve case in Base64 values and never log proxy secrets.
+
+Test TelegramRuntimeFailure classifications without printing exception messages. Preserve form inputs on failed saves and clear sensitive inputs after success only.

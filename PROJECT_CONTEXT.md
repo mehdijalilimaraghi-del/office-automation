@@ -2645,3 +2645,5 @@ Messenger setup reports certificate, executable and network failures without exp
 The notifications page provides pairing status feedback and an explicit test message for each connected messenger account.
 
 Telegram proxy settings accept the secret value from a proxy link in Base64 or hex format.
+
+Failed Telegram settings saves retain entered values for correction. Successful saves clear secret inputs.

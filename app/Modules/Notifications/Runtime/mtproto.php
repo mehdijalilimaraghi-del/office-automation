@@ -13,8 +13,10 @@ use danog\MadelineProto\API;
 use danog\MadelineProto\Settings;
 use danog\MadelineProto\Logger;
 use danog\MadelineProto\Stream\MTProtoTransport\ObfuscatedStream;
+use App\Modules\Notifications\Services\TelegramRuntimeFailure;
 
 $result = ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0];
+$stage = 'initialization';
 try {
     $input = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
     $config = $input['configuration'];
@@ -29,6 +31,7 @@ try {
         ]);
     }
     $api = new API($input['session'].'/bot', $settings);
+    $stage = 'login';
     $api->botLogin($input['token']);
     $parameters = $input['parameters'];
     $value = match ($input['method']) {
@@ -60,8 +63,9 @@ try {
     $code = (int) $error->getCode();
     $result['code'] = $code === 420 ? 429 : ($code >= 400 && $code <= 599 ? $code : 503);
     $result['retry_after'] = 60;
-} catch (\Throwable) {
-    // The parent records a sanitized status only.
+    $result['failure'] = TelegramRuntimeFailure::classify($error, $stage);
+} catch (\Throwable $error) {
+    $result['failure'] = TelegramRuntimeFailure::classify($error, $stage);
 }
 while (ob_get_level() > 0) { ob_end_clean(); }
 fwrite(STDOUT, json_encode($result, JSON_THROW_ON_ERROR));

@@ -8,8 +8,10 @@ const props = defineProps<{ bot: { enabled: boolean; username: string | null; ap
     missingExtensions: string[] } }>();
 const form = useForm({ bot_token: '', enabled: props.bot.enabled, api_id: props.bot.api_id ?? '', api_hash: '',
     proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
-const save = () => form.put(route('telegram.settings.update'), { preserveScroll: true,
-    onFinish: () => form.reset('bot_token', 'api_hash', 'proxy_secret') });
+const save = () => form.put(route('telegram.settings.update'), { preserveScroll: true, preserveState: true,
+    onSuccess: () => form.reset('bot_token', 'api_hash', 'proxy_secret') });
+const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', api_id: 'شناسه API', api_hash: 'API Hash',
+    proxy_host: 'سرور پروکسی', proxy_port: 'پورت پروکسی', proxy_secret: 'Secret پروکسی' };
 </script>
 
 <template>
@@ -52,7 +54,7 @@ const save = () => form.put(route('telegram.settings.update'), { preserveScroll:
                         <p class="text-xs leading-6 text-slate-600">در لینک پروکسی تلگرام، مقدار بعد از <b dir="ltr">secret=</b> را بدون تغییر حروف وارد کنید. قالب Base64 و هگزادسیمال پذیرفته می‌شود.</p>
                         <p class="text-xs leading-6 text-slate-600">برای اتصال مستقیم، آدرس پروکسی را خالی کنید. با خالی گذاشتن Secret، مقدار قبلی حفظ می‌شود.</p>
                     </fieldset>
-                    <p v-for="(error, field) in form.errors" :key="field" role="alert" class="text-sm text-red-700">{{ field }} · {{ error }}</p>
+                    <p v-for="(error, field) in form.errors" :key="field" role="alert" class="text-sm text-red-700">{{ fieldLabels[String(field)] ?? field }} · {{ error }}</p>
                     <label class="flex items-center gap-2 text-sm"><input v-model="form.enabled" type="checkbox" class="accent-teal-700" /> فعال‌سازی اتصال تلگرام</label>
                     <p v-if="bot.username" class="text-sm text-slate-600">ربات فعلی <b dir="ltr">@{{ bot.username }}</b></p>
                     <p v-if="bot.lastError" role="status" class="text-sm text-amber-700">آخرین بررسی اتصال ناموفق بود. مشخصات پروکسی و دسترسی شبکه سرور را بررسی کنید.</p>

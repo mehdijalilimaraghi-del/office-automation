@@ -53,9 +53,26 @@ abstract class MessengerConnections
                 $message = match ($error->getMessage()) {
                     'messenger_tls_untrusted' => 'گواهی امنیتی اتصال پیام‌رسان تأیید نشد. تنظیمات گواهی PHP را بررسی کنید.',
                     'telegram_php_cli_unavailable' => 'فایل اجرایی PHP برای اتصال تلگرام پیدا نشد. نصب PHP را بررسی کنید.',
+                    'telegram_session_unavailable' => 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی سرویس به پوشه storage را بررسی کنید.',
+                    'telegram_worker_timeout' => 'مهلت بررسی اتصال تلگرام پایان یافت. دسترسی شبکه و پروکسی را بررسی کنید.',
                     default => 'بررسی اتصال به پیام‌رسان ممکن نشد. دسترسی شبکه و تنظیمات اتصال را بررسی کنید.',
                 };
                 throw ValidationException::withMessages(['bot_token' => $message]);
+            }
+            if ($this->provider === 'telegram' && ! ($identity['ok'] ?? false)) {
+                $failure = match ($identity['failure'] ?? null) {
+                    'api_credentials_invalid' => ['api_id', 'شناسه یا API Hash تلگرام معتبر نیست. مشخصات my.telegram.org را بررسی کنید.'],
+                    'bot_token_invalid' => ['bot_token', 'توکن ربات تلگرام معتبر نیست.'],
+                    'network_failed' => [empty($transport['proxy_host']) ? 'bot_token' : 'proxy_host',
+                        'ارتباط شبکه با تلگرام برقرار نشد. دسترسی شبکه و تنظیمات پروکسی را از سرور بررسی کنید.'],
+                    'session_unavailable' => ['bot_token', 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی سرویس به storage را بررسی کنید.'],
+                    'rate_limited' => ['bot_token', 'تلگرام درخواست‌ها را موقتاً محدود کرده است. کمی بعد دوباره تلاش کنید.'],
+                    'initialization_failed', 'login_failed' => ['bot_token', 'راه‌اندازی اتصال MTProto ناموفق بود. تنظیمات PHP، شبکه و پروکسی سرور را بررسی کنید.'],
+                    default => null,
+                };
+                if ($failure) {
+                    throw ValidationException::withMessages([$failure[0] => $failure[1]]);
+                }
             }
             if (($identity['code'] ?? 0) >= 500 || ($identity['code'] ?? 0) === 429) {
                 throw ValidationException::withMessages(['bot_token' => 'پاسخ معتبر از پیام‌رسان دریافت نشد. اتصال شبکه و تنظیمات پروکسی را بررسی کنید.']);

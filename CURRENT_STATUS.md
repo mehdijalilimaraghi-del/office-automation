@@ -3236,3 +3236,5 @@ Windows Bale TLS verification succeeds with native CA trust on the development m
 Pairing checks now display feedback and can process pending bot updates immediately. Connected users can request a test message; real provider delivery remains subject to live acceptance.
 
 MTProxy secret validation now accepts Base64 and URL-safe Base64 alongside hex. Live proxy connectivity remains unverified.
+
+Telegram settings retain inputs after errors and expose sanitized connection failure categories. A synthetic direct connection failed with a network classification; live proxy authentication remains unverified.

@@ -7,6 +7,7 @@ namespace App\Modules\Notifications\Services;
 use App\Modules\Notifications\Models\TelegramBot;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use RuntimeException;
 
 class TelegramApi
@@ -54,6 +55,8 @@ class TelegramApi
                 }
                 return $result;
             });
+        } catch (ProcessTimedOutException) {
+            throw new RuntimeException('telegram_worker_timeout');
         } catch (\Throwable $error) {
             if ($error instanceof RuntimeException && $error->getMessage() === 'telegram_php_cli_unavailable') {
                 throw $error;

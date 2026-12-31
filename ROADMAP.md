@@ -2023,3 +2023,5 @@ Verify actual bot authorization and Telegram MTProto connectivity using the conf
 Verify the new pairing check and test-message delivery with a real connected account for each enabled messenger.
 
 Verify Telegram connectivity through the configured MTProxy on the target host.
+
+Confirm Telegram settings with the real proxy and bot credentials on the target host after deployment.

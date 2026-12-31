@@ -14,6 +14,7 @@ use App\Modules\Notifications\Services\MessengerRouting;
 use App\Modules\Notifications\Services\TelegramApi;
 use App\Modules\Notifications\Services\TelegramConnections;
 use App\Modules\Notifications\Services\TelegramProxySecret;
+use App\Modules\Notifications\Services\TelegramRuntimeFailure;
 use App\Modules\Notifications\Services\TelegramDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +94,34 @@ class MessengerRoutingTest extends TestCase
             $this->fail('Expected a transport validation error.');
         } catch (ValidationException $error) {
             $this->assertStringContainsString('شبکه', $error->errors()['bot_token'][0]);
+        }
+    }
+
+    public function test_telegram_runtime_failures_are_classified_without_returning_secrets(): void
+    {
+        $this->assertSame('network_failed', TelegramRuntimeFailure::classify(
+            new \RuntimeException('Connection refused private-value'), 'initialization'));
+        $this->assertSame('api_credentials_invalid', TelegramRuntimeFailure::classify(
+            new \RuntimeException('API_ID_INVALID'), 'login'));
+        $this->assertSame('bot_token_invalid', TelegramRuntimeFailure::classify(
+            new \RuntimeException('ACCESS_TOKEN_INVALID'), 'login'));
+        $this->assertSame('session_unavailable', TelegramRuntimeFailure::classify(
+            new \RuntimeException('Permission denied'), 'initialization'));
+        $this->assertSame('initialization_failed', TelegramRuntimeFailure::classify(
+            new \RuntimeException('unrecognized private-value'), 'initialization'));
+
+        $this->app->instance(TelegramApi::class, new class extends TelegramApi {
+            public function request(string $token, string $method, array $parameters = []): array
+            {
+                return ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0, 'failure' => 'network_failed'];
+            }
+        });
+        try {
+            app(TelegramConnections::class)->configure('123:PrivateTestToken', true, ['proxy_host' => 'proxy.example']);
+            $this->fail('Expected a network validation error.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('proxy_host', $error->errors());
+            $this->assertStringNotContainsString('PrivateTestToken', json_encode($error->errors()));
         }
     }
 

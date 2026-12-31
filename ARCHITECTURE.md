@@ -1439,3 +1439,5 @@ Messenger HTTP requests use Windows native CA trust where supported. The Telegra
 MessengerUserController checks pairing through the existing poller and sends explicit user-requested tests through MessengerConnections.
 
 TelegramProxySecret validates the supported MadelineProto secret formats and produces canonical hex for transport configuration.
+
+The private MTProto worker returns fixed failure categories through TelegramRuntimeFailure; raw exceptions and credentials stay private.

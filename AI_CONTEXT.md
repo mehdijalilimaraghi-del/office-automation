@@ -2072,3 +2072,5 @@ On Windows, messenger HTTPS uses the native trusted CA store when supported. Kee
 Users can explicitly check messenger pairing and send a test message only to their own active linked account.
 
 Telegram MTProxy secrets accept hex and Base64 URL-safe link values and are normalized before encrypted storage.
+
+Telegram settings retain unsaved form values on validation failure and clear secret inputs only after a successful save.
