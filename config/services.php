@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'mozilla_vpn' => [
+        'client_id' => env('MOZILLA_VPN_CLIENT_ID'),
+        'client_secret' => env('MOZILLA_VPN_CLIENT_SECRET'),
+        'redirect' => env('MOZILLA_VPN_REDIRECT_URI'),
+    ],
+
 
     /*
     |--------------------------------------------------------------------------

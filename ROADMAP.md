@@ -2061,3 +2061,7 @@ Verify Telegram proxy getMe with configured credentials after Windows IPC fix.
 ## Telegram local proxy and unrouted calls
 
 Verify Telegram getMe via local SOCKS5, then after-hours call visibility with designated users.
+
+## Experimental native Mozilla connection
+
+Confirm provider approval for offline VPN scope before testing live Mozilla OAuth and Telegram delivery. Preserve direct, MTProto and local SOCKS5 options.

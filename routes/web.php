@@ -103,6 +103,11 @@ Route::middleware('auth')->group(function () {
         ->whereIn('provider', ['bale', 'telegram'])->middleware('throttle:6,1,messenger-check:')->name('notifications.messenger.check');
     Route::post('/notifications/{provider}/test', [\App\Modules\Notifications\Http\Controllers\MessengerUserController::class, 'test'])
         ->whereIn('provider', ['bale', 'telegram'])->middleware('throttle:3,1,messenger-test:')->name('notifications.messenger.test');
+    Route::middleware(['permission:settings.manage', 'throttle:10,1'])->prefix('settings/telegram/mozilla')->name('telegram.mozilla.')->group(function () {
+        Route::post('/start', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'mozillaStart'])->name('start');
+        Route::get('/callback', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'mozillaCallback'])->name('callback');
+        Route::delete('/', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'mozillaForget'])->name('forget');
+    });
     Route::get('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'edit'])->middleware('permission:settings.manage')->name('telegram.settings.edit');
     Route::put('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'configure'])->middleware('permission:settings.manage')->name('telegram.settings.update');
     Route::post('/settings/telegram/test-proxy', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'testProxy'])->middleware(['permission:settings.manage', 'throttle:4,1'])->name('telegram.settings.test-proxy');

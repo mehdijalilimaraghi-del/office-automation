@@ -3284,3 +3284,7 @@ Nested PHP launch verified on local web runtime. Live MTProto proxy remains unve
 ## Telegram local proxy and unrouted calls
 
 Local SQL migration applied. Real Firefox account, notification delivery and physical after-hours acceptance remain pending.
+
+## Experimental native Mozilla connection
+
+Native Mozilla PHP route has synthetic coverage. Local OAuth client is not provisioned. VPN is absent from public discovery scopes. Live grant, delivery and restart acceptance remain blocked.

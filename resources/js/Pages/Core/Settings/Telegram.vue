@@ -7,10 +7,11 @@ import axios from 'axios';
 import { ref, watch } from 'vue';
 
 const props = defineProps<{ bot: { enabled: boolean; has_token: boolean; username: string | null; api_id: number | null; has_api_hash: boolean;
-    proxy_type: 'mtproto' | 'firefox'; local_port: number; use_proxy: boolean; proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
+    mozilla_ready: boolean; mozilla_linked: boolean; mozilla_feedback: string | null;
+    proxy_type: 'mtproto' | 'firefox' | 'mozilla'; local_port: number; use_proxy: boolean; proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
     missingExtensions: string[] } }>();
 const form = useForm({ bot_token: '', enabled: props.bot.enabled, api_id: props.bot.api_id ?? '', api_hash: '',
-    proxy_type: props.bot.proxy_type, local_port: props.bot.local_port, use_proxy: props.bot.use_proxy, proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
+    proxy_type: props.bot.mozilla_feedback ? 'mozilla' : props.bot.proxy_type, local_port: props.bot.local_port, use_proxy: !!props.bot.mozilla_feedback || props.bot.use_proxy, proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
 const testingProxy = ref(false);
 const proxyFeedback = ref('');
 const proxyValid = ref(false);
@@ -59,7 +60,7 @@ const deleteBot = () => {
     });
 };
 const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', api_id: 'شناسه API', api_hash: 'API Hash',
-    local_port: 'پورت محلی', proxy_host: 'سرور پروکسی', proxy_port: 'پورت پروکسی', proxy_secret: 'Secret پروکسی' };
+    proxy_type: 'نوع اتصال', local_port: 'پورت محلی', proxy_host: 'سرور پروکسی', proxy_port: 'پورت پروکسی', proxy_secret: 'Secret پروکسی' };
 </script>
 
 <template>
@@ -88,9 +89,20 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                         <fieldset class="flex flex-wrap gap-4 text-sm">
                             <legend class="mb-3 font-semibold">نوع اتصال</legend>
                             <label><input type="radio" v-model="form.proxy_type" value="mtproto" /> پروکسی تلگرام (MTProto)</label>
-                            <label><input type="radio" v-model="form.proxy_type" value="firefox" /> فایرفاکس یا SOCKS5 محلی</label>
+                            <label><input type="radio" v-model="form.proxy_type" value="firefox" /> SOCKS5 محلی</label>
+                            <label><input type="radio" v-model="form.proxy_type" value="mozilla" /> فایرفاکس داخلی (PHP)</label>
                         </fieldset>
-                        <div v-if="form.proxy_type === 'firefox'" class="space-y-3 rounded-xl bg-slate-50 p-4 text-sm leading-7">
+                        <div v-if="form.proxy_type === 'mozilla'" class="space-y-3 rounded-xl bg-slate-50 p-4 text-sm leading-7">
+                            <p>فقط ارتباط ربات تلگرام از این مسیر انجام می‌شود. پس از تأیید اولیه نیازی به باز بودن مرورگر نیست.</p>
+                            <p v-if="bot.mozilla_feedback" role="status">{{ bot.mozilla_feedback }}</p>
+                            <p v-if="!bot.mozilla_ready" class="text-amber-900">اتصال آماده نیست. شناسه و کلید برنامهٔ دارای مجوز VPN موزیلا و آدرس بازگشت باید روی سرور تنظیم شوند. حساب عادی فایرفاکس به‌تنهایی کافی نیست.</p>
+                            <template v-else>
+                                <p>{{ bot.mozilla_linked ? 'مجوز تمدید ذخیره شده است.' : 'مجوزی ذخیره نشده است.' }} ورود به موزیلا شما را از این صفحه خارج می‌کند و تغییرات ذخیره‌نشده از بین می‌روند.</p>
+                                <Button type="button" variant="outline" @click="router.post(route('telegram.mozilla.start'))">{{ bot.mozilla_linked ? 'تمدید اتصال موزیلا' : 'ورود به موزیلا' }}</Button>
+                            </template>
+                            <Button v-if="bot.mozilla_linked" type="button" variant="outline" @click="router.delete(route('telegram.mozilla.forget'))">حذف مجوز از سامانه</Button>
+                        </div>
+                        <div v-else-if="form.proxy_type === 'firefox'" class="space-y-3 rounded-xl bg-slate-50 p-4 text-sm leading-7">
                             <p>روی کامپیوتر اجرای اتوماسیون، ابزار غیررسمی ffvpn یا یک پروکسی SOCKS5 را روی <bdi dir="ltr">127.0.0.1</bdi> اجرا کنید. اطلاعات حساب فایرفاکس را در اتوماسیون وارد نکنید. با توقف پروکسی، ارتباط تلگرام متوقف می‌شود.</p>
                             <label class="block font-semibold">پورت محلی<input v-model="form.local_port" type="number" required min="1024" max="65535" dir="ltr" class="mt-2 block w-full max-w-48 rounded-xl border-slate-300" /></label>
                         </div>

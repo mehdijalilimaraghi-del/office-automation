@@ -1477,3 +1477,7 @@ TelegramApi supplies SystemRoot and a System32 PATH for the nested MadelineProto
 ## Telegram local proxy and unrouted calls
 
 telephony_call_followers captures per-record access in the completion transaction. Telegram Bot API uses curl socks5h on loopback only, with no direct fallback or Mozilla credentials.
+
+## Experimental native Mozilla connection
+
+Telegram Bot API over PHP curl HTTPS CONNECT to the Mozilla REC endpoint, isolated proxy headers, short encrypted pass cache and encrypted durable refresh grant. No direct fallback or browser daemon.

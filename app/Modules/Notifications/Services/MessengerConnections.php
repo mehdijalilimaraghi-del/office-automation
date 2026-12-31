@@ -65,6 +65,7 @@ abstract class MessengerConnections
                 $failure = match ($identity['failure'] ?? null) {
                     'api_credentials_invalid' => ['api_id', 'شناسه یا API Hash تلگرام معتبر نیست. مشخصات my.telegram.org را بررسی کنید.'],
                     'bot_token_invalid' => ['bot_token', 'توکن ربات تلگرام معتبر نیست.'],
+                    'mozilla_failed' => ['proxy_type', 'دریافت مجوز VPN موزیلا ممکن نشد. اتصال حساب را بررسی کنید.'],
                     'network_failed' => TelegramApi::usesProxy($transport)
                         ? ['proxy_host', 'ارتباط شبکه با تلگرام برقرار نشد. مسیر پروکسی را از سرور بررسی کنید.']
                         : ['bot_token', 'اتصال HTTPS سرور به سرویس تلگرام برقرار نشد. دسترسی شبکه سرور را بررسی کنید.'],

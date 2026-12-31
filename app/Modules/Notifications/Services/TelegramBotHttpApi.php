@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 
 final class TelegramBotHttpApi
 {
-    public function request(#[\SensitiveParameter] string $token, string $method, array $parameters = [], ?int $localPort = null): array
+    public function request(#[\SensitiveParameter] string $token, string $method, array $parameters = [], ?int $localPort = null, bool $mozilla = false): array
     {
         if (! in_array($method, ['getMe', 'getWebhookInfo', 'getUpdates', 'sendMessage', 'sendDocument'], true)) {
             throw new \RuntimeException('telegram_method_unsupported');
@@ -18,7 +18,13 @@ final class TelegramBotHttpApi
             if (PHP_OS_FAMILY === 'Windows' && extension_loaded('curl') && defined('CURLSSLOPT_NATIVE_CA')) {
                 $client->withOptions(['curl' => [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA]]);
             }
-            if ($localPort !== null) {
+            if ($mozilla) {
+                try {
+                    $client->withOptions(app(MozillaVpn::class)->proxyOptions());
+                } catch (\Throwable) {
+                    return ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0, 'failure' => 'mozilla_failed'];
+                }
+            } elseif ($localPort !== null) {
                 if (! extension_loaded('curl') || $localPort < 1024 || $localPort > 65535) {
                     throw new \RuntimeException('local_proxy_unavailable');
                 }
