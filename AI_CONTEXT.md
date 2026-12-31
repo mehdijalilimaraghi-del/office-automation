@@ -2107,10 +2107,6 @@ Preserve Windows worker SystemRoot and temporary paths for Telegram IPC.
 
 Windows Telegram IPC needs System32 in the isolated worker PATH.
 
-## Telegram local proxy and unrouted calls
+## Telegram proxy and unrouted calls
 
-Telegram supports local SOCKS5 for an external Firefox bridge. Telephony snapshots unrouted-call responsibility and notice recipients.
-
-## Experimental native Mozilla connection
-
-Experimental native Mozilla Telegram transport requires an authorized Mozilla OAuth application with VPN scope. Do not import Firefox session cookies or use browser client credentials.
+Telegram supports direct HTTPS or the MTProto proxy. Follow-up for unrouted calls still records the responsible user and notification recipients.

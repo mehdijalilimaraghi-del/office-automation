@@ -1383,10 +1383,6 @@ Test Amp IPC from a Laravel web child with sockets enabled. CLI-only probes did 
 
 Reproduce Windows IPC under web PHP using a Symfony child launching PHP -v via string proc_open. ComSpec alone is insufficient.
 
-## Telegram local proxy and unrouted calls
+## Telegram proxy and unrouted calls
 
-Start a separately authenticated local SOCKS5 bridge on the application host (default 1080). Test in Telegram settings. Verify replay, assignment visibility and notification independence in CallHistoryTest.
-
-## Experimental native Mozilla connection
-
-Set MOZILLA_VPN_CLIENT_ID and MOZILLA_VPN_CLIENT_SECRET only for an approved confidential client with offline https://identity.mozilla.com/apps/vpn scope. MOZILLA_VPN_REDIRECT_URI must exactly match the registered HTTPS URL ending in /settings/telegram/mozilla/callback (loopback HTTP allowed for development). The current LAN HTTP host is unsupported. Use the Telegram settings OAuth button, test proxy and save. Verify real delivery after restart.
+Verify MTProto setup with the test button. CallHistoryTest covers replay, scoped access and unrouted-call notifications.

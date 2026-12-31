@@ -320,66 +320,14 @@ class MessengerRoutingTest extends TestCase
         $this->assertSame(0, $bot->fresh()->update_offset);
     }
 
-    public function test_native_mozilla_uses_separate_proxy_auth_and_rotates_without_direct_fallback(): void
+    public function test_removed_proxy_modes_do_not_fall_back_to_another_connection(): void
     {
-        $vpn = app(\App\Modules\Notifications\Services\MozillaVpn::class);
-        config(['services.mozilla_vpn' => ['client_id' => 'example', 'client_secret' => 'fixture',
-            'redirect' => route('telegram.mozilla.callback')]]);
-        $api = app(TelegramApi::class)->usingConfiguration(['proxy_type' => 'mozilla', 'use_proxy' => true]);
-        Http::fake(function (HttpRequest $request, array $options) {
-            if ($request->url() === 'https://oauth.accounts.firefox.com/v1/token') {
-                if ($request['grant_type'] === 'refresh_token') {
-                    $this->assertSame('refresh-one', $request['refresh_token']);
-                }
-                return Http::response(['access_token' => 'access', 'refresh_token' =>
-                    $request['grant_type'] === 'refresh_token' ? 'refresh-two' : 'refresh-one']);
-            }
-            if ($request->url() === 'https://vpn.mozilla.org/api/v1/fpn/token') {
-                $this->assertTrue($request->hasHeader('Authorization', 'Bearer access'));
-                return Http::response(['token' => 'test-pass']);
-            }
-            $this->assertSame('https://api.telegram.org/bot123:fake/getMe', $request->url());
-            $this->assertFalse($request->hasHeader('Proxy-Authorization'));
-            $this->assertSame('https://p.m1.fastly-masque.net:2499', $options['proxy']);
-            $this->assertSame(['Proxy-Authorization: Bearer test-pass'], $options['curl'][CURLOPT_PROXYHEADER]);
-            return Http::response(['ok' => true, 'result' => ['username' => 'TestBot']]);
-        });
-        $this->assertSame('mozilla_failed', $api->request('123:fake', 'getMe')['failure']);
+        Http::fake();
+        foreach (['firefox', 'mozilla'] as $mode) {
+            $api = app(TelegramApi::class)->usingConfiguration(['use_proxy' => true, 'proxy_type' => $mode]);
+            $this->assertSame('proxy_removed', $api->request('123:fixture', 'getMe')['failure']);
+        }
         Http::assertNothingSent();
-        $this->seed(\Database\Seeders\CorePermissionSeeder::class);
-        $admin = User::factory()->create();
-        $role = \App\Core\Roles\Models\Role::query()->create(['name' => 'Settings', 'code' => 'vpn-admin', 'is_active' => true, 'is_system' => false]);
-        $role->permissions()->attach(\App\Core\Permissions\Models\Permission::where('code', 'settings.manage')->firstOrFail()->id, ['scope' => 'organization']);
-        $admin->roles()->attach($role);
-        $this->actingAs(User::factory()->create())->post(route('telegram.mozilla.start'))->assertForbidden();
-        $this->actingAs($admin)->post(route('telegram.mozilla.start'))->assertRedirect();
-        $flow = session('mozilla_flow');
-        $callback = route('telegram.mozilla.callback', ['code' => 'code', 'state' => $flow['state']]);
-        $this->get($callback)->assertRedirect(route('telegram.settings.edit'));
-        $this->get($callback)->assertForbidden();
-        $this->assertTrue($vpn->linked());
-        $this->assertTrue($api->request('123:fake', 'getMe')['ok']);
-        $stored = \App\Core\Settings\Models\SystemSetting::where('key', 'notifications.mozilla_vpn.grant')->value('value');
-        $this->assertSame('refresh-two', \Illuminate\Support\Facades\Crypt::decryptString($stored));
-        $vpn->forget();
-        $this->assertFalse($vpn->linked());
-        $this->assertSame('mozilla_failed', $api->request('123:fake', 'getMe')['failure']);
-        Http::assertSentCount(5);
-    }
-
-    public function test_firefox_socks_transport_is_loopback_only_and_fails_closed(): void
-    {
-        Http::fake(function (HttpRequest $request, array $options) {
-            $this->assertSame('socks5h://127.0.0.1:1080', $options['proxy']);
-            $this->assertSame('', $options['curl'][CURLOPT_NOPROXY]);
-            return Http::response(['ok' => true, 'result' => ['username' => 'test_bot']]);
-        });
-        $config = ['use_proxy' => true, 'proxy_type' => 'firefox', 'local_port' => 1080];
-        $api = app(TelegramApi::class);
-        $this->assertTrue($api->usingConfiguration($config)->request('123:test', 'getMe')['ok']);
-        $config['local_port'] = 0;
-        $this->assertFalse($api->usingConfiguration($config)->request('123:test', 'getMe')['ok']);
-        Http::assertSentCount(1);
     }
 
     public function test_proxy_test_requires_settings_permission_and_does_not_save_configuration(): void
@@ -403,12 +351,6 @@ class MessengerRoutingTest extends TestCase
         $this->actingAs($user)->postJson(route('telegram.settings.test-proxy'), $payload)->assertForbidden();
         $this->actingAs($admin)->postJson(route('telegram.settings.test-proxy'), $payload)->assertOk()->assertJsonPath('ok', true);
         $this->assertTrue($api->seen['use_proxy']);
-        $local = ['bot_token' => '123:TestToken', 'proxy_type' => 'firefox', 'local_port' => 1080];
-        $this->postJson(route('telegram.settings.test-proxy'), $local)->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame('firefox', $api->seen['proxy_type']);
-        $this->assertSame(1080, $api->seen['local_port']);
-        $local['local_port'] = 80;
-        $this->postJson(route('telegram.settings.test-proxy'), $local)->assertJsonValidationErrors('local_port');
         $this->assertDatabaseCount('telegram_bots', 0);
     }
 

@@ -2680,10 +2680,6 @@ Development PHP now loads sockets for Telegram IPC.
 
 Telegram IPC uses a worker-only Windows PATH without changing machine settings.
 
-## Telegram local proxy and unrouted calls
+## Telegram proxy and unrouted calls
 
-Telephony managers choose a follow-up owner and independent recipients for future incoming calls without an extension, including closed hours. Selection grants access to that call.
-
-## Experimental native Mozilla connection
-
-Only settings managers can authorize Mozilla. Disconnect removes the local grant. Revoke separately at Mozilla if needed. Native mode cannot use a standard Firefox login alone.
+Telegram administrators configure one optional MTProto proxy. The unrouted-call follow-up workflow remains available.

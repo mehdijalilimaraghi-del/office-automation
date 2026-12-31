@@ -3281,10 +3281,6 @@ Reproduced Winsock 10106 and temp path failure after Laravel bootstrap. IPC prob
 
 Nested PHP launch verified on local web runtime. Live MTProto proxy remains unverified.
 
-## Telegram local proxy and unrouted calls
+## Telegram proxy and unrouted calls
 
-Local SQL migration applied. Real Firefox account, notification delivery and physical after-hours acceptance remain pending.
-
-## Experimental native Mozilla connection
-
-Native Mozilla PHP route has synthetic coverage. Local OAuth client is not provisioned. VPN is absent from public discovery scopes. Live grant, delivery and restart acceptance remain blocked.
+Firefox and SOCKS5 connector options were removed. A previously active removed route requires saving supported Telegram settings. Real MTProto acceptance remains pending.
