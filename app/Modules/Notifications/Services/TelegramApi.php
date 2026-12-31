@@ -45,8 +45,25 @@ class TelegramApi
         return $copy;
     }
 
+    public static function usesProxy(array $configuration): bool
+    {
+        return array_key_exists('use_proxy', $configuration)
+            ? (bool) $configuration['use_proxy'] : ! empty($configuration['proxy_host']);
+    }
+
     public function request(string $token, string $method, array $parameters = []): array
     {
+        $configuration = $this->configuration ?? TelegramBot::query()->find(1)?->transport_config ?? [];
+        if (! self::usesProxy($configuration)) {
+            if ($this->configuration === null) {
+                $current = TelegramBot::query()->find(1);
+                if (! $current?->enabled || ! hash_equals($current->token, $token)
+                    || ($current->transport_config ?? []) !== $configuration) {
+                    throw new RuntimeException('telegram_transport_unconfirmed');
+                }
+            }
+            return app(TelegramBotHttpApi::class)->request($token, $method, $parameters);
+        }
         if ($method === 'getWebhookInfo') {
             // Native MTProto receives updates independently of the HTTP Bot API webhook.
             return ['ok' => true, 'result' => ['url' => ''], 'code' => 200, 'retry_after' => 0];
@@ -54,7 +71,6 @@ class TelegramApi
         if (! in_array($method, ['getMe', 'getUpdates', 'sendMessage', 'sendDocument'], true)) {
             throw new RuntimeException('telegram_method_unsupported');
         }
-        $configuration = $this->configuration ?? TelegramBot::query()->find(1)?->transport_config ?? [];
         $key = $this->sessionKey($token, $configuration);
         $session = storage_path('app/private/telegram/'.$key);
         try {
@@ -86,6 +102,12 @@ class TelegramApi
                     array_push($command, '-c', $ini);
                 }
                 $command[] = base_path('app/Modules/Notifications/Runtime/mtproto.php');
+                // The worker has its own 45-second deadline. Allow it to finish on
+                // Windows PHP, where waiting for a process counts toward max_execution_time.
+                $limit = (int) ini_get('max_execution_time');
+                if (! in_array(PHP_SAPI, ['cli', 'cli-server'], true) && $limit > 0 && $limit < 60 && function_exists('set_time_limit')) {
+                    set_time_limit(60);
+                }
                 $process = new Process($command, $session, null,
                     json_encode(compact('token', 'method', 'parameters', 'configuration', 'session'), JSON_THROW_ON_ERROR), 45);
                 $process->run();

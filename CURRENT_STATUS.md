@@ -3256,3 +3256,9 @@ Verification: 848 SQL Server tests and 6672 assertions passed, as did the fronte
 The reported TG2-INIT-PHP-0 was reproduced with PHP -n. TG3 identifies missing CLI extensions and uses the web runtime loaded php.ini for the worker. The actual target host is not yet verified.
 
 Verification: 849 SQL Server tests and 6676 assertions passed. The frontend build and isolated PHP -n worker test passed. Real target-host connection remains unverified.
+
+## Telegram HTTPS and optional MTProto
+
+Direct Telegram HTTPS connection, optional MTProto selection and a permission-protected proxy test are implemented. The direct path does not require the MadelineProto fileinfo extension. Real Telegram and target-host connectivity remain unverified.
+
+Verification: 852 SQL Server tests and 6691 assertions passed. The Vue type check and Vite build passed, as did PHP syntax checks and Graphify refresh. No live Telegram request or target-host acceptance was performed.

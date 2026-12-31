@@ -77,4 +77,10 @@ final class TelegramRuntimeFailure
         }
         return 'TG3-'.$stage.'-'.$origin.'-'.$line;
     }
+
+    public static function safeReference(mixed $reference): ?string
+    {
+        return is_string($reference) && preg_match('/\ATG[23]-(?:SET|INIT|LOGIN|REQ|UNKNOWN)-(?:PHP(?:TypeError|Error|RuntimeException|Exception)?|(?:MP|ASYNC)-[A-Za-z][A-Za-z0-9_]*)-[0-9]{1,6}\z/', $reference)
+            ? $reference : null;
+    }
 }

@@ -1453,3 +1453,7 @@ The MTProto worker returns a bounded stage and vendor-source reference without e
 ## Telegram runtime diagnostics TG3
 
 The CLI worker uses the loaded web php.ini when readable and checks the installed SDK required extensions before Composer autoload. References identify a bounded PHP exception type or SDK source.
+
+## Telegram HTTPS and optional MTProto
+
+TelegramApi routes direct requests to the official HTTPS Bot API and optional proxy requests to the isolated MTProto worker. Transport changes reset the polling cursor and stale poll results cannot overwrite the new cursor. Credentials remain encrypted.

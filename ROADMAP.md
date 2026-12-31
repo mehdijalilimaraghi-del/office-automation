@@ -2037,3 +2037,7 @@ Verify the target host shows TG2 and capture the safe reference after a failed T
 ## Telegram runtime diagnostics TG3
 
 After deploying TG3, verify the listed PHP extensions on the target host and retry Telegram. If the error persists, collect the TG3 reference.
+
+## Telegram HTTPS and optional MTProto
+
+On the target host, verify direct bot connection and user pairing. If using MTProto, verify the PHP worker extensions and run the proxy test before saving. Real provider acceptance remains pending.

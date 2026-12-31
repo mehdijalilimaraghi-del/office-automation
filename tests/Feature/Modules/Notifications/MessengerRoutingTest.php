@@ -278,4 +278,81 @@ class MessengerRoutingTest extends TestCase
         $this->put(route('telegram.settings.update'), $payload)->assertSessionHasErrors('proxy_secret');
         $this->actingAs(User::factory()->create())->get(route('telegram.settings.edit'))->assertForbidden();
     }
+
+    public function test_telegram_bot_can_connect_over_https_without_mtproto_credentials(): void
+    {
+        $this->seed(\Database\Seeders\CorePermissionSeeder::class);
+        $admin = User::factory()->create();
+        $role = \App\Core\Roles\Models\Role::query()->create(['name' => 'Settings operator', 'code' => 'telegram-http-test', 'is_active' => true, 'is_system' => false]);
+        $role->permissions()->attach(\App\Core\Permissions\Models\Permission::query()->where('code', 'settings.manage')->firstOrFail()->id, ['scope' => 'organization']);
+        $admin->roles()->attach($role);
+        Http::preventStrayRequests();
+        Http::fake(function (HttpRequest $request) {
+            return match (true) {
+                str_ends_with($request->url(), '/getMe') => Http::response(['ok' => true, 'result' => ['username' => 'TestBot']]),
+                str_ends_with($request->url(), '/getWebhookInfo') => Http::response(['ok' => true, 'result' => ['url' => '']]),
+                default => Http::response(['ok' => true, 'result' => ['message_id' => 1]]),
+            };
+        });
+        $this->actingAs($admin)->put(route('telegram.settings.update'), [
+            'bot_token' => '123:TestToken', 'enabled' => true, 'use_proxy' => false,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $bot = TelegramBot::query()->findOrFail(1);
+        $this->assertFalse($bot->transport_config['use_proxy']);
+        $this->assertTrue(app(TelegramApi::class)->request($bot->token, 'sendMessage', ['chat_id' => 123, 'text' => 'test'])['ok']);
+        Http::assertSentCount(3);
+
+        $bot->transport_config = ['use_proxy' => true, 'api_id' => 123, 'api_hash' => str_repeat('a', 32),
+            'proxy_host' => 'proxy.example', 'proxy_port' => 443, 'proxy_secret' => str_repeat('b', 32)];
+        $bot->update_offset = 9123;
+        $bot->save();
+        $this->put(route('telegram.settings.update'), ['enabled' => true, 'use_proxy' => false,
+            'api_id' => 'invalid', 'proxy_secret' => 'invalid'])->assertSessionHasNoErrors();
+        $config = $bot->fresh()->transport_config;
+        $this->assertFalse($config['use_proxy']);
+        $this->assertSame(str_repeat('b', 32), $config['proxy_secret']);
+        $this->assertSame(0, $bot->fresh()->update_offset);
+    }
+
+    public function test_proxy_test_requires_settings_permission_and_does_not_save_configuration(): void
+    {
+        $this->seed(\Database\Seeders\CorePermissionSeeder::class);
+        $admin = User::factory()->create();
+        $user = User::factory()->create();
+        $role = \App\Core\Roles\Models\Role::query()->create(['name' => 'Settings operator', 'code' => 'telegram-proxy-test', 'is_active' => true, 'is_system' => false]);
+        $role->permissions()->attach(\App\Core\Permissions\Models\Permission::query()->where('code', 'settings.manage')->firstOrFail()->id, ['scope' => 'organization']);
+        $admin->roles()->attach($role);
+        $api = new class extends TelegramApi {
+            public array $seen = [];
+            public function usingConfiguration(array $configuration): static { $this->seen = $configuration; return $this; }
+            public function request(string $token, string $method, array $parameters = []): array {
+                return ['ok' => true, 'result' => ['username' => 'TestBot'], 'code' => 200];
+            }
+        };
+        $this->app->instance(TelegramApi::class, $api);
+        $payload = ['bot_token' => '123:TestToken', 'use_proxy' => false, 'api_id' => 123,
+            'api_hash' => str_repeat('a', 32), 'proxy_host' => 'proxy.example', 'proxy_port' => 443, 'proxy_secret' => str_repeat('b', 32)];
+        $this->actingAs($user)->postJson(route('telegram.settings.test-proxy'), $payload)->assertForbidden();
+        $this->actingAs($admin)->postJson(route('telegram.settings.test-proxy'), $payload)->assertOk()->assertJsonPath('ok', true);
+        $this->assertTrue($api->seen['use_proxy']);
+        $this->assertDatabaseCount('telegram_bots', 0);
+    }
+
+    public function test_a_poll_from_the_previous_transport_cannot_restore_its_cursor(): void
+    {
+        TelegramBot::create(['id' => 1, 'token' => '123:TestToken', 'username' => 'TestBot',
+            'revision' => 1, 'enabled' => true, 'transport_config' => ['use_proxy' => true], 'update_offset' => 42]);
+        $this->app->instance(TelegramApi::class, new class extends TelegramApi {
+            public function request(string $token, string $method, array $parameters = []): array {
+                if ($method === 'getWebhookInfo') { return ['ok' => true, 'result' => ['url' => '']]; }
+                $bot = TelegramBot::query()->findOrFail(1);
+                $bot->transport_config = ['use_proxy' => false];
+                $bot->update_offset = 0;
+                $bot->save();
+                return ['ok' => true, 'result' => [['update_id' => 43]]];
+            }
+        });
+        app(TelegramDelivery::class)->poll();
+        $this->assertSame(0, TelegramBot::query()->findOrFail(1)->update_offset);
+    }
 }

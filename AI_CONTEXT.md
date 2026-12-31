@@ -2086,3 +2086,7 @@ Telegram connection failures include a secret-free TG2 reference identifying the
 ## Telegram runtime diagnostics TG3
 
 TG3 checks the required MadelineProto extensions in the actual CLI worker before loading the SDK. Missing extension names are reported without secrets.
+
+## Telegram HTTPS and optional MTProto
+
+Telegram defaults to the official HTTPS Bot API. MTProto is an explicit optional transport, with an independent test of the draft settings.

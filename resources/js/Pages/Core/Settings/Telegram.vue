@@ -3,13 +3,41 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Button } from '@/Components/ui/button';
 import Modal from '@/Components/Modal.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import axios from 'axios';
+import { ref, watch } from 'vue';
 
 const props = defineProps<{ bot: { enabled: boolean; username: string | null; api_id: number | null; has_api_hash: boolean;
-    proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
+    use_proxy: boolean; proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
     missingExtensions: string[] } }>();
 const form = useForm({ bot_token: '', enabled: props.bot.enabled, api_id: props.bot.api_id ?? '', api_hash: '',
-    proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
+    use_proxy: props.bot.use_proxy, proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
+const testingProxy = ref(false);
+const proxyFeedback = ref('');
+const proxyValid = ref(false);
+let draftRevision = 0;
+watch(() => [form.bot_token, form.use_proxy, form.api_id, form.api_hash, form.proxy_host, form.proxy_port, form.proxy_secret], () => {
+    draftRevision++;
+    proxyFeedback.value = '';
+});
+const testProxy = async () => {
+    if (testingProxy.value) return;
+    const revision = draftRevision;
+    testingProxy.value = true;
+    proxyFeedback.value = '';
+    try {
+        const { data } = await axios.post<{ ok: boolean; message: string; reference?: string }>(route('telegram.settings.test-proxy'), form.data());
+        if (revision === draftRevision) {
+            proxyValid.value = data.ok;
+            proxyFeedback.value = data.message + (data.reference ? ` (${data.reference})` : '');
+        }
+    } catch (error) {
+        if (revision === draftRevision) {
+            proxyValid.value = false;
+            const errors = axios.isAxiosError<{ errors?: Record<string, string[]> }>(error) ? error.response?.data?.errors : undefined;
+            proxyFeedback.value = errors ? Object.values(errors).flat().join(' ') : 'آزمون پروکسی ممکن نشد. دوباره تلاش کنید.';
+        }
+    } finally { testingProxy.value = false; }
+};
 const save = () => form.put(route('telegram.settings.update'), { preserveScroll: true, preserveState: true,
     onSuccess: () => form.reset('bot_token', 'api_hash', 'proxy_secret') });
 const confirmDelete = ref(false);
@@ -22,7 +50,7 @@ const deleteBot = () => {
     router.delete(route('telegram.settings.destroy'), {
         preserveScroll: true,
         onSuccess: () => {
-            Object.assign(form, { bot_token: '', enabled: false, api_id: '', api_hash: '', proxy_host: '', proxy_port: 443, proxy_secret: '' });
+            Object.assign(form, { bot_token: '', enabled: false, api_id: '', api_hash: '', use_proxy: false, proxy_host: '', proxy_port: 443, proxy_secret: '' });
             form.clearErrors();
             confirmDelete.value = false;
         },
@@ -42,25 +70,28 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                 <header>
                     <p class="text-xs font-semibold text-teal-700">تنظیمات سامانه</p>
                     <h1 class="mt-2 text-2xl font-bold text-slate-900">اتصال تلگرام</h1>
-                    <p class="mt-2 text-sm leading-7 text-slate-600">ربات سازمان و اتصال MTProto را برای ارسال اعلان‌ها تنظیم کنید.</p>
-                    <p class="mt-1 text-xs text-slate-500">نسخه عیب‌یابی اتصال <span dir="ltr">TG3</span></p>
+                    <p class="mt-2 text-sm leading-7 text-slate-600">ابتدا توکن ربات را ثبت کنید. در صورت نیاز، مسیر MTProto را جداگانه آزمایش و فعال کنید.</p>
                 </header>
                 <form class="space-y-5" @submit.prevent="save">
-                    <p v-if="bot.missingExtensions.length" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">افزونه‌های PHP موردنیاز روی این محیط فعال نیستند. <span dir="ltr">{{ bot.missingExtensions.join(', ') }}</span></p>
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid gap-4">
                         <label class="text-sm font-semibold">توکن ربات
                             <input v-model="form.bot_token" type="password" autocomplete="new-password" dir="ltr" class="mt-2 block w-full rounded-xl border border-slate-300 px-3 py-2" />
                         </label>
+                    </div>
+                    <p class="text-xs leading-6 text-slate-600">توکن را از BotFather دریافت کنید. برای حفظ توکن ذخیره‌شده، این فیلد را خالی بگذارید. اتصال عادی از HTTPS استفاده می‌کند.</p>
+                    <fieldset class="space-y-3 rounded-2xl border border-slate-200 p-4">
+                        <legend class="px-2 text-sm font-bold">پروکسی MTProto</legend>
+                        <label class="flex items-center gap-2 text-sm font-semibold"><input v-model="form.use_proxy" type="checkbox" class="accent-teal-700" /> استفاده از پروکسی</label>
+                        <template v-if="form.use_proxy">
+                        <p v-if="bot.missingExtensions.length" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900">افزونه‌های PHP موردنیاز پروکسی فعال نیستند. <span dir="ltr">{{ bot.missingExtensions.join(', ') }}</span> آن‌ها را در فایل php.ini مورد استفاده وب فعال کنید و استخر برنامه IIS یا پردازش PHP را بازراه‌اندازی کنید.</p>
+                        <div class="grid gap-4 sm:grid-cols-2">
                         <label class="text-sm font-semibold">شناسه API
                             <input v-model="form.api_id" inputmode="numeric" dir="ltr" class="mt-2 block w-full rounded-xl border border-slate-300 px-3 py-2" />
                         </label>
                         <label class="text-sm font-semibold">API Hash
                             <input v-model="form.api_hash" type="password" autocomplete="new-password" dir="ltr" class="mt-2 block w-full rounded-xl border border-slate-300 px-3 py-2" />
                         </label>
-                    </div>
-                    <p class="text-xs leading-6 text-slate-600">توکن را از BotFather و مشخصات API را از my.telegram.org دریافت کنید. برای حفظ اطلاعات محرمانه فعلی، فیلدهای آن‌ها را خالی بگذارید.</p>
-                    <fieldset class="space-y-3 rounded-2xl border border-slate-200 p-4">
-                        <legend class="px-2 text-sm font-bold">پروکسی MTProto</legend>
+                        </div>
                         <div class="grid gap-4 sm:grid-cols-2">
                             <label class="text-sm">آدرس سرور پروکسی
                                 <input v-model="form.proxy_host" dir="ltr" autocomplete="off" class="mt-2 block w-full rounded-xl border border-slate-300 px-3 py-2" />
@@ -73,7 +104,10 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                             </label>
                         </div>
                         <p class="text-xs leading-6 text-slate-600">در لینک پروکسی تلگرام، مقدار بعد از <b dir="ltr">secret=</b> را بدون تغییر حروف وارد کنید. قالب Base64 و هگزادسیمال پذیرفته می‌شود.</p>
-                        <p class="text-xs leading-6 text-slate-600">برای اتصال مستقیم، آدرس پروکسی را خالی کنید. با خالی گذاشتن Secret، مقدار قبلی حفظ می‌شود.</p>
+                        <p class="text-xs leading-6 text-slate-600">مشخصات API را از my.telegram.org دریافت کنید. با خالی گذاشتن فیلدهای محرمانه، مقدار ذخیره‌شده حفظ می‌شود. آزمون، اتصال ربات از مسیر پروکسی را بررسی می‌کند و تنظیمات را ذخیره نمی‌کند.</p>
+                        <Button type="button" variant="outline" :disabled="testingProxy || form.processing" @click="testProxy">{{ testingProxy ? 'در حال آزمون…' : 'تست پروکسی' }}</Button>
+                        <p v-if="proxyFeedback" role="status" class="text-sm" :class="proxyValid ? 'text-emerald-700' : 'text-red-700'">{{ proxyFeedback }}</p>
+                        </template>
                     </fieldset>
                     <p v-for="(error, field) in form.errors" :key="field" role="alert" class="text-sm text-red-700">{{ fieldLabels[String(field)] ?? field }} · {{ error }}</p>
                     <label class="flex items-center gap-2 text-sm"><input v-model="form.enabled" type="checkbox" class="accent-teal-700" /> فعال‌سازی اتصال تلگرام</label>

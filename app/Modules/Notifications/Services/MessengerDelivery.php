@@ -88,19 +88,30 @@ abstract class MessengerDelivery
                         continue;
                     }
                     $this->connections()->acceptUpdate($update, $bot->revision);
-                    $changed = $this->botModel::query()->whereKey(1)->where('revision', $bot->revision)->where('enabled', true)
-                        ->update(['update_offset' => $id + 1]);
+                    $changed = $this->updatePollState($bot, ['update_offset' => $id + 1]);
                     if (! $changed) {
                         return;
                     }
                     $bot->update_offset = $id + 1;
                 }
-                $this->botModel::query()->whereKey(1)->where('revision', $bot->revision)->update(['last_poll_at' => now(), 'last_error' => null]);
+                $this->updatePollState($bot, ['last_poll_at' => now(), 'last_error' => null]);
             } catch (\Throwable $error) {
                 // Do not persist transport messages, which may contain credentials.
                 $code = in_array($error->getMessage(), ['webhook_conflict', 'poll_rejected'], true) ? $error->getMessage() : 'poll_failed';
-                $this->botModel::query()->whereKey(1)->where('revision', $bot->revision)->update(['last_error' => $code]);
+                $this->updatePollState($bot, ['last_error' => $code]);
             }
+        });
+    }
+
+    private function updatePollState(\Illuminate\Database\Eloquent\Model $observed, array $values): bool
+    {
+        return DB::transaction(function () use ($observed, $values): bool {
+            $current = $this->botModel::query()->lockForUpdate()->find(1);
+            if (! $current?->enabled || $current->revision !== $observed->revision
+                || ($this->provider === 'telegram' && $current->transport_config !== $observed->transport_config)) {
+                return false;
+            }
+            return $current->fill($values)->save();
         });
     }
 

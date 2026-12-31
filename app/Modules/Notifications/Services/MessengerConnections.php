@@ -48,7 +48,8 @@ abstract class MessengerConnections
                 $api = $this->api();
                 if ($api instanceof TelegramApi) { $api = $api->usingConfiguration($transport); }
                 $identity = $api->request($candidate, 'getMe');
-                $webhook = $api->request($candidate, 'getWebhookInfo');
+                $webhook = $this->provider === 'telegram' && ! ($identity['ok'] ?? false)
+                    ? ['ok' => false] : $api->request($candidate, 'getWebhookInfo');
             } catch (\RuntimeException $error) {
                 $message = match ($error->getMessage()) {
                     'messenger_tls_untrusted' => 'گواهی امنیتی اتصال پیام‌رسان تأیید نشد. تنظیمات گواهی PHP را بررسی کنید.',
@@ -64,8 +65,9 @@ abstract class MessengerConnections
                 $failure = match ($identity['failure'] ?? null) {
                     'api_credentials_invalid' => ['api_id', 'شناسه یا API Hash تلگرام معتبر نیست. مشخصات my.telegram.org را بررسی کنید.'],
                     'bot_token_invalid' => ['bot_token', 'توکن ربات تلگرام معتبر نیست.'],
-                    'network_failed' => [empty($transport['proxy_host']) ? 'bot_token' : 'proxy_host',
-                        'ارتباط شبکه با تلگرام برقرار نشد. دسترسی شبکه و تنظیمات پروکسی را از سرور بررسی کنید.'],
+                    'network_failed' => TelegramApi::usesProxy($transport)
+                        ? ['proxy_host', 'ارتباط شبکه با تلگرام برقرار نشد. مسیر پروکسی را از سرور بررسی کنید.']
+                        : ['bot_token', 'اتصال HTTPS سرور به سرویس تلگرام برقرار نشد. دسترسی شبکه سرور را بررسی کنید.'],
                     'config_timeout' => [empty($transport['proxy_host']) ? 'bot_token' : 'proxy_host',
                         'دریافت پیکربندی اولیه تلگرام در مهلت مقرر انجام نشد. مسیر MTProto و دسترسی شبکه سرور به تلگرام را بررسی کنید.'],
                     'ipc_unavailable' => ['bot_token', 'راه‌اندازی ارتباط داخلی پردازش PHP ممکن نشد. مجوز اجرای پردازش و دسترسی پوشه نشست را بررسی کنید.'],
@@ -81,8 +83,8 @@ abstract class MessengerConnections
                         $missing = array_values(array_intersect(TelegramRuntimeRequirements::EXTENSIONS, $identity['missing_extensions']));
                         if ($missing !== []) { $failure[1] .= ' افزونه‌ها: '.implode(', ', $missing).'.'; }
                     }
-                    $reference = $identity['reference'] ?? null;
-                    if (is_string($reference) && preg_match('/\ATG[23]-(?:SET|INIT|LOGIN|REQ|UNKNOWN)-(?:PHP(?:TypeError|Error|RuntimeException|Exception)?|(?:MP|ASYNC)-[A-Za-z][A-Za-z0-9_]*)-[0-9]{1,6}\z/', $reference)) {
+                    $reference = TelegramRuntimeFailure::safeReference($identity['reference'] ?? null);
+                    if ($reference !== null) {
                         $failure[1] .= ' شناسه پیگیری '.$reference;
                     }
                     throw ValidationException::withMessages([$failure[0] => $failure[1]]);
@@ -95,7 +97,10 @@ abstract class MessengerConnections
                 || ! preg_match('/\A[a-zA-Z0-9_]{1,100}\z/', $identity['result']['username'])) {
                 throw ValidationException::withMessages(['bot_token' => 'توکن ربات معتبر نیست.']);
             }
-            if (! $webhook['ok'] || ! empty($webhook['result']['url'])) {
+            if (! $webhook['ok']) {
+                throw ValidationException::withMessages(['bot_token' => 'بررسی وضعیت وب‌هوک ربات ممکن نشد. اتصال تلگرام را بررسی کنید.']);
+            }
+            if (! empty($webhook['result']['url'])) {
                 throw ValidationException::withMessages(['bot_token' => 'ربات باید برای دریافت پیام با polling آزاد باشد و وب‌هوک فعال نداشته باشد.']);
             }
             $username = $identity['result']['username'];
@@ -103,7 +108,7 @@ abstract class MessengerConnections
         if (! $existing && ! $changed) {
             return;
         }
-        DB::transaction(function () use ($token, $enabled, $changed, $username, $transport): void {
+        DB::transaction(function () use ($token, $enabled, $changed, $username, $transport, $transportChanged): void {
             $bot = $this->botModel::query()->lockForUpdate()->find(1) ?? new $this->botModel(['id' => 1]);
             if ($changed) {
                 $bot->token = $token;
@@ -113,7 +118,11 @@ abstract class MessengerConnections
                 // Existing links are invalidated by the revision, preserving their audit identity.
                 DB::table($this->provider.'_pairing_codes')->delete();
             }
-            if ($this->provider === 'telegram') { $bot->transport_config = $transport; }
+            if ($this->provider === 'telegram') {
+                $bot->transport_config = $transport;
+                // Bot API and MTProto polling cursors belong to different transports.
+                if ($transportChanged) { $bot->update_offset = 0; }
+            }
             $bot->enabled = $enabled;
             $bot->save();
         });

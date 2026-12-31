@@ -1362,3 +1362,7 @@ Test Telegram failure classification and reference sanitization with synthetic e
 ## Telegram runtime diagnostics TG3
 
 Verify the Telegram worker with PHP -n and synthetic input. Check that missing extensions are reported before loading the SDK and no secrets are returned.
+
+## Telegram HTTPS and optional MTProto
+
+Test both Telegram transports with synthetic responses, permissions, secret retention and cursor reset. The proxy test must not persist draft settings. Real Telegram connectivity and the target PHP worker remain separate acceptance checks.

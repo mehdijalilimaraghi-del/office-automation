@@ -2659,3 +2659,7 @@ Telegram settings show the TG2 diagnostic version. Failure messages may include 
 ## Telegram runtime diagnostics TG3
 
 Telegram settings display missing required PHP extensions. The worker checks its own runtime and reports missing names separately.
+
+## Telegram HTTPS and optional MTProto
+
+Telegram settings allow direct bot connection with a token, or optional MTProto with API credentials and proxy details. The proxy test validates draft settings without saving them.

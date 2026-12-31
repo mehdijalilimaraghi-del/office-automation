@@ -6,7 +6,9 @@ namespace App\Modules\Notifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Notifications\Services\TelegramConnections;
+use App\Modules\Notifications\Services\TelegramApi;
 use App\Modules\Notifications\Services\TelegramProxySecret;
+use App\Modules\Notifications\Services\TelegramRuntimeFailure;
 use App\Modules\Notifications\Services\TelegramRuntimeRequirements;
 use App\Modules\Notifications\Services\MessengerRouting;
 use Illuminate\Http\Request;
@@ -22,6 +24,7 @@ final class TelegramController extends Controller
         return Inertia::render('Core/Settings/Telegram', ['bot' => [
             'missingExtensions' => TelegramRuntimeRequirements::missingExtensions(),
             'enabled' => (bool) $bot?->enabled, 'username' => $bot?->username,
+            'use_proxy' => TelegramApi::usesProxy($config),
             'api_id' => $config['api_id'] ?? null, 'has_api_hash' => ! empty($config['api_hash']),
             'proxy_host' => $config['proxy_host'] ?? '', 'proxy_port' => $config['proxy_port'] ?? 443,
             'has_proxy_secret' => ! empty($config['proxy_secret']),
@@ -31,28 +34,71 @@ final class TelegramController extends Controller
 
     public function configure(Request $request, TelegramConnections $connections)
     {
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        [$token, $config] = $this->connectionData($request, $connections);
+        $connections->configure($token, $request->boolean('enabled'), $config);
+        return back()->with('success', 'تنظیمات تلگرام ذخیره شد.');
+    }
+
+    private function connectionData(Request $request, TelegramConnections $connections, bool $testProxy = false): array
+    {
+        $proxyRequested = $testProxy || ($request->has('use_proxy')
+            ? $request->boolean('use_proxy') : $request->filled('proxy_host'));
         $data = $request->validate([
             'bot_token' => ['nullable', 'string', 'max:256', 'regex:/\A[0-9]+:[A-Za-z0-9_-]+\z/'],
-            'enabled' => ['required', 'boolean'], 'api_id' => ['required', 'integer', 'min:1', 'max:2147483647'],
-            'api_hash' => ['nullable', 'string', 'regex:/\A[a-fA-F0-9]{32}\z/'],
-            'proxy_host' => ['nullable', 'string', 'max:253', 'regex:/\A[a-zA-Z0-9.:-]+\z/'],
-            'proxy_port' => ['required', 'integer', 'between:1,65535'],
-            'proxy_secret' => ['nullable', 'string', 'max:600'],
+            'use_proxy' => ['sometimes', 'boolean'],
+            'api_id' => $proxyRequested ? ['nullable', 'integer', 'min:1', 'max:2147483647'] : ['exclude'],
+            'api_hash' => $proxyRequested ? ['nullable', 'string', 'regex:/\A[a-fA-F0-9]{32}\z/'] : ['exclude'],
+            'proxy_host' => $proxyRequested ? ['nullable', 'string', 'max:253', 'regex:/\A[a-zA-Z0-9.:-]+\z/'] : ['exclude'],
+            'proxy_port' => $proxyRequested ? ['nullable', 'integer', 'between:1,65535'] : ['exclude'],
+            'proxy_secret' => $proxyRequested ? ['nullable', 'string', 'max:600'] : ['exclude'],
         ]);
-        $old = $connections->bot()?->transport_config ?? [];
-        $config = ['api_id' => (int) $data['api_id'], 'api_hash' => ($data['api_hash'] ?? '') ?: ($old['api_hash'] ?? ''),
-            'proxy_host' => $data['proxy_host'] ?? '', 'proxy_port' => (int) $data['proxy_port'],
+        $bot = $connections->bot();
+        $old = $bot?->transport_config ?? [];
+        $useProxy = $proxyRequested;
+        $config = ['use_proxy' => $useProxy, 'api_id' => isset($data['api_id']) ? (int) $data['api_id'] : ($old['api_id'] ?? null),
+            'api_hash' => ($data['api_hash'] ?? '') ?: ($old['api_hash'] ?? ''),
+            'proxy_host' => $data['proxy_host'] ?? ($old['proxy_host'] ?? ''), 'proxy_port' => (int) ($data['proxy_port'] ?? $old['proxy_port'] ?? 443),
             'proxy_secret' => ($data['proxy_secret'] ?? '') ?: ($old['proxy_secret'] ?? '')];
-        if (! $config['api_hash']) { throw ValidationException::withMessages(['api_hash' => 'API Hash تلگرام را وارد کنید.']); }
-        if ($config['proxy_host']) {
+        if ($useProxy) {
+            if (! $config['api_id']) { throw ValidationException::withMessages(['api_id' => 'شناسه API تلگرام را برای پروکسی وارد کنید.']); }
+            if (! $config['api_hash']) { throw ValidationException::withMessages(['api_hash' => 'API Hash تلگرام را برای پروکسی وارد کنید.']); }
+            if (! $config['proxy_host']) { throw ValidationException::withMessages(['proxy_host' => 'آدرس پروکسی را وارد کنید.']); }
             $secret = TelegramProxySecret::normalize($config['proxy_secret']);
             if ($secret === null) {
                 throw ValidationException::withMessages(['proxy_secret' => 'کد پروکسی معتبر نیست. مقدار Secret از لینک پروکسی یا کد هگزادسیمال را وارد کنید.']);
             }
             $config['proxy_secret'] = $secret;
-        } else { $config['proxy_secret'] = ''; }
-        $connections->configure($data['bot_token'] ?? null, (bool) $data['enabled'], $config);
-        return back()->with('success', 'تنظیمات تلگرام ذخیره شد.');
+        }
+        return [$data['bot_token'] ?? null, $config, $bot];
+    }
+
+    public function testProxy(Request $request, TelegramConnections $connections, TelegramApi $api)
+    {
+        [$token, $config, $bot] = $this->connectionData($request, $connections, true);
+        $token = $token ?: $bot?->token;
+        if (! $token) { throw ValidationException::withMessages(['bot_token' => 'ابتدا توکن ربات را وارد یا ذخیره کنید.']); }
+        try {
+            $result = $api->usingConfiguration($config)->request($token, 'getMe');
+        } catch (\RuntimeException) {
+            return response()->json(['ok' => false, 'message' => 'اجرای آزمون پروکسی ممکن نشد. تنظیمات PHP و دسترسی سرور را بررسی کنید.']);
+        }
+        if (($result['ok'] ?? false) && is_string($result['result']['username'] ?? null)) {
+            return response()->json(['ok' => true, 'message' => 'اتصال ربات از مسیر پروکسی تأیید شد. تنظیمات هنوز ذخیره نشده است.']);
+        }
+        $message = match ($result['failure'] ?? null) {
+            'bot_token_invalid' => 'توکن ربات معتبر نیست.',
+            'api_credentials_invalid' => 'شناسه یا API Hash تلگرام معتبر نیست.',
+            'runtime_missing_extensions' => 'افزونه‌های لازم PHP فعال نیستند.',
+            'config_timeout' => 'پاسخ اولیه تلگرام از مسیر پروکسی در مهلت مقرر دریافت نشد.',
+            default => 'اتصال از مسیر پروکسی تأیید نشد. تنظیمات و دسترسی شبکه سرور را بررسی کنید.',
+        };
+        if (is_array($result['missing_extensions'] ?? null)) {
+            $missing = array_values(array_intersect(\App\Modules\Notifications\Services\TelegramRuntimeRequirements::EXTENSIONS, $result['missing_extensions']));
+            if ($missing !== []) { $message .= ' '.implode(', ', $missing); }
+        }
+        $reference = TelegramRuntimeFailure::safeReference($result['reference'] ?? null);
+        return response()->json(['ok' => false, 'message' => $message, 'reference' => $reference]);
     }
 
     public function pair(Request $request, TelegramConnections $connections)
