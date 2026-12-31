@@ -111,6 +111,12 @@ class TelegramApi
                 // Laravel can omit Scoop's scan path from the Symfony child environment.
                 $scan = getenv('PHP_INI_SCAN_DIR', true);
                 $environment = $scan === false ? null : ['PHP_INI_SCAN_DIR' => $scan];
+                // Windows needs SystemRoot for Winsock and a writable temp path for IPC.
+                if (PHP_OS_FAMILY === 'Windows') {
+                    $root = getenv('SystemRoot', true);
+                    if ($root !== false && $root !== '') { $environment['SystemRoot'] = $root; }
+                    $environment['TEMP'] = $environment['TMP'] = sys_get_temp_dir();
+                }
                 $process = new Process($command, $session, $environment,
                     json_encode(compact('token', 'method', 'parameters', 'configuration', 'session'), JSON_THROW_ON_ERROR), 45);
                 $process->run();

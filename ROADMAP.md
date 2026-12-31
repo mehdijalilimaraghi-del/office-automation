@@ -2049,3 +2049,7 @@ Verify token deletion visibility and direct versus proxy selection on the target
 ## Telegram worker environment
 
 Retest MTProto authentication using the configured proxy after the Scoop environment fix.
+
+## Telegram Windows IPC
+
+Verify live Telegram proxy login after Windows IPC repair.

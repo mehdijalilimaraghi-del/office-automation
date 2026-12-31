@@ -1374,3 +1374,7 @@ Test Telegram token presence without exposing its value, including a missing use
 ## Telegram worker environment
 
 Verify Telegram extension loading through a bootstrapped Laravel web request. Standalone PHP may inherit a different environment.
+
+## Telegram Windows IPC
+
+Test Amp IPC from a Laravel web child with sockets enabled. CLI-only probes did not reproduce Winsock 10106.

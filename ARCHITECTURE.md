@@ -1465,3 +1465,7 @@ Telegram settings expose only a boolean indicating stored token presence. The ex
 ## Telegram worker environment
 
 TelegramApi explicitly forwards the process-local PHP scan path to Symfony Process.
+
+## Telegram Windows IPC
+
+Windows MTProto workers inherit process-local SystemRoot and use the parent PHP temporary directory.

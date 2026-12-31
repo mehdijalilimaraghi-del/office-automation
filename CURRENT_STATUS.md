@@ -3272,3 +3272,7 @@ Verification: 852 SQL Server tests and 6714 assertions passed. Vue type checking
 ## Telegram worker environment
 
 Reproduced TG3-SET-PHP-0 after Laravel bootstrap. The fixed local web worker passed extension checks with synthetic credentials. Live proxy acceptance remains pending.
+
+## Telegram Windows IPC
+
+Reproduced Winsock 10106 and temp path failure after Laravel bootstrap. IPC probe passed with sockets enabled and Windows paths forwarded. Live proxy login remains pending.

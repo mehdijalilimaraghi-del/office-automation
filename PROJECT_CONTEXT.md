@@ -2671,3 +2671,7 @@ The Telegram settings distinguish an unsaved token input from a stored token. De
 ## Telegram worker environment
 
 Scoop may load fileinfo through a scanned ini without a primary ini.
+
+## Telegram Windows IPC
+
+Development PHP now loads sockets for Telegram IPC.

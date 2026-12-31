@@ -2098,3 +2098,7 @@ Telegram token deletion visibility follows the presence of a stored token, indep
 ## Telegram worker environment
 
 Preserve the process-local PHP_INI_SCAN_DIR for Telegram workers.
+
+## Telegram Windows IPC
+
+Preserve Windows worker SystemRoot and temporary paths for Telegram IPC.
