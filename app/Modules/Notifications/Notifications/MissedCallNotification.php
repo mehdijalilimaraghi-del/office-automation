@@ -18,7 +18,7 @@ final class MissedCallNotification extends Notification
     public function toArray(object $notifiable): array
     {
         return ['type' => 'telephony_missed', 'title' => 'تماس بی‌پاسخ',
-            'message' => 'تماس با داخلی '.$this->extension.' بدون پاسخ پایان یافت.',
+            'message' => $this->extension === '' ? 'تماس ورودی بدون انتخاب داخلی پایان یافت.' : 'تماس با داخلی '.$this->extension.' بدون پاسخ پایان یافت.',
             'record_id' => $this->recordId, 'url' => route('telephony.calls.index', ['record_id' => $this->recordId])];
     }
 }

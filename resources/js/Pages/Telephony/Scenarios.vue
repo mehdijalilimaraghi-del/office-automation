@@ -8,8 +8,11 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TelephonyNav from '@/Components/TelephonyNav.vue';
 import { AudioLines, GitBranch, Upload } from '@lucide/vue';
 type Flow = { ring_seconds: number; unavailable_action: string; operator_number: string | null; voicemail_key: string; operator_key: string; menu_timeout: number; message_seconds: number; incoming_mode: string; incoming_number: string | null; business_enabled: boolean; business_days: number[]; business_start: string; business_end: string; closed_action: string; closed_number: string | null };
-const props = defineProps<{ flow: Flow; audioRoles: string[]; businessTimezone: string; callerDisplayTemplate: string; extensions: { number: string; label: string }[]; fax: { enabled: boolean; number: string } }>();
+const props = defineProps<{ followUp: { owner: number | null; recipients: number[] }; staff: { id: number; name: string }[]; flow: Flow; audioRoles: string[]; businessTimezone: string; callerDisplayTemplate: string; extensions: { number: string; label: string }[]; fax: { enabled: boolean; number: string } }>();
 const tab = ref('routing');
+const follow = useForm({ owner: props.followUp.owner, recipients: [...props.followUp.recipients] });
+const search = ref('');
+const matches = computed(() => props.staff.filter(person => person.name.includes(search.value.trim())));
 const callerDisplay = useForm({ template: props.callerDisplayTemplate });
 const callerFields = [{ key: 'name', label: 'نام', sample: 'صادقی' }, { key: 'department', label: 'واحد', sample: 'مالی' }, { key: 'organization', label: 'سازمان', sample: 'پالایشگاه' }, { key: 'position', label: 'سمت', sample: 'کارشناس' }];
 const callerPreview = computed(() => callerFields.reduce((value, field) => value.replaceAll(`{${field.key}}`, field.sample), callerDisplay.template).replace(/\s+/g, ' ').trim());
@@ -61,7 +64,30 @@ onBeforeUnmount(() => Object.values(previews).forEach(url => URL.revokeObjectURL
     <AuthenticatedLayout><template #header><h1 class="text-xl font-bold">تلفن سازمانی</h1></template>
         <main dir="rtl" class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6"><TelephonyNav active="scenarios" />
             <header class="flex items-center gap-4 rounded-2xl border bg-white p-6"><span class="rounded-2xl bg-indigo-50 p-3 text-indigo-700"><GitBranch class="size-7" /></span><div><h2 class="text-lg font-bold">پاسخ‌گویی و پیام‌گیر</h2><p class="mt-2 text-sm leading-7 text-slate-600">رفتار تماس پس از زنگ‌خوردن داخلی و صداهای هر مرحله را تنظیم کنید.</p></div></header>
-            <nav aria-label="تنظیمات پاسخ‌گویی" class="flex flex-wrap gap-2"><button v-for="item in [{ key: 'routing', label: 'مسیر عدم پاسخ' }, { key: 'audio', label: 'فایل‌های صوتی' }, { key: 'hours', label: 'ساعت کاری' }, { key: 'caller', label: 'نام تماس‌گیرنده' }]" :key="item.key" type="button" :aria-pressed="tab === item.key" class="min-h-12 rounded-xl border px-5 text-sm font-semibold" :class="tab === item.key ? 'bg-indigo-700 text-white' : 'bg-white text-slate-600'" @click="tab = item.key">{{ item.label }}</button></nav>
+            <nav aria-label="تنظیمات پاسخ‌گویی" class="flex flex-wrap gap-2"><button v-for="item in [{ key: 'routing', label: 'مسیر عدم پاسخ' }, { key: 'audio', label: 'فایل‌های صوتی' }, { key: 'hours', label: 'ساعت کاری' }, { key: 'follow', label: 'تماس‌های بدون داخلی' }, { key: 'caller', label: 'نام تماس‌گیرنده' }]" :key="item.key" type="button" :aria-pressed="tab === item.key" class="min-h-12 rounded-xl border px-5 text-sm font-semibold" :class="tab === item.key ? 'bg-indigo-700 text-white' : 'bg-white text-slate-600'" @click="tab = item.key">{{ item.label }}</button></nav>
+            <form v-show="tab === 'follow'" class="space-y-5 rounded-2xl border bg-white p-6" @submit.prevent="follow.post(route('telephony.follow-up.save'), { preserveScroll: true })">
+                <h2 class="font-bold">پیگیری تماس‌های بدون داخلی</h2>
+                <p class="text-sm leading-7 text-slate-600">برای تماس‌های ورودی جدید که به هیچ داخلی نرسیده‌اند، حتی خارج از ساعت کاری. مسئول و گیرندگان فقط به سوابق همین تماس‌ها دسترسی می‌گیرند. برای ارسال اعلان به مسئول، نام او را هم در فهرست گیرندگان انتخاب کنید.</p>
+                <label class="block text-sm font-semibold">مسئول پیگیری
+                    <select v-model="follow.owner" class="mt-2 block min-h-12 w-full max-w-md rounded-xl border-slate-300">
+                        <option :value="null">بدون مسئول</option>
+                        <option v-for="person in staff" :key="person.id" :value="person.id">{{ person.name }}</option>
+                    </select>
+                </label>
+                <fieldset class="space-y-3">
+                    <legend class="text-sm font-semibold">گیرندگان اعلان ({{ follow.recipients.length.toLocaleString('fa-IR') }})</legend>
+                    <input v-model="search" type="search" aria-label="جست‌وجوی گیرنده" placeholder="جست‌وجوی نام…" class="min-h-11 w-full max-w-md rounded-xl border-slate-300" />
+                    <div class="grid max-h-64 gap-2 overflow-y-auto rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label v-for="person in matches" :key="person.id" class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm hover:bg-slate-50">
+                            <input v-model="follow.recipients" type="checkbox" :value="person.id" />{{ person.name }}
+                        </label>
+                        <p v-if="!matches.length">کاربری پیدا نشد.</p>
+                    </div>
+                </fieldset>
+                <p v-if="follow.hasErrors" role="alert" class="text-sm text-red-700">{{ Object.values(follow.errors)[0] }}</p>
+                <button :disabled="follow.processing" class="min-h-12 rounded-xl bg-indigo-700 px-6 font-semibold text-white disabled:opacity-50">{{ follow.processing ? 'در حال ذخیره…' : 'ذخیره تنظیمات پیگیری' }}</button>
+                <span v-if="follow.recentlySuccessful" role="status" class="mx-3 text-sm text-green-700">ذخیره شد</span>
+            </form>
             <form v-show="tab === 'caller'" class="space-y-6 rounded-2xl border bg-white p-6" @submit.prevent="callerDisplay.post(route('telephony.caller-display.save'), { preserveScroll: true })">
                 <header><h3 class="font-bold">قالب نام نمایشی تماس‌گیرنده</h3><p class="mt-2 text-sm leading-7 text-slate-600">نام مخاطب از دفتر تلفن و با این قالب ساخته و همراه شماره به داخلی ارسال می‌شود. اگر شماره در دفتر تلفن نباشد، «ثبت نشده» نمایش داده می‌شود. انتخاب‌های این تب با جابه‌جایی بین تب‌ها حفظ می‌شوند.</p></header>
                 <label class="block text-sm font-semibold">نام نمایشی<input v-model="callerDisplay.template" maxlength="180" required class="mt-3 min-h-12 w-full rounded-xl border-slate-300" /></label>

@@ -1473,3 +1473,7 @@ Windows MTProto workers inherit process-local SystemRoot and use the parent PHP 
 ## Telegram Windows IPC
 
 TelegramApi supplies SystemRoot and a System32 PATH for the nested MadelineProto proc_open call.
+
+## Telegram local proxy and unrouted calls
+
+telephony_call_followers captures per-record access in the completion transaction. Telegram Bot API uses curl socks5h on loopback only, with no direct fallback or Mozilla credentials.

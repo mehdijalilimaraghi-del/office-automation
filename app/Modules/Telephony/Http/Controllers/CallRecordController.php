@@ -55,7 +55,7 @@ class CallRecordController
         ];
         $records = $query->orderByDesc('started_at')->orderByDesc('id')->paginate(25)->withQueryString();
         $audioIds = $access->scope(CallRecord::query()->whereIn('id', $records->pluck('id'))->whereNotNull('voicemail_path'), $request->user(), true)->pluck('id')->all();
-        $records->getCollection()->load('participants');
+        $records->getCollection()->load(['participants', 'followers' => fn ($q) => $q->wherePivot('responsible', true)->select('users.id', 'users.name')]);
         $crm=app(\App\Modules\Intelligence\Services\CrmCalls::class)->projection($request->user(),$records->getCollection());
         $taskLinks=app(\App\Modules\Intelligence\Services\CrmCalls::class)->enabled()?\App\Modules\Intelligence\Models\CrmCallLink::whereIn('call_id',$records->pluck('id'))->get()->keyBy('call_id'):collect();
         $linkedTasks=\App\Modules\Tasks\Models\Task::whereIn('id',$taskLinks->pluck('task_id')->filter()->all())->get()->filter(fn($task)=>\Illuminate\Support\Facades\Gate::forUser($request->user())->allows('view',$task))->keyBy('id');
@@ -65,6 +65,7 @@ class CallRecordController
             'can_link_task'=>$canLinkTask,
             'customer'=>$crm[$record->id]??null,
             'id' => $record->id, 'direction' => $record->direction, 'result' => $record->result,
+            'follow_up_name' => $record->followers->first()?->name,
             'source_extension' => $record->source_extension, 'target_extension' => $record->target_extension,
             'caller_number' => $record->caller_number, 'dialed_number' => $record->dialed_number,
             'caller_display_number' => app(\App\Core\ExternalParties\Services\PhoneIdentityService::class)->displayNumber($record->caller_number),

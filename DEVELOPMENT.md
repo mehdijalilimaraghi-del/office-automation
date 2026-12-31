@@ -1382,3 +1382,7 @@ Test Amp IPC from a Laravel web child with sockets enabled. CLI-only probes did 
 ## Telegram Windows IPC
 
 Reproduce Windows IPC under web PHP using a Symfony child launching PHP -v via string proc_open. ComSpec alone is insufficient.
+
+## Telegram local proxy and unrouted calls
+
+Start a separately authenticated local SOCKS5 bridge on the application host (default 1080). Test in Telegram settings. Verify replay, assignment visibility and notification independence in CallHistoryTest.

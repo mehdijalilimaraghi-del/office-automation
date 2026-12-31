@@ -42,6 +42,7 @@ final class TelephonyAccessService
         return $this->administers($user) || app(PhonebookAccessService::class)->mayManage($user) || $this->departmentIds($user) !== []
             || Extension::query()->where('owner_type', 'user')->where('user_id', $user->id)->where('is_active', true)->exists()
             || CallRecord::query()->where('source_user_id', $user->id)->orWhere('target_user_id', $user->id)
+                ->orWhereHas('followers', fn ($query) => $query->whereKey($user->id))
                 ->orWhereHas('participants', fn ($query) => $query->where('user_id', $user->id))->exists()
             || app(FaxAccessService::class)->mayRead($user);
     }
@@ -58,6 +59,7 @@ final class TelephonyAccessService
 
         return $query->where(function (Builder $query) use ($user, $departments, $mailboxOnly): void {
             $query->where('target_user_id', $user->id)->orWhereIn('target_department_id', $departments);
+            $query->orWhereHas('followers', fn ($query) => $query->whereKey($user->id));
             if (! $mailboxOnly) {
                 $query->orWhere('source_user_id', $user->id)->orWhereIn('source_department_id', $departments)
                     ->orWhereHas('participants', fn ($query) => $query->where('user_id', $user->id)->orWhereIn('department_id', $departments));

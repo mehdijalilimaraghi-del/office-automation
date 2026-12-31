@@ -54,7 +54,8 @@ class TelegramApi
     public function request(string $token, string $method, array $parameters = []): array
     {
         $configuration = $this->configuration ?? TelegramBot::query()->find(1)?->transport_config ?? [];
-        if (! self::usesProxy($configuration)) {
+        $local = self::usesProxy($configuration) && ($configuration['proxy_type'] ?? '') === 'firefox';
+        if (! self::usesProxy($configuration) || $local) {
             if ($this->configuration === null) {
                 $current = TelegramBot::query()->find(1);
                 if (! $current?->enabled || ! hash_equals($current->token, $token)
@@ -62,7 +63,7 @@ class TelegramApi
                     throw new RuntimeException('telegram_transport_unconfirmed');
                 }
             }
-            return app(TelegramBotHttpApi::class)->request($token, $method, $parameters);
+            return app(TelegramBotHttpApi::class)->request($token, $method, $parameters, $local ? (int) ($configuration['local_port'] ?? 1080) : null);
         }
         if ($method === 'getWebhookInfo') {
             // Native MTProto receives updates independently of the HTTP Bot API webhook.

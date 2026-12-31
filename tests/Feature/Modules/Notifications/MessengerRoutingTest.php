@@ -320,6 +320,21 @@ class MessengerRoutingTest extends TestCase
         $this->assertSame(0, $bot->fresh()->update_offset);
     }
 
+    public function test_firefox_socks_transport_is_loopback_only_and_fails_closed(): void
+    {
+        Http::fake(function (HttpRequest $request, array $options) {
+            $this->assertSame('socks5h://127.0.0.1:1080', $options['proxy']);
+            $this->assertSame('', $options['curl'][CURLOPT_NOPROXY]);
+            return Http::response(['ok' => true, 'result' => ['username' => 'test_bot']]);
+        });
+        $config = ['use_proxy' => true, 'proxy_type' => 'firefox', 'local_port' => 1080];
+        $api = app(TelegramApi::class);
+        $this->assertTrue($api->usingConfiguration($config)->request('123:test', 'getMe')['ok']);
+        $config['local_port'] = 0;
+        $this->assertFalse($api->usingConfiguration($config)->request('123:test', 'getMe')['ok']);
+        Http::assertSentCount(1);
+    }
+
     public function test_proxy_test_requires_settings_permission_and_does_not_save_configuration(): void
     {
         $this->seed(\Database\Seeders\CorePermissionSeeder::class);
@@ -341,6 +356,12 @@ class MessengerRoutingTest extends TestCase
         $this->actingAs($user)->postJson(route('telegram.settings.test-proxy'), $payload)->assertForbidden();
         $this->actingAs($admin)->postJson(route('telegram.settings.test-proxy'), $payload)->assertOk()->assertJsonPath('ok', true);
         $this->assertTrue($api->seen['use_proxy']);
+        $local = ['bot_token' => '123:TestToken', 'proxy_type' => 'firefox', 'local_port' => 1080];
+        $this->postJson(route('telegram.settings.test-proxy'), $local)->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame('firefox', $api->seen['proxy_type']);
+        $this->assertSame(1080, $api->seen['local_port']);
+        $local['local_port'] = 80;
+        $this->postJson(route('telegram.settings.test-proxy'), $local)->assertJsonValidationErrors('local_port');
         $this->assertDatabaseCount('telegram_bots', 0);
     }
 

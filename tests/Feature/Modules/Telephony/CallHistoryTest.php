@@ -145,6 +145,28 @@ class CallHistoryTest extends TestCase
         $this->getJson(route('telephony.calls.index', ['result' => 'unknown-result']))->assertUnprocessable();
     }
 
+    public function test_unrouted_follow_up_is_scoped_and_idempotent(): void
+    {
+        $owner = $this->user();
+        $recipient = $this->user();
+        $other = $this->user();
+        $this->extension($other);
+        $revision = $this->revision();
+        $settings = ['owner' => $owner->id, 'recipients' => [$recipient->id]];
+        $this->actingAs($other)->postJson(route('telephony.follow-up.save'), $settings)->assertForbidden();
+        $this->actingAs($this->administrator())->post(route('telephony.follow-up.save'), $settings)->assertRedirect();
+        $data = $this->data($revision, ['result' => 'abandoned', 'target_extension' => null, 'connected_seconds' => 0]);
+        $this->completion($data)->assertOk();
+        $this->completion($data)->assertOk();
+        Notification::assertSentToTimes($recipient, \App\Modules\Notifications\Notifications\MissedCallNotification::class, 1);
+        Notification::assertNotSentTo($owner, \App\Modules\Notifications\Notifications\MissedCallNotification::class);
+        foreach ([$owner, $recipient] as $user) {
+            $this->actingAs($user)->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)->where('records.data.0.follow_up_name', $owner->name));
+        }
+        $this->actingAs($other)->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+    }
+
     private function user(): User
     {
         return User::factory()->create(['status' => 'active']);

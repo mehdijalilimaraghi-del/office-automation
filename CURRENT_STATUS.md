@@ -3280,3 +3280,7 @@ Reproduced Winsock 10106 and temp path failure after Laravel bootstrap. IPC prob
 ## Telegram Windows IPC
 
 Nested PHP launch verified on local web runtime. Live MTProto proxy remains unverified.
+
+## Telegram local proxy and unrouted calls
+
+Local SQL migration applied. Real Firefox account, notification delivery and physical after-hours acceptance remain pending.

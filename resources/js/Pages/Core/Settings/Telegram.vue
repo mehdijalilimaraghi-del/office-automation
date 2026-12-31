@@ -7,15 +7,15 @@ import axios from 'axios';
 import { ref, watch } from 'vue';
 
 const props = defineProps<{ bot: { enabled: boolean; has_token: boolean; username: string | null; api_id: number | null; has_api_hash: boolean;
-    use_proxy: boolean; proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
+    proxy_type: 'mtproto' | 'firefox'; local_port: number; use_proxy: boolean; proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
     missingExtensions: string[] } }>();
 const form = useForm({ bot_token: '', enabled: props.bot.enabled, api_id: props.bot.api_id ?? '', api_hash: '',
-    use_proxy: props.bot.use_proxy, proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
+    proxy_type: props.bot.proxy_type, local_port: props.bot.local_port, use_proxy: props.bot.use_proxy, proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
 const testingProxy = ref(false);
 const proxyFeedback = ref('');
 const proxyValid = ref(false);
 let draftRevision = 0;
-watch(() => [form.bot_token, form.use_proxy, form.api_id, form.api_hash, form.proxy_host, form.proxy_port, form.proxy_secret], () => {
+watch(() => [form.bot_token, form.use_proxy, form.proxy_type, form.local_port, form.api_id, form.api_hash, form.proxy_host, form.proxy_port, form.proxy_secret], () => {
     draftRevision++;
     proxyFeedback.value = '';
 });
@@ -50,7 +50,7 @@ const deleteBot = () => {
     router.delete(route('telegram.settings.destroy'), {
         preserveScroll: true,
         onSuccess: () => {
-            Object.assign(form, { bot_token: '', enabled: false, api_id: '', api_hash: '', use_proxy: false, proxy_host: '', proxy_port: 443, proxy_secret: '' });
+            Object.assign(form, { bot_token: '', enabled: false, proxy_type: 'mtproto', local_port: 1080, api_id: '', api_hash: '', use_proxy: false, proxy_host: '', proxy_port: 443, proxy_secret: '' });
             form.clearErrors();
             confirmDelete.value = false;
         },
@@ -59,7 +59,7 @@ const deleteBot = () => {
     });
 };
 const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', api_id: 'شناسه API', api_hash: 'API Hash',
-    proxy_host: 'سرور پروکسی', proxy_port: 'پورت پروکسی', proxy_secret: 'Secret پروکسی' };
+    local_port: 'پورت محلی', proxy_host: 'سرور پروکسی', proxy_port: 'پورت پروکسی', proxy_secret: 'Secret پروکسی' };
 </script>
 
 <template>
@@ -70,7 +70,7 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                 <header>
                     <p class="text-xs font-semibold text-teal-700">تنظیمات سامانه</p>
                     <h1 class="mt-2 text-2xl font-bold text-slate-900">اتصال تلگرام</h1>
-                    <p class="mt-2 text-sm leading-7 text-slate-600">ابتدا توکن ربات را ثبت کنید. در صورت نیاز، مسیر MTProto را جداگانه آزمایش و فعال کنید.</p>
+                    <p class="mt-2 text-sm leading-7 text-slate-600">ابتدا توکن ربات را ثبت کنید. در صورت نیاز، مسیر پروکسی را جداگانه آزمایش و فعال کنید.</p>
                 </header>
                 <form class="space-y-5" @submit.prevent="save">
                     <div class="grid gap-4">
@@ -81,10 +81,20 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                     </div>
                     <p class="text-xs leading-6 text-slate-600">توکن را از BotFather دریافت کنید. {{ bot.has_token ? 'توکن ذخیره شده است؛ برای حفظ آن، فیلد را خالی بگذارید.' : 'هنوز توکنی ذخیره نشده است.' }} اتصال مستقیم از HTTPS استفاده می‌کند و به fileinfo نیاز ندارد.</p>
                     <fieldset class="space-y-3 rounded-2xl border border-slate-200 p-4">
-                        <legend class="px-2 text-sm font-bold">پروکسی MTProto</legend>
+                        <legend class="px-2 text-sm font-bold">مسیر اتصال تلگرام</legend>
                         <label class="flex items-center gap-2 text-sm font-semibold"><input v-model="form.use_proxy" type="checkbox" class="accent-teal-700" /> استفاده از پروکسی</label>
                         <p v-if="!form.use_proxy" class="text-xs leading-6 text-slate-600">مسیر فعلی فرم اتصال مستقیم است. برای اعمال آن، تنظیمات را ذخیره کنید.</p>
                         <template v-if="form.use_proxy">
+                        <fieldset class="flex flex-wrap gap-4 text-sm">
+                            <legend class="mb-3 font-semibold">نوع اتصال</legend>
+                            <label><input type="radio" v-model="form.proxy_type" value="mtproto" /> پروکسی تلگرام (MTProto)</label>
+                            <label><input type="radio" v-model="form.proxy_type" value="firefox" /> فایرفاکس یا SOCKS5 محلی</label>
+                        </fieldset>
+                        <div v-if="form.proxy_type === 'firefox'" class="space-y-3 rounded-xl bg-slate-50 p-4 text-sm leading-7">
+                            <p>روی کامپیوتر اجرای اتوماسیون، ابزار غیررسمی ffvpn یا یک پروکسی SOCKS5 را روی <bdi dir="ltr">127.0.0.1</bdi> اجرا کنید. اطلاعات حساب فایرفاکس را در اتوماسیون وارد نکنید. با توقف پروکسی، ارتباط تلگرام متوقف می‌شود.</p>
+                            <label class="block font-semibold">پورت محلی<input v-model="form.local_port" type="number" required min="1024" max="65535" dir="ltr" class="mt-2 block w-full max-w-48 rounded-xl border-slate-300" /></label>
+                        </div>
+                        <template v-else>
                         <p v-if="bot.missingExtensions.length" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900">افزونه‌های PHP موردنیاز پروکسی فعال نیستند. <span dir="ltr">{{ bot.missingExtensions.join(', ') }}</span> آن‌ها را در فایل php.ini مورد استفاده وب فعال کنید و استخر برنامه IIS یا پردازش PHP را بازراه‌اندازی کنید.</p>
                         <div class="grid gap-4 sm:grid-cols-2">
                         <label class="text-sm font-semibold">شناسه API
@@ -107,6 +117,7 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                         </div>
                         <p class="text-xs leading-6 text-slate-600">در لینک پروکسی تلگرام، مقدار بعد از <b dir="ltr">secret=</b> را بدون تغییر حروف وارد کنید. قالب Base64 و هگزادسیمال پذیرفته می‌شود.</p>
                         <p class="text-xs leading-6 text-slate-600">مشخصات API را از my.telegram.org دریافت کنید. با خالی گذاشتن فیلدهای محرمانه، مقدار ذخیره‌شده حفظ می‌شود. آزمون، اتصال ربات از مسیر پروکسی را بررسی می‌کند و تنظیمات را ذخیره نمی‌کند.</p>
+                        </template>
                         <Button type="button" variant="outline" :disabled="testingProxy || form.processing" @click="testProxy">{{ testingProxy ? 'در حال آزمون…' : 'تست پروکسی' }}</Button>
                         <p v-if="proxyFeedback" role="status" class="text-sm" :class="proxyValid ? 'text-emerald-700' : 'text-red-700'">{{ proxyFeedback }}</p>
                         </template>

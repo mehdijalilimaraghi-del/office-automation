@@ -110,7 +110,9 @@ final class CallCompletionService
                 if ($participants !== []) {
                     $record->participants()->createMany($participants);
                 }
-                if ($path || ($record->result === 'missed' && in_array($record->direction, ['incoming', 'internal'], true))) {
+                if ($record->direction === 'incoming' && ! $record->target_extension && ! $path && $participants === []) {
+                    app(UnroutedCalls::class)->assign($record);
+                } elseif ($path || ($record->result === 'missed' && in_array($record->direction, ['incoming', 'internal'], true))) {
                     $this->notifyMailbox($record);
                 }
 

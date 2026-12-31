@@ -25,6 +25,7 @@ final class TelegramController extends Controller
             'missingExtensions' => TelegramRuntimeRequirements::missingExtensions(),
             'enabled' => (bool) $bot?->enabled, 'username' => $bot?->username,
             'has_token' => $bot !== null && $bot->token !== '',
+            'proxy_type' => $config['proxy_type'] ?? 'mtproto', 'local_port' => $config['local_port'] ?? 1080,
             'use_proxy' => TelegramApi::usesProxy($config),
             'api_id' => $config['api_id'] ?? null, 'has_api_hash' => ! empty($config['api_hash']),
             'proxy_host' => $config['proxy_host'] ?? '', 'proxy_port' => $config['proxy_port'] ?? 443,
@@ -43,9 +44,12 @@ final class TelegramController extends Controller
 
     private function connectionData(Request $request, TelegramConnections $connections, bool $testProxy = false): array
     {
-        $proxyRequested = $testProxy || ($request->has('use_proxy')
+        $useProxy = $testProxy || ($request->has('use_proxy')
             ? $request->boolean('use_proxy') : $request->filled('proxy_host'));
+        $proxyRequested = $useProxy && $request->input('proxy_type') !== 'firefox';
         $data = $request->validate([
+            'proxy_type' => ['sometimes', 'in:mtproto,firefox'],
+            'local_port' => $useProxy && ! $proxyRequested ? ['required','integer','between:1024,65535'] : ['exclude'],
             'bot_token' => ['nullable', 'string', 'max:256', 'regex:/\A[0-9]+:[A-Za-z0-9_-]+\z/'],
             'use_proxy' => ['sometimes', 'boolean'],
             'api_id' => $proxyRequested ? ['nullable', 'integer', 'min:1', 'max:2147483647'] : ['exclude'],
@@ -56,11 +60,15 @@ final class TelegramController extends Controller
         ]);
         $bot = $connections->bot();
         $old = $bot?->transport_config ?? [];
-        $useProxy = $proxyRequested;
         $config = ['use_proxy' => $useProxy, 'api_id' => isset($data['api_id']) ? (int) $data['api_id'] : ($old['api_id'] ?? null),
             'api_hash' => ($data['api_hash'] ?? '') ?: ($old['api_hash'] ?? ''),
             'proxy_host' => $data['proxy_host'] ?? ($old['proxy_host'] ?? ''), 'proxy_port' => (int) ($data['proxy_port'] ?? $old['proxy_port'] ?? 443),
             'proxy_secret' => ($data['proxy_secret'] ?? '') ?: ($old['proxy_secret'] ?? '')];
+        if (($data['proxy_type'] ?? 'mtproto') === 'firefox') {
+            $config['proxy_type'] = 'firefox';
+            $config['local_port'] = (int) ($data['local_port'] ?? $old['local_port'] ?? 1080);
+            return [$data['bot_token'] ?? null, $config, $bot];
+        }
         if ($useProxy) {
             if (! $config['api_id']) { throw ValidationException::withMessages(['api_id' => 'شناسه API تلگرام را برای پروکسی وارد کنید.']); }
             if (! $config['api_hash']) { throw ValidationException::withMessages(['api_hash' => 'API Hash تلگرام را برای پروکسی وارد کنید.']); }
@@ -92,6 +100,9 @@ final class TelegramController extends Controller
             'api_credentials_invalid' => 'شناسه یا API Hash تلگرام معتبر نیست.',
             'runtime_missing_extensions' => 'افزونه‌های لازم PHP فعال نیستند.',
             'config_timeout' => 'پاسخ اولیه تلگرام از مسیر پروکسی در مهلت مقرر دریافت نشد.',
+            'network_failed' => ($config['proxy_type'] ?? '') === 'firefox'
+                ? 'ارتباط از پروکسی محلی برقرار نشد. اجرای ابزار، پورت، اتصال حساب و دسترسی آن به تلگرام را بررسی کنید.'
+                : 'ارتباط از پروکسی تلگرام برقرار نشد.',
             default => 'اتصال از مسیر پروکسی تأیید نشد. تنظیمات و دسترسی شبکه سرور را بررسی کنید.',
         };
         if (is_array($result['missing_extensions'] ?? null)) {

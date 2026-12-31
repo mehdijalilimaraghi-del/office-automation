@@ -2057,3 +2057,7 @@ Verify live Telegram proxy login after Windows IPC repair.
 ## Telegram Windows IPC
 
 Verify Telegram proxy getMe with configured credentials after Windows IPC fix.
+
+## Telegram local proxy and unrouted calls
+
+Verify Telegram getMe via local SOCKS5, then after-hours call visibility with designated users.

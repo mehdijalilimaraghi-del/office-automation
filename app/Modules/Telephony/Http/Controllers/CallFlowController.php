@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Telephony\Http\Controllers;
 
 use App\Core\Settings\Services\SystemSettingsService;
+use App\Models\User;
+use App\Modules\Telephony\Services\UnroutedCalls;
 use App\Modules\Telephony\Models\Extension;
 use App\Modules\Telephony\Services\CallFlowService;
 use App\Modules\Telephony\Services\PbxConfigurationService;
@@ -22,13 +24,37 @@ class CallFlowController
 {
     public function index(CallFlowService $service): Response
     {
+        $staff = User::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']);
+        $follow = app(UnroutedCalls::class)->settings();
+        $ids = $staff->modelKeys();
         return Inertia::render('Telephony/Scenarios', [
             'flow' => $service->settings(), 'audioRoles' => array_keys($service->audio()),
             'businessTimezone' => config('telephony.timezone'),
+            'followUp' => [
+                'owner' => in_array($follow['owner'], $ids, true) ? $follow['owner'] : null,
+                'recipients' => array_values(array_intersect($follow['recipients'], $ids)),
+            ],
+            'staff' => $staff->map->only(['id', 'name']),
             'callerDisplayTemplate' => app(\App\Modules\Telephony\Services\CallerDisplayService::class)->template(),
             'extensions' => Extension::query()->where('is_active', true)->orderBy('number')->get(['number', 'label']),
             'fax' => app(FaxConfigurationService::class)->settings(),
         ]);
+    }
+
+    public function saveFollowUp(Request $request, SystemSettingsService $settings): RedirectResponse
+    {
+        $active = Rule::exists('users', 'id')->where('status', 'active');
+        $data = $request->validate([
+            'owner' => ['present', 'nullable', 'integer', $active],
+            'recipients' => ['present', 'array', 'max:300'],
+            'recipients.*' => ['integer', 'distinct', $active],
+        ], ['exists' => 'فقط کاربران فعال را انتخاب کنید.']);
+        $settings->set([UnroutedCalls::KEY => json_encode([
+            'owner' => $data['owner'] ? (int) $data['owner'] : null,
+            'recipients' => array_values(array_map('intval', $data['recipients'])),
+        ], JSON_THROW_ON_ERROR)]);
+
+        return back()->with('success', 'تنظیمات پیگیری تماس‌های بدون داخلی ذخیره شد.');
     }
 
     public function saveCallerDisplay(Request $request, \App\Modules\Telephony\Services\CallerDisplayService $service): RedirectResponse

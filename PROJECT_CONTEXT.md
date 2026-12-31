@@ -2679,3 +2679,7 @@ Development PHP now loads sockets for Telegram IPC.
 ## Telegram Windows IPC
 
 Telegram IPC uses a worker-only Windows PATH without changing machine settings.
+
+## Telegram local proxy and unrouted calls
+
+Telephony managers choose a follow-up owner and independent recipients for future incoming calls without an extension, including closed hours. Selection grants access to that call.
