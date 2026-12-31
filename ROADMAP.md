@@ -2021,3 +2021,5 @@ Verify dashboard response time on the development machine after request-local qu
 Verify actual bot authorization and Telegram MTProto connectivity using the configured proxy on the target host.
 
 Verify the new pairing check and test-message delivery with a real connected account for each enabled messenger.
+
+Verify Telegram connectivity through the configured MTProxy on the target host.

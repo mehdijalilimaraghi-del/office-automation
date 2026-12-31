@@ -49,6 +49,7 @@ const save = () => form.put(route('telegram.settings.update'), { preserveScroll:
                                 <input v-model="form.proxy_secret" type="password" autocomplete="new-password" dir="ltr" class="mt-2 block w-full rounded-xl border border-slate-300 px-3 py-2" />
                             </label>
                         </div>
+                        <p class="text-xs leading-6 text-slate-600">در لینک پروکسی تلگرام، مقدار بعد از <b dir="ltr">secret=</b> را بدون تغییر حروف وارد کنید. قالب Base64 و هگزادسیمال پذیرفته می‌شود.</p>
                         <p class="text-xs leading-6 text-slate-600">برای اتصال مستقیم، آدرس پروکسی را خالی کنید. با خالی گذاشتن Secret، مقدار قبلی حفظ می‌شود.</p>
                     </fieldset>
                     <p v-for="(error, field) in form.errors" :key="field" role="alert" class="text-sm text-red-700">{{ field }} · {{ error }}</p>

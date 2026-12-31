@@ -2070,3 +2070,5 @@ RequestMemo and RequestSchema reuse read-only checks within a routed safe HTTP r
 On Windows, messenger HTTPS uses the native trusted CA store when supported. Keep TLS verification enabled and never expose tokens in diagnostics.
 
 Users can explicitly check messenger pairing and send a test message only to their own active linked account.
+
+Telegram MTProxy secrets accept hex and Base64 URL-safe link values and are normalized before encrypted storage.

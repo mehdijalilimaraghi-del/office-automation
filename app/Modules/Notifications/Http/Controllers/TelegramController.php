@@ -6,6 +6,7 @@ namespace App\Modules\Notifications\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Notifications\Services\TelegramConnections;
+use App\Modules\Notifications\Services\TelegramProxySecret;
 use App\Modules\Notifications\Services\MessengerRouting;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +37,7 @@ final class TelegramController extends Controller
             'api_hash' => ['nullable', 'string', 'regex:/\A[a-fA-F0-9]{32}\z/'],
             'proxy_host' => ['nullable', 'string', 'max:253', 'regex:/\A[a-zA-Z0-9.:-]+\z/'],
             'proxy_port' => ['required', 'integer', 'between:1,65535'],
-            'proxy_secret' => ['nullable', 'string', 'max:600', 'regex:/\A[a-fA-F0-9]+\z/'],
+            'proxy_secret' => ['nullable', 'string', 'max:600'],
         ]);
         $old = $connections->bot()?->transport_config ?? [];
         $config = ['api_id' => (int) $data['api_id'], 'api_hash' => ($data['api_hash'] ?? '') ?: ($old['api_hash'] ?? ''),
@@ -44,10 +45,11 @@ final class TelegramController extends Controller
             'proxy_secret' => ($data['proxy_secret'] ?? '') ?: ($old['proxy_secret'] ?? '')];
         if (! $config['api_hash']) { throw ValidationException::withMessages(['api_hash' => 'API Hash تلگرام را وارد کنید.']); }
         if ($config['proxy_host']) {
-            $secret = strtolower($config['proxy_secret']);
-            $valid = strlen($secret) === 32 || (strlen($secret) === 34 && str_starts_with($secret, 'dd'))
-                || (strlen($secret) > 34 && strlen($secret) % 2 === 0 && str_starts_with($secret, 'ee'));
-            if (! $valid) { throw ValidationException::withMessages(['proxy_secret' => 'Secret پروکسی MTProto معتبر نیست.']); }
+            $secret = TelegramProxySecret::normalize($config['proxy_secret']);
+            if ($secret === null) {
+                throw ValidationException::withMessages(['proxy_secret' => 'کد پروکسی معتبر نیست. مقدار Secret از لینک پروکسی یا کد هگزادسیمال را وارد کنید.']);
+            }
+            $config['proxy_secret'] = $secret;
         } else { $config['proxy_secret'] = ''; }
         $connections->configure($data['bot_token'] ?? null, (bool) $data['enabled'], $config);
         return back()->with('success', 'تنظیمات تلگرام ذخیره شد.');

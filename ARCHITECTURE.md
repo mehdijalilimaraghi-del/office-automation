@@ -1437,3 +1437,5 @@ Shared RequestMemo stores read-only results on the current HTTP request. Request
 Messenger HTTP requests use Windows native CA trust where supported. The Telegram subprocess uses the running PHP installation's CLI executable.
 
 MessengerUserController checks pairing through the existing poller and sends explicit user-requested tests through MessengerConnections.
+
+TelegramProxySecret validates the supported MadelineProto secret formats and produces canonical hex for transport configuration.

@@ -2643,3 +2643,5 @@ Read-only page rendering reuses identical permission and module readiness checks
 Messenger setup reports certificate, executable and network failures without exposing credentials.
 
 The notifications page provides pairing status feedback and an explicit test message for each connected messenger account.
+
+Telegram proxy settings accept the secret value from a proxy link in Base64 or hex format.

@@ -13,6 +13,7 @@ use App\Modules\Notifications\Services\BaleDelivery;
 use App\Modules\Notifications\Services\MessengerRouting;
 use App\Modules\Notifications\Services\TelegramApi;
 use App\Modules\Notifications\Services\TelegramConnections;
+use App\Modules\Notifications\Services\TelegramProxySecret;
 use App\Modules\Notifications\Services\TelegramDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -162,6 +163,15 @@ class MessengerRoutingTest extends TestCase
         $raw = DB::table('telegram_bots')->value('transport_config');
         $this->assertStringNotContainsString($payload['api_hash'], $raw);
         $this->assertStringNotContainsString($payload['proxy_secret'], $raw);
+        $key = str_repeat("\xfb\xff", 8);
+        foreach ([$key, "\xdd".$key, "\xee".$key.'example.org'] as $bytes) {
+            $encoded = rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+            $this->assertSame(bin2hex($bytes), TelegramProxySecret::normalize($encoded));
+            $payload['proxy_secret'] = $encoded;
+            $this->put(route('telegram.settings.update'), $payload)->assertSessionHasNoErrors();
+            $this->assertSame(bin2hex($bytes), TelegramBot::findOrFail(1)->transport_config['proxy_secret']);
+        }
+        $this->assertNull(TelegramProxySecret::normalize('not-a-valid-proxy-secret'));
         $payload['proxy_secret'] = 'bad';
         $this->put(route('telegram.settings.update'), $payload)->assertSessionHasErrors('proxy_secret');
         $this->actingAs(User::factory()->create())->get(route('telegram.settings.edit'))->assertForbidden();

@@ -1346,3 +1346,5 @@ Run `DashboardTest` and authorization regression tests after changing request me
 For messenger connection errors, check PHP's curl support, trusted certificate chain, network access and the CLI executable beside php-cgi. Never disable TLS verification or print bot tokens. A public endpoint response verifies transport only.
 
 Run MessengerRoutingTest after pairing or test-message changes. Test sends must target the signed-in user's current bot link and must not retry automatically when delivery is uncertain.
+
+Use synthetic MTProxy secrets for format tests. Preserve case in Base64 values and never log proxy secrets.

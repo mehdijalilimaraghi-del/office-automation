@@ -3234,3 +3234,5 @@ The full local SQL Server suite passed 842 tests and 6624 assertions, and the fr
 Windows Bale TLS verification succeeds with native CA trust on the development machine. Telegram CLI executable resolution is corrected; real bot authorization and MTProxy acceptance remain unverified.
 
 Pairing checks now display feedback and can process pending bot updates immediately. Connected users can request a test message; real provider delivery remains subject to live acceptance.
+
+MTProxy secret validation now accepts Base64 and URL-safe Base64 alongside hex. Live proxy connectivity remains unverified.
