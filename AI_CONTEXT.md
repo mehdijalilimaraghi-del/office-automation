@@ -2090,3 +2090,7 @@ TG3 checks the required MadelineProto extensions in the actual CLI worker before
 ## Telegram HTTPS and optional MTProto
 
 Telegram defaults to the official HTTPS Bot API. MTProto is an explicit optional transport, with an independent test of the draft settings.
+
+## Telegram token controls
+
+Telegram token deletion visibility follows the presence of a stored token, independent of the bot username.

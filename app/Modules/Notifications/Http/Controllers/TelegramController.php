@@ -24,6 +24,7 @@ final class TelegramController extends Controller
         return Inertia::render('Core/Settings/Telegram', ['bot' => [
             'missingExtensions' => TelegramRuntimeRequirements::missingExtensions(),
             'enabled' => (bool) $bot?->enabled, 'username' => $bot?->username,
+            'has_token' => $bot !== null && $bot->token !== '',
             'use_proxy' => TelegramApi::usesProxy($config),
             'api_id' => $config['api_id'] ?? null, 'has_api_hash' => ! empty($config['api_hash']),
             'proxy_host' => $config['proxy_host'] ?? '', 'proxy_port' => $config['proxy_port'] ?? 443,

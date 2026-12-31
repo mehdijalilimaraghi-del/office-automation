@@ -3262,3 +3262,9 @@ Verification: 849 SQL Server tests and 6676 assertions passed. The frontend buil
 Direct Telegram HTTPS connection, optional MTProto selection and a permission-protected proxy test are implemented. The direct path does not require the MadelineProto fileinfo extension. Real Telegram and target-host connectivity remain unverified.
 
 Verification: 852 SQL Server tests and 6691 assertions passed. The Vue type check and Vite build passed, as did PHP syntax checks and Graphify refresh. No live Telegram request or target-host acceptance was performed.
+
+## Telegram token controls
+
+Telegram settings now expose deletion for a stored token and clearing an unsaved input. MTProto missing-extension feedback explains how to switch to direct HTTPS. Target-host verification remains pending.
+
+Verification: 852 SQL Server tests and 6714 assertions passed. Vue type checking, Vite build and Graphify refresh passed. Target-host behavior remains unverified.

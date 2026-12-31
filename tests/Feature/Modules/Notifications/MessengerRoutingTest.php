@@ -163,7 +163,7 @@ class MessengerRoutingTest extends TestCase
         $role->permissions()->attach(\App\Core\Permissions\Models\Permission::query()->where('code', 'settings.manage')->firstOrFail()->id, ['scope' => 'organization']);
         $admin->roles()->attach($role);
         $config = ['api_id' => 123, 'api_hash' => str_repeat('a', 32)];
-        TelegramBot::create(['id' => 1, 'token' => '123:DeleteTest', 'username' => 'TestBot', 'revision' => 1, 'enabled' => true, 'transport_config' => $config]);
+        TelegramBot::create(['id' => 1, 'token' => '123:DeleteTest', 'username' => '', 'revision' => 1, 'enabled' => true, 'transport_config' => $config]);
         BaleBot::create(['id' => 1, 'token' => '123:OtherTest', 'username' => 'OtherBot', 'revision' => 1, 'enabled' => true]);
         $this->connect($user, 'telegram');
         $codeUser = User::factory()->create();
@@ -175,6 +175,9 @@ class MessengerRoutingTest extends TestCase
         }
         $this->actingAs($user)->delete(route('telegram.settings.destroy'))->assertForbidden();
         $this->assertDatabaseHas('telegram_bots', ['id' => 1]);
+        $this->actingAs($admin)->get(route('telegram.settings.edit'))->assertInertia(
+            fn (\Inertia\Testing\AssertableInertia $page) => $page->where('bot.has_token', true)->where('bot.username', '')->missing('bot.token')
+        );
 
         $originalStorage = $this->app->storagePath();
         $temporary = sys_get_temp_dir().DIRECTORY_SEPARATOR.'oa-telegram-delete-'.bin2hex(random_bytes(12));
@@ -191,6 +194,9 @@ class MessengerRoutingTest extends TestCase
             if (is_dir($temporary)) { \Illuminate\Support\Facades\File::deleteDirectory($temporary); }
         }
         $this->assertDatabaseCount('telegram_bots', 0);
+        $this->actingAs($admin)->get(route('telegram.settings.edit'))->assertInertia(
+            fn (\Inertia\Testing\AssertableInertia $page) => $page->where('bot.has_token', false)
+        );
         $this->assertDatabaseCount('telegram_links', 0);
         $this->assertDatabaseCount('telegram_pairing_codes', 0);
         $this->assertDatabaseHas('telegram_deliveries', ['status' => 'skipped', 'error_code' => 'bot_removed']);

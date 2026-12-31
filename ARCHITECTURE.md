@@ -1457,3 +1457,7 @@ The CLI worker uses the loaded web php.ini when readable and checks the installe
 ## Telegram HTTPS and optional MTProto
 
 TelegramApi routes direct requests to the official HTTPS Bot API and optional proxy requests to the isolated MTProto worker. Transport changes reset the polling cursor and stale poll results cannot overwrite the new cursor. Credentials remain encrypted.
+
+## Telegram token controls
+
+Telegram settings expose only a boolean indicating stored token presence. The existing permission-protected deletion endpoint removes the bot configuration and links, retaining notification history.

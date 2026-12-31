@@ -6,7 +6,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ref, watch } from 'vue';
 
-const props = defineProps<{ bot: { enabled: boolean; username: string | null; api_id: number | null; has_api_hash: boolean;
+const props = defineProps<{ bot: { enabled: boolean; has_token: boolean; username: string | null; api_id: number | null; has_api_hash: boolean;
     use_proxy: boolean; proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
     missingExtensions: string[] } }>();
 const form = useForm({ bot_token: '', enabled: props.bot.enabled, api_id: props.bot.api_id ?? '', api_hash: '',
@@ -77,11 +77,13 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                         <label class="text-sm font-semibold">توکن ربات
                             <input v-model="form.bot_token" type="password" autocomplete="new-password" dir="ltr" class="mt-2 block w-full rounded-xl border border-slate-300 px-3 py-2" />
                         </label>
+                        <Button v-if="form.bot_token" type="button" variant="outline" class="justify-self-start" @click="form.bot_token = ''">پاک کردن توکن واردشده</Button>
                     </div>
-                    <p class="text-xs leading-6 text-slate-600">توکن را از BotFather دریافت کنید. برای حفظ توکن ذخیره‌شده، این فیلد را خالی بگذارید. اتصال عادی از HTTPS استفاده می‌کند.</p>
+                    <p class="text-xs leading-6 text-slate-600">توکن را از BotFather دریافت کنید. {{ bot.has_token ? 'توکن ذخیره شده است؛ برای حفظ آن، فیلد را خالی بگذارید.' : 'هنوز توکنی ذخیره نشده است.' }} اتصال مستقیم از HTTPS استفاده می‌کند و به fileinfo نیاز ندارد.</p>
                     <fieldset class="space-y-3 rounded-2xl border border-slate-200 p-4">
                         <legend class="px-2 text-sm font-bold">پروکسی MTProto</legend>
                         <label class="flex items-center gap-2 text-sm font-semibold"><input v-model="form.use_proxy" type="checkbox" class="accent-teal-700" /> استفاده از پروکسی</label>
+                        <p v-if="!form.use_proxy" class="text-xs leading-6 text-slate-600">مسیر فعلی فرم اتصال مستقیم است. برای اعمال آن، تنظیمات را ذخیره کنید.</p>
                         <template v-if="form.use_proxy">
                         <p v-if="bot.missingExtensions.length" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900">افزونه‌های PHP موردنیاز پروکسی فعال نیستند. <span dir="ltr">{{ bot.missingExtensions.join(', ') }}</span> آن‌ها را در فایل php.ini مورد استفاده وب فعال کنید و استخر برنامه IIS یا پردازش PHP را بازراه‌اندازی کنید.</p>
                         <div class="grid gap-4 sm:grid-cols-2">
@@ -112,17 +114,17 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                     <p v-for="(error, field) in form.errors" :key="field" role="alert" class="text-sm text-red-700">{{ fieldLabels[String(field)] ?? field }} · {{ error }}</p>
                     <label class="flex items-center gap-2 text-sm"><input v-model="form.enabled" type="checkbox" class="accent-teal-700" /> فعال‌سازی اتصال تلگرام</label>
                     <p v-if="bot.username" class="text-sm text-slate-600">ربات فعلی <b dir="ltr">@{{ bot.username }}</b></p>
-                    <p v-if="bot.lastError" role="status" class="text-sm text-amber-700">آخرین بررسی اتصال ناموفق بود. مشخصات پروکسی و دسترسی شبکه سرور را بررسی کنید.</p>
+                    <p v-if="bot.lastError" role="status" class="text-sm text-amber-700">آخرین بررسی اتصال ناموفق بود. مسیر اتصال انتخاب‌شده و دسترسی شبکه سرور را بررسی کنید.</p>
                     <div class="flex flex-wrap gap-3">
                         <Button type="submit" :disabled="form.processing">{{ form.processing ? 'در حال ذخیره…' : 'ذخیره تنظیمات تلگرام' }}</Button>
-                        <Button v-if="bot.username" type="button" variant="destructive" :disabled="form.processing" @click="deleteError = ''; confirmDelete = true">حذف تنظیمات ربات</Button>
+                        <Button type="button" variant="destructive" :disabled="form.processing || !bot.has_token" @click="deleteError = ''; confirmDelete = true">حذف توکن ذخیره‌شده</Button>
                     </div>
                 </form>
             </section>
             <Modal :show="confirmDelete" max-width="lg" :closeable="!deleting" @close="confirmDelete = false">
                 <div class="space-y-4 p-6" dir="rtl">
-                    <h2 class="text-lg font-bold text-slate-900">حذف تنظیمات ربات تلگرام</h2>
-                    <p class="text-sm leading-7 text-slate-600">توکن، مشخصات اتصال و پیوند حساب کاربران حذف می‌شوند. برای دریافت پیام، کاربران باید پس از ثبت ربات دوباره متصل شوند. سابقه اعلان‌ها حفظ می‌شود.</p>
+                    <h2 class="text-lg font-bold text-slate-900">حذف توکن ربات تلگرام</h2>
+                    <p class="text-sm leading-7 text-slate-600">توکن، تنظیمات اتصال و پیوند حساب کاربران حذف می‌شوند. برای دریافت پیام، کاربران باید پس از ثبت ربات دوباره متصل شوند. سابقه اعلان‌ها حفظ می‌شود.</p>
                     <p v-if="deleteError" role="alert" class="text-sm text-red-700">{{ deleteError }}</p>
                     <div class="flex gap-3">
                         <Button type="button" variant="destructive" :disabled="deleting" @click="deleteBot">{{ deleting ? 'در حال حذف…' : 'تأیید حذف' }}</Button>

@@ -2041,3 +2041,7 @@ After deploying TG3, verify the listed PHP extensions on the target host and ret
 ## Telegram HTTPS and optional MTProto
 
 On the target host, verify direct bot connection and user pairing. If using MTProto, verify the PHP worker extensions and run the proxy test before saving. Real provider acceptance remains pending.
+
+## Telegram token controls
+
+Verify token deletion visibility and direct versus proxy selection on the target host after deployment. Enable fileinfo in the web PHP runtime only if MTProto is required.

@@ -2663,3 +2663,7 @@ Telegram settings display missing required PHP extensions. The worker checks its
 ## Telegram HTTPS and optional MTProto
 
 Telegram settings allow direct bot connection with a token, or optional MTProto with API credentials and proxy details. The proxy test validates draft settings without saving them.
+
+## Telegram token controls
+
+The Telegram settings distinguish an unsaved token input from a stored token. Deleting the stored token also removes bot settings and account links after confirmation.

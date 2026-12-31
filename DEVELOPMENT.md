@@ -1366,3 +1366,7 @@ Verify the Telegram worker with PHP -n and synthetic input. Check that missing e
 ## Telegram HTTPS and optional MTProto
 
 Test both Telegram transports with synthetic responses, permissions, secret retention and cursor reset. The proxy test must not persist draft settings. Real Telegram connectivity and the target PHP worker remain separate acceptance checks.
+
+## Telegram token controls
+
+Test Telegram token presence without exposing its value, including a missing username, and verify deletion authorization and retained history.
