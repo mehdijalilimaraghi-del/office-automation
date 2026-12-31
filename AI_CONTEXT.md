@@ -2057,3 +2057,8 @@ The payroll print center is restricted to payroll staff. It supports normal, ins
 
 Use the official Bale Bot API with private-chat `chat_id` and one-time account pairing. Never log or commit bot tokens, pairing codes or chat IDs. Keep external delivery opt-in and recheck call mailbox access before sending audio. Real Bale acceptance remains separate from HTTP-fake tests.
 The bot token belongs in Settings → Bale and must never be returned as a page prop.
+
+
+## Telegram delivery
+
+Telegram uses a private MTProto session and optional MTProxy. Never expose bot tokens, API hashes, proxy secrets or session files. Pair users by one-time code.

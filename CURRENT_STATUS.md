@@ -3219,3 +3219,9 @@ The payroll print center provides staff-managed print details, confirmed company
 
 The notification center supports administrator bot configuration, private account pairing and per-user notification, reminder and call preferences. Optional voicemail files are sent as WAV attachments after a current mailbox authorization check. Scheduled polling and durable delivery require the application scheduler and internet access to Bale. SQL Server tests and frontend build passed, including isolated browser fixtures at 390 and 1280 pixels. Real bot delivery remains unverified.
 Bot configuration is now under Settings → Bale; the notification center links administrators to it.
+
+
+## Telegram delivery
+
+Telegram settings, pairing and four delivery modes are implemented in source. Live MTProto acceptance requires an organization bot, API credentials, PHP extensions and a reachable proxy.
+Local verification passed 841 SQL Server tests (6619 assertions), the production frontend build and isolated Bale/Telegram browser fixtures at 390 and 1280 pixels. The local PHP runtime lacks gmp, so live MTProto connectivity remains unverified.

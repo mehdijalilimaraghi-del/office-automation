@@ -68,7 +68,10 @@ Schedule::command('email:check')->everyMinute()->withoutOverlapping(10);
 
 Schedule::call(fn () => app(\App\Modules\Notifications\Services\BaleDelivery::class)->poll())
     ->name('bale:poll')->everyMinute()->withoutOverlapping(2);
-Schedule::call(fn () => app(\App\Modules\Notifications\Services\BaleDelivery::class)->dispatch())
+Schedule::call(function () {
+    app(\App\Modules\Notifications\Services\TelegramDelivery::class)->dispatch();
+    app(\App\Modules\Notifications\Services\BaleDelivery::class)->dispatch();
+})
     ->name('bale:deliver')->everyMinute()->withoutOverlapping(10);
 
 Schedule::command('sales:tax-inquire --limit=10')->everyMinute()->withoutOverlapping(20);
@@ -95,3 +98,6 @@ Artisan::command('office:retention-report {--days=365}',function():int {$days=fi
 Schedule::call(fn()=>app(\App\Support\Operations\RuntimeHealth::class)->beat('scheduler'))->name('office:runtime-heartbeat')->everyMinute();
 
 Artisan::command('office:recovery-drill {--execute}',function():int {if(!$this->option('execute')){$this->info('Dry run. --execute verifies only the local office_automation_test database, restores into a unique temporary test database, checks counts/CHECKDB and removes only that newly created restore target. Production is refused.');return 0;}try{$result=app(\App\Support\Operations\RecoveryDrill::class)->run();$this->line(json_encode($result,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));return 0;}catch(\Throwable $e){$this->error('Isolated test recovery drill failed: '.$e->getMessage());return 1;}})->purpose('Guarded local synthetic SQL Server backup/restore verification; never production');
+
+Schedule::call(fn () => app(\App\Modules\Notifications\Services\TelegramDelivery::class)->poll())
+    ->name('telegram:poll')->everyMinute()->withoutOverlapping(2);

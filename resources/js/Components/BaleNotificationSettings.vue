@@ -20,7 +20,9 @@ interface BaleState {
     lastAudio: string | null;
 }
 
-const props = defineProps<{ state: BaleState }>();
+const props = defineProps<{ state: BaleState; provider?: 'bale' | 'telegram' }>();
+const provider = computed(() => props.provider ?? 'bale');
+const name = computed(() => provider.value === 'bale' ? 'بله' : 'تلگرام');
 const prefs = useForm({ notifications: props.state.notifications, reminders: props.state.reminders,
     calls: props.state.calls, previews: props.state.previews, voice_files: props.state.voice_files });
 watch(() => props.state, (state) => {
@@ -31,13 +33,13 @@ watch(() => props.state, (state) => {
     prefs.voice_files = state.voice_files;
 });
 const command = computed(() => props.state.pairingCode ? `/start ${props.state.pairingCode}` : '');
-const settingsUrl = computed(() => route('bale.settings.edit'));
+const settingsUrl = computed(() => route(`${provider.value}.settings.edit`));
 const confirmDisconnect = ref(false);
-const savePrefs = () => prefs.put(route('notifications.bale.preferences'), { preserveScroll: true });
+const savePrefs = () => prefs.put(route(`notifications.${provider.value}.preferences`), { preserveScroll: true });
 watch(() => prefs.calls, (enabled) => { if (!enabled) prefs.voice_files = false; });
-const pair = () => router.post(route('notifications.bale.pair'), {}, { preserveScroll: true });
-const disconnect = () => router.delete(route('notifications.bale.disconnect'), { preserveScroll: true, onFinish: () => { confirmDisconnect.value = false; } });
-const refresh = () => router.reload({ only: ['bale'] });
+const pair = () => router.post(route(`notifications.${provider.value}.pair`), {}, { preserveScroll: true });
+const disconnect = () => router.delete(route(`notifications.${provider.value}.disconnect`), { preserveScroll: true, onFinish: () => { confirmDisconnect.value = false; } });
+const refresh = () => router.reload({ only: [provider.value, 'messengerRouting'] });
 const statuses: Record<string, string> = { pending: 'در انتظار ارسال', sending: 'در حال ارسال', sent: 'ارسال شد',
     failed: 'ارسال ناموفق', unknown: 'نتیجه ارسال نامشخص', skipped: 'ارسال انجام نشد' };
 </script>
@@ -47,16 +49,16 @@ const statuses: Record<string, string> = { pending: 'در انتظار ارسا�
         <div class="flex items-start gap-3">
             <div class="rounded-2xl bg-teal-50 p-3 text-teal-700" aria-hidden="true"><MessageCircle class="size-5" /></div>
             <div>
-                <h2 class="text-lg font-bold text-slate-900">دریافت اعلان در بله</h2>
-                <p class="mt-1 text-sm leading-6 text-slate-600">حساب بله خود را متصل کنید و نوع اعلان‌های دریافتی را انتخاب کنید.</p>
+                <h2 class="text-lg font-bold text-slate-900">دریافت اعلان در {{ name }}</h2>
+                <p class="mt-1 text-sm leading-6 text-slate-600">حساب {{ name }} خود را متصل کنید و نوع اعلان‌های دریافتی را انتخاب کنید.</p>
             </div>
         </div>
 
-        <Link v-if="state.canConfigure" :href="settingsUrl" class="inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700">تنظیمات ربات بله</Link>
+        <Link v-if="state.canConfigure" :href="settingsUrl" class="inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700">تنظیمات ربات {{ name }}</Link>
 
-        <p v-if="!state.enabled" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">اتصال بله هنوز توسط مدیر سامانه فعال نشده است.</p>
+        <p v-if="!state.enabled" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">اتصال {{ name }} هنوز توسط مدیر سامانه فعال نشده است.</p>
         <template v-else-if="!state.connected">
-            <p class="text-sm leading-6 text-slate-600">ابتدا در بله گفت‌وگوی خصوصی با <b dir="ltr">@{{ state.username }}</b> را باز کنید. کد زیر را در همان گفت‌وگو بفرستید. کد تا ۱۰ دقیقه معتبر است.</p>
+            <p class="text-sm leading-6 text-slate-600">ابتدا در {{ name }} گفت‌وگوی خصوصی با <b dir="ltr">@{{ state.username }}</b> را باز کنید. کد زیر را در همان گفت‌وگو بفرستید. کد تا ۱۰ دقیقه معتبر است.</p>
             <div v-if="command" class="space-y-2 rounded-xl bg-teal-50 p-4">
                 <label class="block text-sm font-semibold text-teal-900">فرمان اتصال یک‌بارمصرف
                     <input :value="command" readonly dir="ltr" class="mt-2 block w-full rounded-lg border border-teal-200 bg-white px-3 py-2 text-sm" @focus="($event.target as HTMLInputElement).select()" />
@@ -70,15 +72,15 @@ const statuses: Record<string, string> = { pending: 'در انتظار ارسا�
             </div>
         </template>
         <form v-else class="space-y-4" @submit.prevent="savePrefs">
-            <p class="flex items-center gap-2 text-sm font-semibold text-teal-700"><BellRing class="size-4" /> حساب بله متصل است</p>
+            <p class="flex items-center gap-2 text-sm font-semibold text-teal-700"><BellRing class="size-4" /> حساب {{ name }} متصل است</p>
             <fieldset class="space-y-3">
                 <legend class="mb-2 text-sm font-bold text-slate-800">نوع پیام‌های دریافتی</legend>
                 <label class="flex items-center gap-2 text-sm"><input v-model="prefs.notifications" type="checkbox" class="accent-teal-700" /> پیام‌ها و اعلان‌های سامانه</label>
                 <label class="flex items-center gap-2 text-sm"><input v-model="prefs.reminders" type="checkbox" class="accent-teal-700" /> یادآوری‌ها</label>
                 <label class="flex items-center gap-2 text-sm"><input v-model="prefs.calls" type="checkbox" class="accent-teal-700" /> تماس‌های بی‌پاسخ و پیام‌های صوتی</label>
-                <label class="flex items-center gap-2 text-sm"><input v-model="prefs.voice_files" :disabled="!prefs.calls" type="checkbox" class="accent-teal-700" /> ارسال فایل صوتی پیام‌گیر به بله</label>
-                <label class="flex items-center gap-2 text-sm"><input v-model="prefs.previews" type="checkbox" class="accent-teal-700" /> ارسال متن خلاصه اعلان به بله</label>
-                <p class="text-xs leading-6 text-slate-500">با فعال‌کردن خلاصه، متن اعلان به سرویس بله ارسال می‌شود. فایل صوتی فقط با انتخاب گزینهٔ جداگانه به‌صورت پیوست ارسال می‌شود.</p>
+                <label class="flex items-center gap-2 text-sm"><input v-model="prefs.voice_files" :disabled="!prefs.calls" type="checkbox" class="accent-teal-700" /> ارسال فایل صوتی پیام‌گیر به {{ name }}</label>
+                <label class="flex items-center gap-2 text-sm"><input v-model="prefs.previews" type="checkbox" class="accent-teal-700" /> ارسال متن خلاصه اعلان به {{ name }}</label>
+                <p class="text-xs leading-6 text-slate-500">با فعال‌کردن خلاصه، متن اعلان به {{ name }} ارسال می‌شود. فایل صوتی فقط با انتخاب گزینهٔ جداگانه به‌صورت پیوست ارسال می‌شود.</p>
             </fieldset>
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="prefs.processing">ذخیره ترجیحات</Button>
@@ -89,7 +91,7 @@ const statuses: Record<string, string> = { pending: 'در انتظار ارسا�
         </form>
         <Modal :show="confirmDisconnect" max-width="md" aria-labelledby="bale-disconnect-title" @close="confirmDisconnect = false">
             <div class="space-y-4 p-6">
-                <h2 id="bale-disconnect-title" class="text-lg font-bold text-slate-900">قطع اتصال بله</h2>
+                <h2 id="bale-disconnect-title" class="text-lg font-bold text-slate-900">قطع اتصال {{ name }}</h2>
                 <p class="text-sm leading-6 text-slate-600">کد یا اتصال فعلی حذف می‌شود و ارسال‌های در انتظار برای این حساب انجام نخواهد شد.</p>
                 <div class="flex gap-2">
                     <Button type="button" variant="outline" @click="confirmDisconnect = false">بازگشت</Button>

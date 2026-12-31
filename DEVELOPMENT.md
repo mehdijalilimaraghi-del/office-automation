@@ -1331,3 +1331,10 @@ Run PayrollPrintTest, PayrollWorkspaceTest and the payslip print browser test. I
 ## Bale notifications
 
 Run `BaleNotificationTest` and `CallHistoryTest`, then the full Laravel suite, `npm run build` and `node tests/Frontend/bale-notifications-browser.mjs`. Configure a dedicated organization-owned bot in Settings → Bale with `settings.manage`. Polling consumes the bot's updates, so do not share it with another integration. Each user pairs from the notification center, sends the one-time `/start` command to the bot and saves delivery preferences. Run the existing Laravel scheduler every minute. Set `APP_URL` to the address reachable by users for links. Bot API testing requires internet access and an actual bot; automated HTTP fakes do not verify live delivery. The standard API has interaction-based rate limits and Bale offers a separately charged business API for higher-volume notifications.
+
+
+## Telegram delivery
+
+Configure Telegram in Settings with bot token, API ID and API Hash. MTProxy accepts host, port and hexadecimal secret. Keep storage/app/private/telegram private and writable by the scheduler and IIS identities. Verify PHP gmp, openssl, mbstring, xml, fileinfo, iconv and gd on the target host. Run the scheduler every minute. Live credentials and network acceptance remain separate from mocked tests.
+
+The MTProto client MadelineProto is licensed AGPL-3.0-only. Review its license obligations for the intended deployment. Use a dedicated bot without another integration or webhook. A Firefox VPN extension normally covers browser traffic only. A provider-supported local proxy or separate network client is needed for PHP to use the same service.

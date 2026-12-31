@@ -99,6 +99,12 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'edit'])->middleware('permission:settings.manage')->name('telegram.settings.edit');
+    Route::put('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'configure'])->middleware('permission:settings.manage')->name('telegram.settings.update');
+    Route::post('/notifications/telegram/pair', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'pair'])->middleware('throttle:6,1')->name('notifications.telegram.pair');
+    Route::put('/notifications/telegram/preferences', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'preferences'])->name('notifications.telegram.preferences');
+    Route::delete('/notifications/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'disconnect'])->name('notifications.telegram.disconnect');
+    Route::put('/notifications/messenger-mode', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'mode'])->name('notifications.messenger.mode');
     Route::get('/settings/bale', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'edit'])
         ->middleware('permission:settings.manage')->name('bale.settings.edit');
     Route::put('/settings/bale', [\App\Modules\Notifications\Http\Controllers\BaleController::class, 'configure'])

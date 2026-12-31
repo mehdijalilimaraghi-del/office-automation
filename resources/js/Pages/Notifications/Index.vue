@@ -17,8 +17,13 @@ interface NotificationItem {
 defineProps<{
     notifications: NotificationItem[];
     unreadCount: number;
+    telegram: InstanceType<typeof BaleNotificationSettings>['$props']['state'];
+    messengerRouting: { options: string[]; mode: string | null };
     bale: InstanceType<typeof BaleNotificationSettings>['$props']['state'];
 }>();
+
+const modeLabels: Record<string, string> = { telegram: 'فقط تلگرام', bale: 'فقط بله', both: 'تلگرام و بله', telegram_first: 'اولویت تلگرام، سپس بله در صورت شکست' };
+const setMode = (mode: string) => router.put(route('notifications.messenger.mode'), { mode }, { preserveScroll: true });
 
 const formatDate = (value: string | null) => {
     if (!value) return '—';
@@ -63,6 +68,16 @@ const markAllAsRead = () => {
                     </div>
                 </section>
 
+                <section v-if="messengerRouting.options.length" dir="rtl" class="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 class="text-lg font-bold text-slate-900">روش ارسال پیام</h2>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <label v-for="option in messengerRouting.options" :key="option" class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm">
+                            <input type="radio" name="messenger_mode" :checked="messengerRouting.mode === option" class="accent-teal-700" @change="setMode(option)" />
+                            {{ modeLabels[option] }}
+                        </label>
+                    </div>
+                </section>
+                <BaleNotificationSettings :state="telegram" provider="telegram" />
                 <BaleNotificationSettings :state="bale" />
 
                 <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">

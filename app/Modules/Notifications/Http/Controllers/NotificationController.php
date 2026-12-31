@@ -18,6 +18,14 @@ final class NotificationController extends Controller
         $user = $request->user();
 
         return Inertia::render('Notifications/Index', [
+            'messengerRouting' => app(\App\Modules\Notifications\Services\MessengerRouting::class)->state($user),
+            'telegram' => [
+                ...app(\App\Modules\Notifications\Services\TelegramConnections::class)->state($user),
+                'canConfigure' => $user->hasPermission('settings.manage'),
+                'pairingCode' => session('telegram_pairing_code'),
+                'lastDelivery' => \Illuminate\Support\Facades\DB::table('telegram_deliveries')->where('user_id', $user->id)->orderByDesc('id')->value('status'),
+                'lastAudio' => \Illuminate\Support\Facades\DB::table('telegram_deliveries')->where('user_id', $user->id)->whereNotNull('audio_status')->orderByDesc('id')->value('audio_status'),
+            ],
             'bale' => [
                 ...$bale->state($user),
                 'canConfigure' => $user->hasPermission('settings.manage'),

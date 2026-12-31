@@ -36,6 +36,6 @@ return Application::configure(
     ->withExceptions(function (
         Exceptions $exceptions
     ): void {
-        $exceptions->dontFlash(['imap_password', 'smtp_password', 'tax_key_password','bearer_token','client_secret', 'bot_token']);
+        $exceptions->dontFlash(['imap_password', 'smtp_password', 'tax_key_password','bearer_token','client_secret', 'bot_token', 'api_hash', 'proxy_secret']);
     })
     ->create();

@@ -1424,3 +1424,8 @@ PayslipPrintData resolves print-only details and payment allocations without cha
 
 The Notifications module observes persisted database notifications and records a durable delivery per notification. The scheduler polls Bale updates for single-use private pairing and dispatches pending deliveries. Bot tokens and chat IDs use encrypted casts. Ambiguous sends remain unconfirmed without automatic resend. Voicemail attachments have separate delivery state and current mailbox authorization.
 The protected `bale.settings.*` routes own bot configuration. User pairing and preferences remain in the notification center.
+
+
+## Telegram delivery
+
+MessengerRouting selects Bale, Telegram, both or Telegram first using durable delivery records. Telegram runs a private CLI MTProto client; the configured proxy is required when present.

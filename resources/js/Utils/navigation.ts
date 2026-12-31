@@ -50,6 +50,7 @@ export function buildNavigation(abilities: AbilityMap, current: (pattern: string
     group('settings', 'تنظیمات', [
         ['system-health', 'سلامت سامانه', 'Activity', 'system.health', can('settings_manage'), ['system.health']],
         ['organization-settings', 'تنظیمات سازمان', 'Settings', 'settings.organization.edit', can('settings_manage'), ['settings.*']],
+        ['telegram-settings', 'اتصال تلگرام', 'MessageCircle', 'telegram.settings.edit', can('settings_manage'), ['telegram.settings.*']],
         ['bale-settings', 'اتصال بله', 'MessageCircle', 'bale.settings.edit', can('settings_manage'), ['bale.settings.*']],
         ['custom-fields', 'فیلدهای سفارشی', 'SlidersHorizontal', 'custom-fields.index', can('custom_fields_manage'), ['custom-fields.*']],
         ['telephony-settings', 'تنظیمات تلفن', 'Phone', 'telephony.scenarios', can('telephony_manage'), ['telephony.scenarios', 'telephony.devices.*', 'telephony.fax-settings*', 'telephony.extensions.*']],

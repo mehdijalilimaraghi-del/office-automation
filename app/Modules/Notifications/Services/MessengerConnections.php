@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Notifications\Services;
+
+use App\Models\User;
+use App\Modules\Notifications\Models\BaleBot;
+use App\Modules\Notifications\Models\BaleLink;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+abstract class MessengerConnections
+{
+    protected string $provider = 'bale';
+    protected string $botModel = BaleBot::class;
+    protected string $linkModel = BaleLink::class;
+
+    protected function api(): BaleApi|TelegramApi
+    {
+        return app($this->provider === 'bale' ? BaleApi::class : TelegramApi::class);
+    }
+
+    protected function connections(): MessengerConnections
+    {
+        return app($this->provider === 'bale' ? BaleConnections::class : TelegramConnections::class);
+    }
+
+    public function bot(): ?\Illuminate\Database\Eloquent\Model
+    {
+        return $this->botModel::query()->find(1);
+    }
+
+    public function configure(?string $token, bool $enabled, ?array $transport = null): void
+    {
+        $existing = $this->bot();
+        $token = trim($token ?? '');
+        $changed = $token !== '' && (! $existing || ! hash_equals($existing->token, $token));
+        if ($enabled && ! $existing && $token === '') {
+            throw ValidationException::withMessages(['bot_token' => 'توکن ربات را وارد کنید.']);
+        }
+        $transport ??= $existing?->transport_config ?? [];
+        $transportChanged = $this->provider === 'telegram' && $transport !== ($existing?->transport_config ?? []);
+        $username = $existing?->username;
+        if ($changed || ($enabled && (! $existing?->enabled || $transportChanged))) {
+            $candidate = $changed ? $token : $existing->token;
+            try {
+                $api = $this->api();
+                if ($api instanceof TelegramApi) { $api = $api->usingConfiguration($transport); }
+                $identity = $api->request($candidate, 'getMe');
+                $webhook = $api->request($candidate, 'getWebhookInfo');
+            } catch (\RuntimeException) {
+                throw ValidationException::withMessages(['bot_token' => 'بررسی اتصال به پیام‌رسان ممکن نشد. دوباره تلاش کنید.']);
+            }
+            if (! $identity['ok'] || ! is_string($identity['result']['username'] ?? null)
+                || ! preg_match('/\A[a-zA-Z0-9_]{1,100}\z/', $identity['result']['username'])) {
+                throw ValidationException::withMessages(['bot_token' => 'توکن ربات معتبر نیست.']);
+            }
+            if (! $webhook['ok'] || ! empty($webhook['result']['url'])) {
+                throw ValidationException::withMessages(['bot_token' => 'ربات باید برای دریافت پیام با polling آزاد باشد و وب‌هوک فعال نداشته باشد.']);
+            }
+            $username = $identity['result']['username'];
+        }
+        if (! $existing && ! $changed) {
+            return;
+        }
+        DB::transaction(function () use ($token, $enabled, $changed, $username, $transport): void {
+            $bot = $this->botModel::query()->lockForUpdate()->find(1) ?? new $this->botModel(['id' => 1]);
+            if ($changed) {
+                $bot->token = $token;
+                $bot->username = $username;
+                $bot->revision = ($bot->exists ? $bot->revision : 0) + 1;
+                $bot->update_offset = 0;
+                // Existing links are invalidated by the revision, preserving their audit identity.
+                DB::table($this->provider.'_pairing_codes')->delete();
+            }
+            if ($this->provider === 'telegram') { $bot->transport_config = $transport; }
+            $bot->enabled = $enabled;
+            $bot->save();
+        });
+    }
+
+    public function issueCode(User $user): string
+    {
+        $code = bin2hex(random_bytes(24));
+        DB::transaction(function () use ($user, $code): void {
+            $bot = $this->botModel::query()->lockForUpdate()->find(1);
+            abort_unless($user->isActive() && $bot?->enabled, 403);
+            abort_if($this->linkModel::query()->where('user_id', $user->id)->where('bot_revision', $bot->revision)->exists(), 409);
+            DB::table($this->provider.'_pairing_codes')->updateOrInsert(['user_id' => $user->id], [
+                'code_hash' => hash('sha256', $code), 'bot_revision' => $bot->revision, 'expires_at' => now()->addMinutes(10),
+            ]);
+        });
+
+        return $code;
+    }
+
+    public function acceptUpdate(array $update, int $revision): void
+    {
+        $message = $update['message'] ?? null;
+        $chat = $message['chat'] ?? null;
+        $from = $message['from'] ?? null;
+        if (! is_array($chat) || ! is_array($from) || ($chat['type'] ?? null) !== 'private'
+            || ($from['is_bot'] ?? true) || ! isset($chat['id'], $from['id'])
+            || ! preg_match('/\A[1-9][0-9]{0,15}\z/', (string) $from['id'])
+            || ! preg_match('/\A[1-9][0-9]{0,15}\z/', (string) $chat['id'])
+            || ! preg_match('/\A\/start(?:@[a-zA-Z0-9_]+)? ([a-f0-9]{48})\z/', trim((string) ($message['text'] ?? '')), $matches)) {
+            return;
+        }
+        $chatId = (string) $chat['id'];
+        $hash = hash_hmac('sha256', $chatId, (string) config('app.key'));
+        DB::transaction(function () use ($matches, $chatId, $hash, $revision): void {
+            $bot = $this->botModel::query()->lockForUpdate()->find(1);
+            if (! $bot?->enabled || $bot->revision !== $revision) {
+                return;
+            }
+            $code = DB::table($this->provider.'_pairing_codes')->where('code_hash', hash('sha256', $matches[1]))
+                ->where('bot_revision', $revision)->where('expires_at', '>', now())->lockForUpdate()->first();
+            if (! $code || ! User::query()->whereKey($code->user_id)->where('status', 'active')->exists()) {
+                return;
+            }
+            $other = $this->linkModel::query()->where('chat_hash', $hash)->lockForUpdate()->first();
+            if ($other && $other->bot_revision !== $revision) {
+                $other->delete();
+                $other = null;
+            }
+            if ($other && (int) $other->user_id !== (int) $code->user_id) {
+                return;
+            }
+            $this->linkModel::query()->where('user_id', $code->user_id)->delete();
+            $this->linkModel::query()->create(['user_id' => $code->user_id, 'chat_id' => $chatId, 'chat_hash' => $hash,
+                'bot_revision' => $revision, 'notifications' => false, 'reminders' => false, 'calls' => false, 'previews' => false, 'voice_files' => false]);
+            DB::table($this->provider.'_pairing_codes')->where('user_id', $code->user_id)->delete();
+        });
+    }
+
+    public function preferences(User $user, array $values): void
+    {
+        $bot = $this->bot();
+        $link = $this->linkModel::query()->where('user_id', $user->id)->where('bot_revision', $bot?->revision ?? 0)->firstOrFail();
+        $link->update($values);
+    }
+
+    public function disconnect(User $user): void
+    {
+        DB::transaction(function () use ($user): void {
+            $this->botModel::query()->lockForUpdate()->find(1);
+            $this->linkModel::query()->where('user_id', $user->id)->delete();
+            DB::table($this->provider.'_pairing_codes')->where('user_id', $user->id)->delete();
+        });
+    }
+
+    public function state(User $user): array
+    {
+        $bot = $this->bot();
+        $link = $bot ? $this->linkModel::query()->where('user_id', $user->id)->where('bot_revision', $bot->revision)->first() : null;
+
+        return ['enabled' => (bool) $bot?->enabled, 'username' => $bot?->username, 'connected' => $link !== null,
+            'notifications' => (bool) $link?->notifications, 'reminders' => (bool) $link?->reminders,
+            'calls' => (bool) $link?->calls, 'previews' => (bool) $link?->previews, 'voice_files' => (bool) $link?->voice_files];
+    }
+}
