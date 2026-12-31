@@ -19,10 +19,53 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
+use Illuminate\Http\Client\Request as HttpRequest;
 
 class MessengerRoutingTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_check_processes_pairing_and_test_sends_only_to_the_current_users_link(): void
+    {
+        BaleBot::create(['id' => 1, 'token' => '123:test', 'username' => 'BaleBot', 'revision' => 1, 'enabled' => true]);
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $code = app(BaleConnections::class)->issueCode($user);
+        Http::preventStrayRequests();
+        Http::fake(function (HttpRequest $request) use ($code) {
+            if (str_ends_with($request->url(), '/getWebhookInfo')) {
+                return Http::response(['ok' => true, 'result' => ['url' => '']]);
+            }
+            if (str_ends_with($request->url(), '/getUpdates')) {
+                return Http::response(['ok' => true, 'result' => [['update_id' => 1, 'message' => [
+                    'text' => '/start '.$code, 'from' => ['id' => 12345, 'is_bot' => false],
+                    'chat' => ['id' => 12345, 'type' => 'private'],
+                ]]]]);
+            }
+
+            return Http::response(['ok' => true, 'result' => []]);
+        });
+        $this->actingAs($user)->postJson(route('notifications.messenger.check', 'bale'))
+            ->assertOk()->assertJsonPath('connected', true);
+        $this->actingAs($other)->postJson(route('notifications.messenger.test', 'bale'))
+            ->assertOk()->assertJsonPath('status', 'unconnected');
+        $this->actingAs($user)->postJson(route('notifications.messenger.test', 'bale'), ['chat_id' => '99999'])
+            ->assertOk()->assertJsonPath('status', 'sent');
+        Http::assertSentCount(3);
+        Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '12345');
+    }
+
+    public function test_test_message_requires_authentication_and_reports_uncertain_delivery(): void
+    {
+        $this->postJson(route('notifications.messenger.test', 'bale'))->assertUnauthorized();
+        BaleBot::create(['id' => 1, 'token' => '123:test', 'username' => 'BaleBot', 'revision' => 1, 'enabled' => true]);
+        $user = User::factory()->create();
+        $this->connect($user, 'bale');
+        Http::fake(fn () => throw new \RuntimeException('private transport failure'));
+        $this->actingAs($user)->postJson(route('notifications.messenger.test', 'bale'))
+            ->assertOk()->assertJsonPath('status', 'unknown')->assertDontSee('private transport failure');
+    }
 
     public function test_tls_failure_is_reported_without_exposing_the_token(): void
     {

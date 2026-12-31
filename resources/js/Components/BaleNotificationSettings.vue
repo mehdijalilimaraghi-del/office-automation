@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, router, useForm } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/Components/ui/button';
 import Modal from '@/Components/Modal.vue';
@@ -39,7 +40,41 @@ const savePrefs = () => prefs.put(route(`notifications.${provider.value}.prefere
 watch(() => prefs.calls, (enabled) => { if (!enabled) prefs.voice_files = false; });
 const pair = () => router.post(route(`notifications.${provider.value}.pair`), {}, { preserveScroll: true });
 const disconnect = () => router.delete(route(`notifications.${provider.value}.disconnect`), { preserveScroll: true, onFinish: () => { confirmDisconnect.value = false; } });
-const refresh = () => router.reload({ only: [provider.value, 'messengerRouting'] });
+const checking = ref(false);
+const testing = ref(false);
+const feedback = ref('');
+const feedbackSuccess = ref(false);
+const refresh = async () => {
+    if (checking.value) return;
+    checking.value = true;
+    feedback.value = '';
+    try {
+        const { data } = await axios.post<{ connected: boolean; message: string }>(route('notifications.messenger.check', provider.value));
+        feedbackSuccess.value = data.connected;
+        feedback.value = data.message;
+        if (data.connected) router.reload({ only: [provider.value, 'messengerRouting'] });
+    } catch {
+        feedbackSuccess.value = false;
+        feedback.value = 'بررسی اتصال ممکن نشد. کمی بعد دوباره تلاش کنید.';
+    } finally {
+        checking.value = false;
+    }
+};
+const sendTest = async () => {
+    if (testing.value) return;
+    testing.value = true;
+    feedback.value = '';
+    try {
+        const { data } = await axios.post<{ status: string; message: string }>(route('notifications.messenger.test', provider.value));
+        feedbackSuccess.value = data.status === 'sent';
+        feedback.value = data.message;
+    } catch {
+        feedbackSuccess.value = false;
+        feedback.value = 'نتیجه ارسال مشخص نیست. پیش از تلاش دوباره گفت‌وگوی ربات را بررسی کنید.';
+    } finally {
+        testing.value = false;
+    }
+};
 const statuses: Record<string, string> = { pending: 'در انتظار ارسال', sending: 'در حال ارسال', sent: 'ارسال شد',
     failed: 'ارسال ناموفق', unknown: 'نتیجه ارسال نامشخص', skipped: 'ارسال انجام نشد' };
 </script>
@@ -67,7 +102,7 @@ const statuses: Record<string, string> = { pending: 'در انتظار ارسا�
             </div>
             <div class="flex flex-wrap gap-2">
                 <Button type="button" @click="pair"><Link2 /> ساخت کد اتصال</Button>
-                <Button type="button" variant="outline" @click="refresh">بررسی وضعیت اتصال</Button>
+                <Button type="button" variant="outline" :disabled="checking" @click="refresh">{{ checking ? 'در حال بررسی…' : 'بررسی وضعیت اتصال' }}</Button>
                 <Button v-if="command" type="button" variant="ghost" @click="confirmDisconnect = true">لغو کد</Button>
             </div>
         </template>
@@ -84,11 +119,14 @@ const statuses: Record<string, string> = { pending: 'در انتظار ارسا�
             </fieldset>
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" :disabled="prefs.processing">ذخیره ترجیحات</Button>
+                <Button type="button" variant="outline" :disabled="testing" @click="sendTest">{{ testing ? 'در حال ارسال…' : 'ارسال پیام آزمایشی' }}</Button>
                 <Button type="button" variant="outline" @click="confirmDisconnect = true">قطع اتصال</Button>
             </div>
             <p v-if="state.lastDelivery" class="text-xs text-slate-500">آخرین وضعیت ارسال {{ statuses[state.lastDelivery] ?? 'نامشخص' }}</p>
             <p v-if="state.lastAudio" class="text-xs text-slate-500">آخرین وضعیت پیوست صوتی {{ statuses[state.lastAudio] ?? 'نامشخص' }}</p>
         </form>
+        <p v-if="feedback" role="status" aria-live="polite" class="rounded-xl p-3 text-sm leading-6"
+           :class="feedbackSuccess ? 'bg-teal-50 text-teal-800' : 'bg-amber-50 text-amber-900'">{{ feedback }}</p>
         <Modal :show="confirmDisconnect" max-width="md" aria-labelledby="bale-disconnect-title" @close="confirmDisconnect = false">
             <div class="space-y-4 p-6">
                 <h2 id="bale-disconnect-title" class="text-lg font-bold text-slate-900">قطع اتصال {{ name }}</h2>

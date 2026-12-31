@@ -3232,3 +3232,5 @@ Repeated system-admin, permission and module schema checks are reused within a s
 The full local SQL Server suite passed 842 tests and 6624 assertions, and the frontend build passed. Actual browser response time remains to be measured.
 
 Windows Bale TLS verification succeeds with native CA trust on the development machine. Telegram CLI executable resolution is corrected; real bot authorization and MTProxy acceptance remain unverified.
+
+Pairing checks now display feedback and can process pending bot updates immediately. Connected users can request a test message; real provider delivery remains subject to live acceptance.

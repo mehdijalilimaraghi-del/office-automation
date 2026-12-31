@@ -99,6 +99,10 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{provider}/check', [\App\Modules\Notifications\Http\Controllers\MessengerUserController::class, 'check'])
+        ->whereIn('provider', ['bale', 'telegram'])->middleware('throttle:6,1,messenger-check:')->name('notifications.messenger.check');
+    Route::post('/notifications/{provider}/test', [\App\Modules\Notifications\Http\Controllers\MessengerUserController::class, 'test'])
+        ->whereIn('provider', ['bale', 'telegram'])->middleware('throttle:3,1,messenger-test:')->name('notifications.messenger.test');
     Route::get('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'edit'])->middleware('permission:settings.manage')->name('telegram.settings.edit');
     Route::put('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'configure'])->middleware('permission:settings.manage')->name('telegram.settings.update');
     Route::post('/notifications/telegram/pair', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'pair'])->middleware('throttle:6,1')->name('notifications.telegram.pair');

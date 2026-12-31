@@ -149,6 +149,32 @@ abstract class MessengerConnections
         $link->update($values);
     }
 
+    public function sendTest(User $user): string
+    {
+        $bot = $this->bot();
+        $link = $bot ? $this->linkModel::query()->where('user_id', $user->id)
+            ->where('bot_revision', $bot->revision)->first() : null;
+        if (! $user->isActive() || ! $bot?->enabled || ! $link) {
+            return 'unconnected';
+        }
+
+        try {
+            $result = $this->api()->request($bot->token, 'sendMessage', [
+                'chat_id' => $link->chat_id,
+                'text' => 'این پیام آزمایشی اتصال اعلان‌های اتوماسیون اداری است.',
+            ]);
+        } catch (\Throwable) {
+            // Transport exceptions can contain credentials. A send may have reached the provider.
+            return 'unknown';
+        }
+
+        if ($result['ok']) {
+            return 'sent';
+        }
+
+        return $result['code'] >= 500 ? 'unknown' : 'failed';
+    }
+
     public function disconnect(User $user): void
     {
         DB::transaction(function () use ($user): void {

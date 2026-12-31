@@ -2641,3 +2641,5 @@ Users see delivery modes only for connected accounts. Telegram-first falls back 
 Read-only page rendering reuses identical permission and module readiness checks during a single request. Permission changes take effect on the next request.
 
 Messenger setup reports certificate, executable and network failures without exposing credentials.
+
+The notifications page provides pairing status feedback and an explicit test message for each connected messenger account.
