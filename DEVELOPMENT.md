@@ -1370,3 +1370,7 @@ Test both Telegram transports with synthetic responses, permissions, secret rete
 ## Telegram token controls
 
 Test Telegram token presence without exposing its value, including a missing username, and verify deletion authorization and retained history.
+
+## Telegram worker environment
+
+Verify Telegram extension loading through a bootstrapped Laravel web request. Standalone PHP may inherit a different environment.

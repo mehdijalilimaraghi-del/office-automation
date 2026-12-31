@@ -3268,3 +3268,7 @@ Verification: 852 SQL Server tests and 6691 assertions passed. The Vue type chec
 Telegram settings now expose deletion for a stored token and clearing an unsaved input. MTProto missing-extension feedback explains how to switch to direct HTTPS. Target-host verification remains pending.
 
 Verification: 852 SQL Server tests and 6714 assertions passed. Vue type checking, Vite build and Graphify refresh passed. Target-host behavior remains unverified.
+
+## Telegram worker environment
+
+Reproduced TG3-SET-PHP-0 after Laravel bootstrap. The fixed local web worker passed extension checks with synthetic credentials. Live proxy acceptance remains pending.

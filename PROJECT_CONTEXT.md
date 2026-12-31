@@ -2667,3 +2667,7 @@ Telegram settings allow direct bot connection with a token, or optional MTProto 
 ## Telegram token controls
 
 The Telegram settings distinguish an unsaved token input from a stored token. Deleting the stored token also removes bot settings and account links after confirmation.
+
+## Telegram worker environment
+
+Scoop may load fileinfo through a scanned ini without a primary ini.

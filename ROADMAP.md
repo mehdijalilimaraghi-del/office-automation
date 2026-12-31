@@ -2045,3 +2045,7 @@ On the target host, verify direct bot connection and user pairing. If using MTPr
 ## Telegram token controls
 
 Verify token deletion visibility and direct versus proxy selection on the target host after deployment. Enable fileinfo in the web PHP runtime only if MTProto is required.
+
+## Telegram worker environment
+
+Retest MTProto authentication using the configured proxy after the Scoop environment fix.

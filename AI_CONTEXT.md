@@ -2094,3 +2094,7 @@ Telegram defaults to the official HTTPS Bot API. MTProto is an explicit optional
 ## Telegram token controls
 
 Telegram token deletion visibility follows the presence of a stored token, independent of the bot username.
+
+## Telegram worker environment
+
+Preserve the process-local PHP_INI_SCAN_DIR for Telegram workers.

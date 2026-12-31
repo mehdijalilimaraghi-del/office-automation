@@ -1461,3 +1461,7 @@ TelegramApi routes direct requests to the official HTTPS Bot API and optional pr
 ## Telegram token controls
 
 Telegram settings expose only a boolean indicating stored token presence. The existing permission-protected deletion endpoint removes the bot configuration and links, retaining notification history.
+
+## Telegram worker environment
+
+TelegramApi explicitly forwards the process-local PHP scan path to Symfony Process.

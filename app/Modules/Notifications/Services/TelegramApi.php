@@ -108,7 +108,10 @@ class TelegramApi
                 if (! in_array(PHP_SAPI, ['cli', 'cli-server'], true) && $limit > 0 && $limit < 60 && function_exists('set_time_limit')) {
                     set_time_limit(60);
                 }
-                $process = new Process($command, $session, null,
+                // Laravel can omit Scoop's scan path from the Symfony child environment.
+                $scan = getenv('PHP_INI_SCAN_DIR', true);
+                $environment = $scan === false ? null : ['PHP_INI_SCAN_DIR' => $scan];
+                $process = new Process($command, $session, $environment,
                     json_encode(compact('token', 'method', 'parameters', 'configuration', 'session'), JSON_THROW_ON_ERROR), 45);
                 $process->run();
                 $result = json_decode($process->getOutput(), true);
