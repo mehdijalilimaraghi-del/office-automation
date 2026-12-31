@@ -1358,3 +1358,7 @@ For Telegram changes run MessengerRoutingTest, the full Laravel SQL Server suite
 ## Telegram connection diagnostics TG2
 
 Test Telegram failure classification and reference sanitization with synthetic exceptions. A local proxy timeout does not establish target-host connectivity.
+
+## Telegram runtime diagnostics TG3
+
+Verify the Telegram worker with PHP -n and synthetic input. Check that missing extensions are reported before loading the SDK and no secrets are returned.

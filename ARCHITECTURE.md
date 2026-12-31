@@ -1449,3 +1449,7 @@ Telegram bot deletion uses the existing settings permission and a database trans
 ## Telegram connection diagnostics TG2
 
 The MTProto worker returns a bounded stage and vendor-source reference without exception messages, credentials or local paths. The application validates the reference before displaying it.
+
+## Telegram runtime diagnostics TG3
+
+The CLI worker uses the loaded web php.ini when readable and checks the installed SDK required extensions before Composer autoload. References identify a bounded PHP exception type or SDK source.

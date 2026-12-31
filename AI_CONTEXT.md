@@ -2082,3 +2082,7 @@ Telegram bot removal is available to settings managers. It removes the configure
 ## Telegram connection diagnostics TG2
 
 Telegram connection failures include a secret-free TG2 reference identifying the runtime stage and SDK source location.
+
+## Telegram runtime diagnostics TG3
+
+TG3 checks the required MadelineProto extensions in the actual CLI worker before loading the SDK. Missing extension names are reported without secrets.

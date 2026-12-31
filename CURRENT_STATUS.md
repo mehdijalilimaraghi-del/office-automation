@@ -3250,3 +3250,9 @@ Verification: 848 SQL Server tests and 6667 assertions passed, the focused notif
 The supplied MTProxy was tested locally with synthetic credentials. Initial help.getConfig timed out (TG2-INIT-MP-CallTimeout-61). The target host and real bot remain unverified.
 
 Verification: 848 SQL Server tests and 6672 assertions passed, as did the frontend build. Increasing the synthetic proxy probe timeout to 60 seconds did not resolve the initial timeout.
+
+## Telegram runtime diagnostics TG3
+
+The reported TG2-INIT-PHP-0 was reproduced with PHP -n. TG3 identifies missing CLI extensions and uses the web runtime loaded php.ini for the worker. The actual target host is not yet verified.
+
+Verification: 849 SQL Server tests and 6676 assertions passed. The frontend build and isolated PHP -n worker test passed. Real target-host connection remains unverified.

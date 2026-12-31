@@ -7,7 +7,19 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 ini_set('display_errors', '0');
 ini_set('log_errors', '0');
 ob_start();
-require dirname(__DIR__, 4).'/vendor/autoload.php';
+$root = dirname(__DIR__, 4);
+require_once $root.'/app/Modules/Notifications/Services/TelegramRuntimeRequirements.php';
+
+use App\Modules\Notifications\Services\TelegramRuntimeRequirements;
+
+$missing = TelegramRuntimeRequirements::missingExtensions();
+if ($missing !== []) {
+    ob_end_clean();
+    fwrite(STDOUT, json_encode(['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0,
+        'failure' => 'runtime_missing_extensions', 'missing_extensions' => $missing, 'reference' => 'TG3-SET-PHP-0'], JSON_THROW_ON_ERROR));
+    exit;
+}
+require $root.'/vendor/autoload.php';
 
 use danog\MadelineProto\API;
 use danog\MadelineProto\Settings;

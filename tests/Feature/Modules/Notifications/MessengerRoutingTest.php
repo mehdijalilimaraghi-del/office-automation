@@ -108,7 +108,7 @@ class MessengerRoutingTest extends TestCase
         $this->assertSame('runtime_incompatible', TelegramRuntimeFailure::classify(
             new \Error('Call to undefined method private-value'), 'settings'));
         $reference = TelegramRuntimeFailure::reference(new \RuntimeException('private-value'), 'initialization');
-        $this->assertSame('TG2-INIT-PHP-0', $reference);
+        $this->assertSame('TG3-INIT-PHPRuntimeException-0', $reference);
         $this->assertStringNotContainsString('private-value', $reference);
         $this->assertSame('api_credentials_invalid', TelegramRuntimeFailure::classify(
             new \RuntimeException('API_ID_INVALID'), 'login'));
@@ -134,6 +134,24 @@ class MessengerRoutingTest extends TestCase
             $this->assertStringContainsString('TG2-INIT-MP-API-235', $error->errors()['proxy_host'][0]);
             $this->assertStringNotContainsString('PrivateTestToken', json_encode($error->errors()));
         }
+    }
+
+    public function test_telegram_worker_reports_missing_cli_extensions_before_loading_the_sdk(): void
+    {
+        $probe = new \Symfony\Component\Process\Process([PHP_BINARY, '-n', '-r',
+            "require 'app/Modules/Notifications/Services/TelegramRuntimeRequirements.php'; echo json_encode(\\App\\Modules\\Notifications\\Services\\TelegramRuntimeRequirements::missingExtensions());"], base_path());
+        $probe->mustRun();
+        $missing = json_decode($probe->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertIsArray($missing);
+        if ($missing === []) { return; } // Some PHP builds compile all required extensions in.
+
+        $worker = new \Symfony\Component\Process\Process([PHP_BINARY, '-n', base_path('app/Modules/Notifications/Runtime/mtproto.php')], base_path());
+        $worker->setInput('{}');
+        $worker->mustRun();
+        $result = json_decode($worker->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('runtime_missing_extensions', $result['failure']);
+        $this->assertSame($missing, $result['missing_extensions']);
+        $this->assertSame('TG3-SET-PHP-0', $result['reference']);
     }
 
     public function test_only_settings_managers_can_delete_telegram_configuration_without_erasing_history(): void

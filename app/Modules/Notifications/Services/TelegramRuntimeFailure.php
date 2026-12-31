@@ -53,11 +53,21 @@ final class TelegramRuntimeFailure
         $stage = match ($stage) {
             'settings' => 'SET', 'initialization' => 'INIT', 'login' => 'LOGIN', 'request' => 'REQ', default => 'UNKNOWN',
         };
-        $origin = 'PHP';
+        $origin = 'PHP'.match (true) {
+            $error instanceof \TypeError => 'TypeError',
+            $error instanceof \Error => 'Error',
+            $error instanceof \RuntimeException => 'RuntimeException',
+            default => 'Exception',
+        };
         $line = 0;
         for ($depth = 0; $error !== null && $depth < 6; $depth++, $error = $error->getPrevious()) {
             $path = str_replace('\\', '/', $error->getFile());
             $file = basename($path);
+            if ($path === 'MadelineProto') {
+                $origin = 'MP-Internal';
+                $line = $error->getLine();
+                continue;
+            }
             if (preg_match('~/(vendor/(?:danog/madelineproto|amphp/[^/]+|revolt/event-loop))/~i', $path, $match)
                 && preg_match('/\A[A-Za-z][A-Za-z0-9_]*\.php\z/', $file)) {
                 $package = str_starts_with(strtolower($match[1]), 'vendor/danog/') ? 'MP' : 'ASYNC';
@@ -65,6 +75,6 @@ final class TelegramRuntimeFailure
                 $line = $error->getLine();
             }
         }
-        return 'TG2-'.$stage.'-'.$origin.'-'.$line;
+        return 'TG3-'.$stage.'-'.$origin.'-'.$line;
     }
 }

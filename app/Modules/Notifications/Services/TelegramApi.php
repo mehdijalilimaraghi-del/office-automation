@@ -77,7 +77,16 @@ class TelegramApi
                 if (! is_file($php)) {
                     throw new RuntimeException('telegram_php_cli_unavailable');
                 }
-                $process = new Process([$php, base_path('app/Modules/Notifications/Runtime/mtproto.php')], $session, null,
+                $command = [$php];
+                // IIS can load a different ini from a separately launched CLI process.
+                // Use the web runtime's loaded ini when available.
+                $ini = php_ini_loaded_file();
+                if ($ini !== false) {
+                    if (! is_file($ini) || ! is_readable($ini)) { throw new RuntimeException('telegram_php_ini_unavailable'); }
+                    array_push($command, '-c', $ini);
+                }
+                $command[] = base_path('app/Modules/Notifications/Runtime/mtproto.php');
+                $process = new Process($command, $session, null,
                     json_encode(compact('token', 'method', 'parameters', 'configuration', 'session'), JSON_THROW_ON_ERROR), 45);
                 $process->run();
                 $result = json_decode($process->getOutput(), true);
@@ -89,7 +98,7 @@ class TelegramApi
         } catch (ProcessTimedOutException) {
             throw new RuntimeException('telegram_worker_timeout');
         } catch (\Throwable $error) {
-            if ($error instanceof RuntimeException && in_array($error->getMessage(), ['telegram_php_cli_unavailable', 'telegram_session_unavailable'], true)) {
+            if ($error instanceof RuntimeException && in_array($error->getMessage(), ['telegram_php_cli_unavailable', 'telegram_php_ini_unavailable', 'telegram_session_unavailable'], true)) {
                 throw $error;
             }
             throw new RuntimeException('telegram_transport_unconfirmed');

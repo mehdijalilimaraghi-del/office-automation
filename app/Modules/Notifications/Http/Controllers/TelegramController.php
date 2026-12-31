@@ -7,6 +7,7 @@ namespace App\Modules\Notifications\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Notifications\Services\TelegramConnections;
 use App\Modules\Notifications\Services\TelegramProxySecret;
+use App\Modules\Notifications\Services\TelegramRuntimeRequirements;
 use App\Modules\Notifications\Services\MessengerRouting;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -19,8 +20,7 @@ final class TelegramController extends Controller
         $bot = $connections->bot();
         $config = $bot?->transport_config ?? [];
         return Inertia::render('Core/Settings/Telegram', ['bot' => [
-            'missingExtensions' => array_values(array_filter(['gmp', 'openssl', 'mbstring', 'xml', 'fileinfo', 'iconv', 'gd'],
-                static fn (string $extension): bool => ! extension_loaded($extension))),
+            'missingExtensions' => TelegramRuntimeRequirements::missingExtensions(),
             'enabled' => (bool) $bot?->enabled, 'username' => $bot?->username,
             'api_id' => $config['api_id'] ?? null, 'has_api_hash' => ! empty($config['api_hash']),
             'proxy_host' => $config['proxy_host'] ?? '', 'proxy_port' => $config['proxy_port'] ?? 443,

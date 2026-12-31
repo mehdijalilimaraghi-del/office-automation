@@ -53,6 +53,7 @@ abstract class MessengerConnections
                 $message = match ($error->getMessage()) {
                     'messenger_tls_untrusted' => 'گواهی امنیتی اتصال پیام‌رسان تأیید نشد. تنظیمات گواهی PHP را بررسی کنید.',
                     'telegram_php_cli_unavailable' => 'فایل اجرایی PHP برای اتصال تلگرام پیدا نشد. نصب PHP را بررسی کنید.',
+                    'telegram_php_ini_unavailable' => 'پردازش تلگرام به فایل php.ini مورد استفاده وب دسترسی ندارد. مجوز خواندن فایل را بررسی کنید.',
                     'telegram_session_unavailable' => 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی سرویس به پوشه storage را بررسی کنید.',
                     'telegram_worker_timeout' => 'مهلت بررسی اتصال تلگرام پایان یافت. دسترسی شبکه و پروکسی را بررسی کنید.',
                     default => 'بررسی اتصال به پیام‌رسان ممکن نشد. دسترسی شبکه و تنظیمات اتصال را بررسی کنید.',
@@ -69,14 +70,19 @@ abstract class MessengerConnections
                         'دریافت پیکربندی اولیه تلگرام در مهلت مقرر انجام نشد. مسیر MTProto و دسترسی شبکه سرور به تلگرام را بررسی کنید.'],
                     'ipc_unavailable' => ['bot_token', 'راه‌اندازی ارتباط داخلی پردازش PHP ممکن نشد. مجوز اجرای پردازش و دسترسی پوشه نشست را بررسی کنید.'],
                     'runtime_incompatible' => ['bot_token', 'محیط اجرای PHP با نیازمندی‌های کتابخانه تلگرام سازگار نیست. نسخه PHP و افزونه‌های آن را بررسی کنید.'],
+                    'runtime_missing_extensions' => ['bot_token', 'افزونه‌های لازم در PHP پردازش تلگرام فعال نیستند. فایل php.ini مورد استفاده PHP وب و CLI را بررسی کنید.'],
                     'session_unavailable' => ['bot_token', 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی سرویس به storage را بررسی کنید.'],
                     'rate_limited' => ['bot_token', 'تلگرام درخواست‌ها را موقتاً محدود کرده است. کمی بعد دوباره تلاش کنید.'],
                     'initialization_failed', 'login_failed' => ['bot_token', 'راه‌اندازی اتصال MTProto ناموفق بود. تنظیمات PHP، شبکه و پروکسی سرور را بررسی کنید.'],
                     default => null,
                 };
                 if ($failure) {
+                    if (($identity['failure'] ?? null) === 'runtime_missing_extensions' && is_array($identity['missing_extensions'] ?? null)) {
+                        $missing = array_values(array_intersect(TelegramRuntimeRequirements::EXTENSIONS, $identity['missing_extensions']));
+                        if ($missing !== []) { $failure[1] .= ' افزونه‌ها: '.implode(', ', $missing).'.'; }
+                    }
                     $reference = $identity['reference'] ?? null;
-                    if (is_string($reference) && preg_match('/\ATG2-(?:SET|INIT|LOGIN|REQ|UNKNOWN)-(?:PHP|(?:MP|ASYNC)-[A-Za-z][A-Za-z0-9_]*)-[0-9]{1,6}\z/', $reference)) {
+                    if (is_string($reference) && preg_match('/\ATG[23]-(?:SET|INIT|LOGIN|REQ|UNKNOWN)-(?:PHP(?:TypeError|Error|RuntimeException|Exception)?|(?:MP|ASYNC)-[A-Za-z][A-Za-z0-9_]*)-[0-9]{1,6}\z/', $reference)) {
                         $failure[1] .= ' شناسه پیگیری '.$reference;
                     }
                     throw ValidationException::withMessages([$failure[0] => $failure[1]]);

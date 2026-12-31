@@ -2033,3 +2033,7 @@ Telegram configuration supports removal with confirmation. Verify actual MTProto
 ## Telegram connection diagnostics TG2
 
 Verify the target host shows TG2 and capture the safe reference after a failed Telegram save. Investigate the indicated stage before changing proxy settings.
+
+## Telegram runtime diagnostics TG3
+
+After deploying TG3, verify the listed PHP extensions on the target host and retry Telegram. If the error persists, collect the TG3 reference.

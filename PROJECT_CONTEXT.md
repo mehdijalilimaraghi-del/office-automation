@@ -2655,3 +2655,7 @@ Removing a Telegram bot disconnects all Telegram account links and skips pending
 ## Telegram connection diagnostics TG2
 
 Telegram settings show the TG2 diagnostic version. Failure messages may include a reference safe to share with support.
+
+## Telegram runtime diagnostics TG3
+
+Telegram settings display missing required PHP extensions. The worker checks its own runtime and reports missing names separately.
