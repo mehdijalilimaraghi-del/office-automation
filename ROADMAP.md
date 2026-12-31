@@ -2053,3 +2053,7 @@ Retest MTProto authentication using the configured proxy after the Scoop environ
 ## Telegram Windows IPC
 
 Verify live Telegram proxy login after Windows IPC repair.
+
+## Telegram Windows IPC
+
+Verify Telegram proxy getMe with configured credentials after Windows IPC fix.

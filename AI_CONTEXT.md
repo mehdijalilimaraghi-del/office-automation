@@ -2102,3 +2102,7 @@ Preserve the process-local PHP_INI_SCAN_DIR for Telegram workers.
 ## Telegram Windows IPC
 
 Preserve Windows worker SystemRoot and temporary paths for Telegram IPC.
+
+## Telegram Windows IPC
+
+Windows Telegram IPC needs System32 in the isolated worker PATH.

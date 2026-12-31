@@ -114,7 +114,11 @@ class TelegramApi
                 // Windows needs SystemRoot for Winsock and a writable temp path for IPC.
                 if (PHP_OS_FAMILY === 'Windows') {
                     $root = getenv('SystemRoot', true);
-                    if ($root !== false && $root !== '') { $environment['SystemRoot'] = $root; }
+                    if ($root !== false && $root !== '') {
+                        $environment['SystemRoot'] = $root;
+                        // PHP looks up cmd.exe on PATH when MadelineProto starts its IPC worker.
+                        $environment['PATH'] = $root.'\\System32';
+                    }
                     $environment['TEMP'] = $environment['TMP'] = sys_get_temp_dir();
                 }
                 $process = new Process($command, $session, $environment,

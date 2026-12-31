@@ -1469,3 +1469,7 @@ TelegramApi explicitly forwards the process-local PHP scan path to Symfony Proce
 ## Telegram Windows IPC
 
 Windows MTProto workers inherit process-local SystemRoot and use the parent PHP temporary directory.
+
+## Telegram Windows IPC
+
+TelegramApi supplies SystemRoot and a System32 PATH for the nested MadelineProto proc_open call.

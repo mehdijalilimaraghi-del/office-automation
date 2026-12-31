@@ -3276,3 +3276,7 @@ Reproduced TG3-SET-PHP-0 after Laravel bootstrap. The fixed local web worker pas
 ## Telegram Windows IPC
 
 Reproduced Winsock 10106 and temp path failure after Laravel bootstrap. IPC probe passed with sockets enabled and Windows paths forwarded. Live proxy login remains pending.
+
+## Telegram Windows IPC
+
+Nested PHP launch verified on local web runtime. Live MTProto proxy remains unverified.

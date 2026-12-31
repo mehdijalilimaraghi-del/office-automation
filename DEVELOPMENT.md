@@ -1378,3 +1378,7 @@ Verify Telegram extension loading through a bootstrapped Laravel web request. St
 ## Telegram Windows IPC
 
 Test Amp IPC from a Laravel web child with sockets enabled. CLI-only probes did not reproduce Winsock 10106.
+
+## Telegram Windows IPC
+
+Reproduce Windows IPC under web PHP using a Symfony child launching PHP -v via string proc_open. ComSpec alone is insufficient.

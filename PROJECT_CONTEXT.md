@@ -2675,3 +2675,7 @@ Scoop may load fileinfo through a scanned ini without a primary ini.
 ## Telegram Windows IPC
 
 Development PHP now loads sockets for Telegram IPC.
+
+## Telegram Windows IPC
+
+Telegram IPC uses a worker-only Windows PATH without changing machine settings.
