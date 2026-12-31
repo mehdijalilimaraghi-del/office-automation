@@ -2651,3 +2651,7 @@ Failed Telegram settings saves retain entered values for correction. Successful 
 ## Telegram bot configuration removal
 
 Removing a Telegram bot disconnects all Telegram account links and skips pending sends. Users must pair again after a new bot is configured. Bale settings and notification history remain intact.
+
+## Telegram connection diagnostics TG2
+
+Telegram settings show the TG2 diagnostic version. Failure messages may include a reference safe to share with support.

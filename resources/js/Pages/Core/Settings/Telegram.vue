@@ -43,6 +43,7 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                     <p class="text-xs font-semibold text-teal-700">تنظیمات سامانه</p>
                     <h1 class="mt-2 text-2xl font-bold text-slate-900">اتصال تلگرام</h1>
                     <p class="mt-2 text-sm leading-7 text-slate-600">ربات سازمان و اتصال MTProto را برای ارسال اعلان‌ها تنظیم کنید.</p>
+                    <p class="mt-1 text-xs text-slate-500">نسخه عیب‌یابی اتصال <span dir="ltr">TG2</span></p>
                 </header>
                 <form class="space-y-5" @submit.prevent="save">
                     <p v-if="bot.missingExtensions.length" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">افزونه‌های PHP موردنیاز روی این محیط فعال نیستند. <span dir="ltr">{{ bot.missingExtensions.join(', ') }}</span></p>

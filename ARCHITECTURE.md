@@ -1445,3 +1445,7 @@ The private MTProto worker returns fixed failure categories through TelegramRunt
 ## Telegram bot configuration removal
 
 Telegram bot deletion uses the existing settings permission and a database transaction. The exact current MTProto session is removed under its session lock; stale workers recheck the current bot before using a session. A failed filesystem cleanup is reported.
+
+## Telegram connection diagnostics TG2
+
+The MTProto worker returns a bounded stage and vendor-source reference without exception messages, credentials or local paths. The application validates the reference before displaying it.

@@ -103,6 +103,13 @@ class MessengerRoutingTest extends TestCase
             new \RuntimeException('Connection refused private-value'), 'initialization'));
         $this->assertSame('config_timeout', TelegramRuntimeFailure::classify(
             new \RuntimeException('Operation timeout', 0, new \RuntimeException('Timeout while waiting for help.getConfig')), 'initialization'));
+        $this->assertSame('ipc_unavailable', TelegramRuntimeFailure::classify(
+            new \RuntimeException('Could not start IPC server!'), 'initialization'));
+        $this->assertSame('runtime_incompatible', TelegramRuntimeFailure::classify(
+            new \Error('Call to undefined method private-value'), 'settings'));
+        $reference = TelegramRuntimeFailure::reference(new \RuntimeException('private-value'), 'initialization');
+        $this->assertSame('TG2-INIT-PHP-0', $reference);
+        $this->assertStringNotContainsString('private-value', $reference);
         $this->assertSame('api_credentials_invalid', TelegramRuntimeFailure::classify(
             new \RuntimeException('API_ID_INVALID'), 'login'));
         $this->assertSame('bot_token_invalid', TelegramRuntimeFailure::classify(
@@ -115,7 +122,8 @@ class MessengerRoutingTest extends TestCase
         $this->app->instance(TelegramApi::class, new class extends TelegramApi {
             public function request(string $token, string $method, array $parameters = []): array
             {
-                return ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0, 'failure' => 'network_failed'];
+                return ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0, 'failure' => 'network_failed',
+                    'reference' => 'TG2-INIT-MP-API-235'];
             }
         });
         try {
@@ -123,6 +131,7 @@ class MessengerRoutingTest extends TestCase
             $this->fail('Expected a network validation error.');
         } catch (ValidationException $error) {
             $this->assertArrayHasKey('proxy_host', $error->errors());
+            $this->assertStringContainsString('TG2-INIT-MP-API-235', $error->errors()['proxy_host'][0]);
             $this->assertStringNotContainsString('PrivateTestToken', json_encode($error->errors()));
         }
     }

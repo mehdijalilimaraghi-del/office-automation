@@ -16,7 +16,7 @@ use danog\MadelineProto\Stream\MTProtoTransport\ObfuscatedStream;
 use App\Modules\Notifications\Services\TelegramRuntimeFailure;
 
 $result = ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0];
-$stage = 'initialization';
+$stage = 'settings';
 try {
     $input = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
     $config = $input['configuration'];
@@ -30,9 +30,11 @@ try {
             'address' => $config['proxy_host'], 'port' => (int) $config['proxy_port'], 'secret' => $config['proxy_secret'],
         ]);
     }
+    $stage = 'initialization';
     $api = new API($input['session'].'/bot', $settings);
     $stage = 'login';
     $api->botLogin($input['token']);
+    $stage = 'request';
     $parameters = $input['parameters'];
     $value = match ($input['method']) {
         'getMe' => $api->getSelf(),
@@ -64,8 +66,10 @@ try {
     $result['code'] = $code === 420 ? 429 : ($code >= 400 && $code <= 599 ? $code : 503);
     $result['retry_after'] = 60;
     $result['failure'] = TelegramRuntimeFailure::classify($error, $stage);
+    $result['reference'] = TelegramRuntimeFailure::reference($error, $stage);
 } catch (\Throwable $error) {
     $result['failure'] = TelegramRuntimeFailure::classify($error, $stage);
+    $result['reference'] = TelegramRuntimeFailure::reference($error, $stage);
 }
 while (ob_get_level() > 0) { ob_end_clean(); }
 fwrite(STDOUT, json_encode($result, JSON_THROW_ON_ERROR));

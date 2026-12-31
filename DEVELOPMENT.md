@@ -1354,3 +1354,7 @@ Test TelegramRuntimeFailure classifications without printing exception messages.
 ## Telegram bot configuration removal
 
 For Telegram changes run MessengerRoutingTest, the full Laravel SQL Server suite and npm run build. Test deletion with synthetic credentials and isolated storage. A synthetic MTProto timeout does not establish production proxy health.
+
+## Telegram connection diagnostics TG2
+
+Test Telegram failure classification and reference sanitization with synthetic exceptions. A local proxy timeout does not establish target-host connectivity.

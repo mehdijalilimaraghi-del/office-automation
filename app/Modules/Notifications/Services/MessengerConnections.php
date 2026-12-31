@@ -67,12 +67,18 @@ abstract class MessengerConnections
                         'ارتباط شبکه با تلگرام برقرار نشد. دسترسی شبکه و تنظیمات پروکسی را از سرور بررسی کنید.'],
                     'config_timeout' => [empty($transport['proxy_host']) ? 'bot_token' : 'proxy_host',
                         'دریافت پیکربندی اولیه تلگرام در مهلت مقرر انجام نشد. مسیر MTProto و دسترسی شبکه سرور به تلگرام را بررسی کنید.'],
+                    'ipc_unavailable' => ['bot_token', 'راه‌اندازی ارتباط داخلی پردازش PHP ممکن نشد. مجوز اجرای پردازش و دسترسی پوشه نشست را بررسی کنید.'],
+                    'runtime_incompatible' => ['bot_token', 'محیط اجرای PHP با نیازمندی‌های کتابخانه تلگرام سازگار نیست. نسخه PHP و افزونه‌های آن را بررسی کنید.'],
                     'session_unavailable' => ['bot_token', 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی سرویس به storage را بررسی کنید.'],
                     'rate_limited' => ['bot_token', 'تلگرام درخواست‌ها را موقتاً محدود کرده است. کمی بعد دوباره تلاش کنید.'],
                     'initialization_failed', 'login_failed' => ['bot_token', 'راه‌اندازی اتصال MTProto ناموفق بود. تنظیمات PHP، شبکه و پروکسی سرور را بررسی کنید.'],
                     default => null,
                 };
                 if ($failure) {
+                    $reference = $identity['reference'] ?? null;
+                    if (is_string($reference) && preg_match('/\ATG2-(?:SET|INIT|LOGIN|REQ|UNKNOWN)-(?:PHP|(?:MP|ASYNC)-[A-Za-z][A-Za-z0-9_]*)-[0-9]{1,6}\z/', $reference)) {
+                        $failure[1] .= ' شناسه پیگیری '.$reference;
+                    }
                     throw ValidationException::withMessages([$failure[0] => $failure[1]]);
                 }
             }

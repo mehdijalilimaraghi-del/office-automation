@@ -26,6 +26,13 @@ final class TelegramRuntimeFailure
             if (str_contains($message, 'FLOOD_WAIT')) {
                 return 'rate_limited';
             }
+            if (str_contains($message, 'COULD NOT START IPC SERVER') || str_contains($message, 'COULD NOT CONNECT TO MADELINEPROTO')) {
+                return 'ipc_unavailable';
+            }
+            if (str_contains($message, 'STARTABLE FIBERS') || str_contains($message, 'PSR EXTENSION')
+                || str_contains($message, 'UNDEFINED METHOD') || str_contains($message, 'NOT FOUND') && str_contains($message, 'CLASS')) {
+                return 'runtime_incompatible';
+            }
             if (str_contains($message, 'PERMISSION DENIED') || str_contains($message, 'ACCESS IS DENIED')
                 || str_contains($message, 'READ-ONLY FILE SYSTEM')) {
                 return 'session_unavailable';
@@ -37,6 +44,27 @@ final class TelegramRuntimeFailure
             }
         }
 
-        return $networkFailure ? 'network_failed' : ($stage === 'initialization' ? 'initialization_failed' : 'login_failed');
+        return $networkFailure ? 'network_failed' : (in_array($stage, ['settings', 'initialization'], true) ? 'initialization_failed' : 'login_failed');
+    }
+
+    /** A support reference containing no exception messages, paths or credentials. */
+    public static function reference(\Throwable $error, string $stage): string
+    {
+        $stage = match ($stage) {
+            'settings' => 'SET', 'initialization' => 'INIT', 'login' => 'LOGIN', 'request' => 'REQ', default => 'UNKNOWN',
+        };
+        $origin = 'PHP';
+        $line = 0;
+        for ($depth = 0; $error !== null && $depth < 6; $depth++, $error = $error->getPrevious()) {
+            $path = str_replace('\\', '/', $error->getFile());
+            $file = basename($path);
+            if (preg_match('~/(vendor/(?:danog/madelineproto|amphp/[^/]+|revolt/event-loop))/~i', $path, $match)
+                && preg_match('/\A[A-Za-z][A-Za-z0-9_]*\.php\z/', $file)) {
+                $package = str_starts_with(strtolower($match[1]), 'vendor/danog/') ? 'MP' : 'ASYNC';
+                $origin = $package.'-'.substr($file, 0, -4);
+                $line = $error->getLine();
+            }
+        }
+        return 'TG2-'.$stage.'-'.$origin.'-'.$line;
     }
 }

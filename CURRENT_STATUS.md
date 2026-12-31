@@ -3244,3 +3244,9 @@ Telegram settings retain inputs after errors and expose sanitized connection fai
 Telegram settings deletion and a specific initial MTProto configuration timeout message are implemented. Focused notification tests pass. Real connectivity through the organization proxy remains unverified.
 
 Verification: 848 SQL Server tests and 6667 assertions passed, the focused notification suite passed, and the frontend build passed. Actual MTProto connectivity and browser acceptance remain unverified.
+
+## Telegram connection diagnostics TG2
+
+The supplied MTProxy was tested locally with synthetic credentials. Initial help.getConfig timed out (TG2-INIT-MP-CallTimeout-61). The target host and real bot remain unverified.
+
+Verification: 848 SQL Server tests and 6672 assertions passed, as did the frontend build. Increasing the synthetic proxy probe timeout to 60 seconds did not resolve the initial timeout.

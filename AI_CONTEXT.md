@@ -2078,3 +2078,7 @@ Telegram settings retain unsaved form values on validation failure and clear sec
 ## Telegram bot configuration removal
 
 Telegram bot removal is available to settings managers. It removes the configured bot, linked accounts and pairing codes, skips pending deliveries and retains notification history. MTProto initial configuration timeouts are reported separately.
+
+## Telegram connection diagnostics TG2
+
+Telegram connection failures include a secret-free TG2 reference identifying the runtime stage and SDK source location.
