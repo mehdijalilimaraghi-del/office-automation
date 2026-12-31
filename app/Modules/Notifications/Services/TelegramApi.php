@@ -6,6 +6,7 @@ namespace App\Modules\Notifications\Services;
 
 use App\Modules\Notifications\Models\TelegramBot;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use RuntimeException;
@@ -13,6 +14,29 @@ use RuntimeException;
 class TelegramApi
 {
     private ?array $configuration = null;
+
+    private function sessionKey(string $token, array $configuration): string
+    {
+        return hash_hmac('sha256', $token.json_encode($configuration), (string) config('app.key'));
+    }
+
+    /** Run the database removal while no worker can use this exact session. */
+    public function removeSession(string $token, array $configuration, \Closure $removeConfiguration): bool
+    {
+        $key = $this->sessionKey($token, $configuration);
+        return Cache::lock('telegram-session-'.$key, 120)->block(3, function () use ($key, $removeConfiguration): bool {
+            $removeConfiguration();
+            $session = storage_path('app/private/telegram/'.$key);
+            if (is_link($session)) { return false; }
+            try {
+                if (is_dir($session)) { File::deleteDirectory($session); }
+            } catch (\Throwable) {
+                return false;
+            }
+            clearstatcache(true, $session);
+            return ! is_dir($session);
+        });
+    }
 
     public function usingConfiguration(array $configuration): static
     {
@@ -31,13 +55,20 @@ class TelegramApi
             throw new RuntimeException('telegram_method_unsupported');
         }
         $configuration = $this->configuration ?? TelegramBot::query()->find(1)?->transport_config ?? [];
-        $key = hash_hmac('sha256', $token.json_encode($configuration), (string) config('app.key'));
+        $key = $this->sessionKey($token, $configuration);
         $session = storage_path('app/private/telegram/'.$key);
-        if (! is_dir($session) && ! mkdir($session, 0700, true) && ! is_dir($session)) {
-            throw new RuntimeException('telegram_session_unavailable');
-        }
         try {
             return Cache::lock('telegram-session-'.$key, 120)->block(3, function () use ($token, $method, $parameters, $configuration, $session): array {
+                if ($this->configuration === null) {
+                    $current = TelegramBot::query()->find(1);
+                    if (! $current || ! $current->enabled || ! hash_equals($current->token, $token)
+                        || ($current->transport_config ?? []) !== $configuration) {
+                        throw new RuntimeException('telegram_connection_changed');
+                    }
+                }
+                if (! is_dir($session) && ! mkdir($session, 0700, true) && ! is_dir($session)) {
+                    throw new RuntimeException('telegram_session_unavailable');
+                }
                 // PHP_BINDIR is a compile-time default and can differ from the running
                 // installation (including Scoop and IIS FastCGI).
                 $php = in_array(PHP_SAPI, ['cli', 'cli-server'], true)
@@ -58,7 +89,7 @@ class TelegramApi
         } catch (ProcessTimedOutException) {
             throw new RuntimeException('telegram_worker_timeout');
         } catch (\Throwable $error) {
-            if ($error instanceof RuntimeException && $error->getMessage() === 'telegram_php_cli_unavailable') {
+            if ($error instanceof RuntimeException && in_array($error->getMessage(), ['telegram_php_cli_unavailable', 'telegram_session_unavailable'], true)) {
                 throw $error;
             }
             throw new RuntimeException('telegram_transport_unconfirmed');

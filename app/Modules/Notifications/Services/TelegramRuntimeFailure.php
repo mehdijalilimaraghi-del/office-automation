@@ -9,8 +9,13 @@ final class TelegramRuntimeFailure
     public static function classify(\Throwable $error, string $stage): string
     {
         // Only fixed codes leave the worker. Exception messages can contain secrets.
+        $networkFailure = false;
         for ($depth = 0; $error !== null && $depth < 6; $depth++, $error = $error->getPrevious()) {
             $message = strtoupper($error->getMessage());
+            if (str_contains($message, 'HELP.GETCONFIG')
+                && (str_contains($message, 'TIMEOUT') || str_contains($message, 'TIMED OUT'))) {
+                return 'config_timeout';
+            }
             if (str_contains($message, 'API_ID_INVALID') || str_contains($message, 'API_HASH_INVALID')) {
                 return 'api_credentials_invalid';
             }
@@ -28,10 +33,10 @@ final class TelegramRuntimeFailure
             if (str_contains($message, 'TIMED OUT') || str_contains($message, 'TIMEOUT')
                 || str_contains($message, 'CONNECTION REFUSED') || str_contains($message, 'CONNECTION RESET')
                 || str_contains($message, 'NAME RESOLUTION') || str_contains($message, 'CONNECT FAILED')) {
-                return 'network_failed';
+                $networkFailure = true;
             }
         }
 
-        return $stage === 'initialization' ? 'initialization_failed' : 'login_failed';
+        return $networkFailure ? 'network_failed' : ($stage === 'initialization' ? 'initialization_failed' : 'login_failed');
     }
 }

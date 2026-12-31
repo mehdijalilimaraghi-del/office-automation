@@ -65,6 +65,8 @@ abstract class MessengerConnections
                     'bot_token_invalid' => ['bot_token', 'توکن ربات تلگرام معتبر نیست.'],
                     'network_failed' => [empty($transport['proxy_host']) ? 'bot_token' : 'proxy_host',
                         'ارتباط شبکه با تلگرام برقرار نشد. دسترسی شبکه و تنظیمات پروکسی را از سرور بررسی کنید.'],
+                    'config_timeout' => [empty($transport['proxy_host']) ? 'bot_token' : 'proxy_host',
+                        'دریافت پیکربندی اولیه تلگرام در مهلت مقرر انجام نشد. مسیر MTProto و دسترسی شبکه سرور به تلگرام را بررسی کنید.'],
                     'session_unavailable' => ['bot_token', 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی سرویس به storage را بررسی کنید.'],
                     'rate_limited' => ['bot_token', 'تلگرام درخواست‌ها را موقتاً محدود کرده است. کمی بعد دوباره تلاش کنید.'],
                     'initialization_failed', 'login_failed' => ['bot_token', 'راه‌اندازی اتصال MTProto ناموفق بود. تنظیمات PHP، شبکه و پروکسی سرور را بررسی کنید.'],

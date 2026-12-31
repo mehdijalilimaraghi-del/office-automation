@@ -3238,3 +3238,9 @@ Pairing checks now display feedback and can process pending bot updates immediat
 MTProxy secret validation now accepts Base64 and URL-safe Base64 alongside hex. Live proxy connectivity remains unverified.
 
 Telegram settings retain inputs after errors and expose sanitized connection failure categories. A synthetic direct connection failed with a network classification; live proxy authentication remains unverified.
+
+## Telegram bot configuration removal
+
+Telegram settings deletion and a specific initial MTProto configuration timeout message are implemented. Focused notification tests pass. Real connectivity through the organization proxy remains unverified.
+
+Verification: 848 SQL Server tests and 6667 assertions passed, the focused notification suite passed, and the frontend build passed. Actual MTProto connectivity and browser acceptance remain unverified.

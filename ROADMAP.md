@@ -2025,3 +2025,7 @@ Verify the new pairing check and test-message delivery with a real connected acc
 Verify Telegram connectivity through the configured MTProxy on the target host.
 
 Confirm Telegram settings with the real proxy and bot credentials on the target host after deployment.
+
+## Telegram bot configuration removal
+
+Telegram configuration supports removal with confirmation. Verify actual MTProto connectivity from the application host before enabling delivery.

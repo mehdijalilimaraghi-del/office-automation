@@ -2647,3 +2647,7 @@ The notifications page provides pairing status feedback and an explicit test mes
 Telegram proxy settings accept the secret value from a proxy link in Base64 or hex format.
 
 Failed Telegram settings saves retain entered values for correction. Successful saves clear secret inputs.
+
+## Telegram bot configuration removal
+
+Removing a Telegram bot disconnects all Telegram account links and skips pending sends. Users must pair again after a new bot is configured. Bale settings and notification history remain intact.

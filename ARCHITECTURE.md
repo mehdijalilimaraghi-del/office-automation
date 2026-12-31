@@ -1441,3 +1441,7 @@ MessengerUserController checks pairing through the existing poller and sends exp
 TelegramProxySecret validates the supported MadelineProto secret formats and produces canonical hex for transport configuration.
 
 The private MTProto worker returns fixed failure categories through TelegramRuntimeFailure; raw exceptions and credentials stay private.
+
+## Telegram bot configuration removal
+
+Telegram bot deletion uses the existing settings permission and a database transaction. The exact current MTProto session is removed under its session lock; stale workers recheck the current bot before using a session. A failed filesystem cleanup is reported.

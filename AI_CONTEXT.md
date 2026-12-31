@@ -2074,3 +2074,7 @@ Users can explicitly check messenger pairing and send a test message only to the
 Telegram MTProxy secrets accept hex and Base64 URL-safe link values and are normalized before encrypted storage.
 
 Telegram settings retain unsaved form values on validation failure and clear secret inputs only after a successful save.
+
+## Telegram bot configuration removal
+
+Telegram bot removal is available to settings managers. It removes the configured bot, linked accounts and pairing codes, skips pending deliveries and retains notification history. MTProto initial configuration timeouts are reported separately.

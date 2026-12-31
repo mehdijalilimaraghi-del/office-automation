@@ -60,6 +60,13 @@ final class TelegramController extends Controller
         return back()->with('telegram_pairing_code', $connections->issueCode($request->user()));
     }
 
+    public function destroy(TelegramConnections $connections)
+    {
+        $removed = $connections->deleteConfiguration();
+        return back()->with('success', $removed ? 'تنظیمات ربات تلگرام و اتصال کاربران حذف شد.'
+            : 'تنظیمات ربات حذف شد، اما پاک‌کردن فایل نشست خصوصی ممکن نشد. دسترسی پوشه storage را بررسی کنید.');
+    }
+
     public function preferences(Request $request, TelegramConnections $connections)
     {
         $data = $request->validate(['notifications' => ['required', 'boolean'], 'reminders' => ['required', 'boolean'],

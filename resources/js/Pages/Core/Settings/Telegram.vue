@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Button } from '@/Components/ui/button';
-import { Head, useForm } from '@inertiajs/vue3';
+import Modal from '@/Components/Modal.vue';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 const props = defineProps<{ bot: { enabled: boolean; username: string | null; api_id: number | null; has_api_hash: boolean;
     proxy_host: string; proxy_port: number; has_proxy_secret: boolean; lastPollAt: string | null; lastError: string | null;
@@ -10,6 +12,24 @@ const form = useForm({ bot_token: '', enabled: props.bot.enabled, api_id: props.
     proxy_host: props.bot.proxy_host, proxy_port: props.bot.proxy_port, proxy_secret: '' });
 const save = () => form.put(route('telegram.settings.update'), { preserveScroll: true, preserveState: true,
     onSuccess: () => form.reset('bot_token', 'api_hash', 'proxy_secret') });
+const confirmDelete = ref(false);
+const deleting = ref(false);
+const deleteError = ref('');
+const deleteBot = () => {
+    if (deleting.value) return;
+    deleting.value = true;
+    deleteError.value = '';
+    router.delete(route('telegram.settings.destroy'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            Object.assign(form, { bot_token: '', enabled: false, api_id: '', api_hash: '', proxy_host: '', proxy_port: 443, proxy_secret: '' });
+            form.clearErrors();
+            confirmDelete.value = false;
+        },
+        onError: (errors) => { deleteError.value = errors.delete_bot ?? 'حذف تنظیمات ممکن نشد. دوباره تلاش کنید.'; },
+        onFinish: () => { deleting.value = false; },
+    });
+};
 const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', api_id: 'شناسه API', api_hash: 'API Hash',
     proxy_host: 'سرور پروکسی', proxy_port: 'پورت پروکسی', proxy_secret: 'Secret پروکسی' };
 </script>
@@ -58,9 +78,23 @@ const fieldLabels: Record<string, string> = { bot_token: 'توکن ربات', ap
                     <label class="flex items-center gap-2 text-sm"><input v-model="form.enabled" type="checkbox" class="accent-teal-700" /> فعال‌سازی اتصال تلگرام</label>
                     <p v-if="bot.username" class="text-sm text-slate-600">ربات فعلی <b dir="ltr">@{{ bot.username }}</b></p>
                     <p v-if="bot.lastError" role="status" class="text-sm text-amber-700">آخرین بررسی اتصال ناموفق بود. مشخصات پروکسی و دسترسی شبکه سرور را بررسی کنید.</p>
-                    <Button type="submit" :disabled="form.processing">{{ form.processing ? 'در حال ذخیره…' : 'ذخیره تنظیمات تلگرام' }}</Button>
+                    <div class="flex flex-wrap gap-3">
+                        <Button type="submit" :disabled="form.processing">{{ form.processing ? 'در حال ذخیره…' : 'ذخیره تنظیمات تلگرام' }}</Button>
+                        <Button v-if="bot.username" type="button" variant="destructive" :disabled="form.processing" @click="deleteError = ''; confirmDelete = true">حذف تنظیمات ربات</Button>
+                    </div>
                 </form>
             </section>
+            <Modal :show="confirmDelete" max-width="lg" :closeable="!deleting" @close="confirmDelete = false">
+                <div class="space-y-4 p-6" dir="rtl">
+                    <h2 class="text-lg font-bold text-slate-900">حذف تنظیمات ربات تلگرام</h2>
+                    <p class="text-sm leading-7 text-slate-600">توکن، مشخصات اتصال و پیوند حساب کاربران حذف می‌شوند. برای دریافت پیام، کاربران باید پس از ثبت ربات دوباره متصل شوند. سابقه اعلان‌ها حفظ می‌شود.</p>
+                    <p v-if="deleteError" role="alert" class="text-sm text-red-700">{{ deleteError }}</p>
+                    <div class="flex gap-3">
+                        <Button type="button" variant="destructive" :disabled="deleting" @click="deleteBot">{{ deleting ? 'در حال حذف…' : 'تأیید حذف' }}</Button>
+                        <Button type="button" variant="outline" :disabled="deleting" @click="confirmDelete = false">انصراف</Button>
+                    </div>
+                </div>
+            </Modal>
         </div>
     </AuthenticatedLayout>
 </template>

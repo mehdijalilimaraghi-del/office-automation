@@ -101,6 +101,8 @@ class MessengerRoutingTest extends TestCase
     {
         $this->assertSame('network_failed', TelegramRuntimeFailure::classify(
             new \RuntimeException('Connection refused private-value'), 'initialization'));
+        $this->assertSame('config_timeout', TelegramRuntimeFailure::classify(
+            new \RuntimeException('Operation timeout', 0, new \RuntimeException('Timeout while waiting for help.getConfig')), 'initialization'));
         $this->assertSame('api_credentials_invalid', TelegramRuntimeFailure::classify(
             new \RuntimeException('API_ID_INVALID'), 'login'));
         $this->assertSame('bot_token_invalid', TelegramRuntimeFailure::classify(
@@ -123,6 +125,50 @@ class MessengerRoutingTest extends TestCase
             $this->assertArrayHasKey('proxy_host', $error->errors());
             $this->assertStringNotContainsString('PrivateTestToken', json_encode($error->errors()));
         }
+    }
+
+    public function test_only_settings_managers_can_delete_telegram_configuration_without_erasing_history(): void
+    {
+        $this->seed(\Database\Seeders\CorePermissionSeeder::class);
+        $admin = User::factory()->create();
+        $user = User::factory()->create();
+        $role = \App\Core\Roles\Models\Role::query()->create(['name' => 'Settings operator', 'code' => 'telegram-delete-test', 'is_active' => true, 'is_system' => false]);
+        $role->permissions()->attach(\App\Core\Permissions\Models\Permission::query()->where('code', 'settings.manage')->firstOrFail()->id, ['scope' => 'organization']);
+        $admin->roles()->attach($role);
+        $config = ['api_id' => 123, 'api_hash' => str_repeat('a', 32)];
+        TelegramBot::create(['id' => 1, 'token' => '123:DeleteTest', 'username' => 'TestBot', 'revision' => 1, 'enabled' => true, 'transport_config' => $config]);
+        BaleBot::create(['id' => 1, 'token' => '123:OtherTest', 'username' => 'OtherBot', 'revision' => 1, 'enabled' => true]);
+        $this->connect($user, 'telegram');
+        $codeUser = User::factory()->create();
+        app(TelegramConnections::class)->issueCode($codeUser);
+        $linkId = DB::table('telegram_links')->value('id');
+        foreach (['pending', 'sent'] as $status) {
+            DB::table('telegram_deliveries')->insert(['user_id' => $user->id, 'link_id' => $linkId,
+                'notification_id' => (string) \Illuminate\Support\Str::uuid(), 'status' => $status, 'available_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->actingAs($user)->delete(route('telegram.settings.destroy'))->assertForbidden();
+        $this->assertDatabaseHas('telegram_bots', ['id' => 1]);
+
+        $originalStorage = $this->app->storagePath();
+        $temporary = sys_get_temp_dir().DIRECTORY_SEPARATOR.'oa-telegram-delete-'.bin2hex(random_bytes(12));
+        $this->app->useStoragePath($temporary);
+        try {
+            $key = hash_hmac('sha256', '123:DeleteTest'.json_encode($config), (string) config('app.key'));
+            $session = storage_path('app/private/telegram/'.$key);
+            \Illuminate\Support\Facades\File::makeDirectory($session, 0700, true);
+            file_put_contents($session.DIRECTORY_SEPARATOR.'test-session', 'synthetic');
+            $this->actingAs($admin)->delete(route('telegram.settings.destroy'))->assertRedirect();
+            $this->assertDirectoryDoesNotExist($session);
+        } finally {
+            $this->app->useStoragePath($originalStorage);
+            if (is_dir($temporary)) { \Illuminate\Support\Facades\File::deleteDirectory($temporary); }
+        }
+        $this->assertDatabaseCount('telegram_bots', 0);
+        $this->assertDatabaseCount('telegram_links', 0);
+        $this->assertDatabaseCount('telegram_pairing_codes', 0);
+        $this->assertDatabaseHas('telegram_deliveries', ['status' => 'skipped', 'error_code' => 'bot_removed']);
+        $this->assertDatabaseHas('telegram_deliveries', ['status' => 'sent']);
+        $this->assertDatabaseHas('bale_bots', ['id' => 1]);
     }
 
     private function connect(User $user, string $provider): void

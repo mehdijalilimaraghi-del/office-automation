@@ -105,6 +105,7 @@ Route::middleware('auth')->group(function () {
         ->whereIn('provider', ['bale', 'telegram'])->middleware('throttle:3,1,messenger-test:')->name('notifications.messenger.test');
     Route::get('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'edit'])->middleware('permission:settings.manage')->name('telegram.settings.edit');
     Route::put('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'configure'])->middleware('permission:settings.manage')->name('telegram.settings.update');
+    Route::delete('/settings/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'destroy'])->middleware('permission:settings.manage')->name('telegram.settings.destroy');
     Route::post('/notifications/telegram/pair', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'pair'])->middleware('throttle:6,1')->name('notifications.telegram.pair');
     Route::put('/notifications/telegram/preferences', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'preferences'])->name('notifications.telegram.preferences');
     Route::delete('/notifications/telegram', [\App\Modules\Notifications\Http\Controllers\TelegramController::class, 'disconnect'])->name('notifications.telegram.disconnect');

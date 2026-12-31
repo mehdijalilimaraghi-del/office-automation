@@ -1350,3 +1350,7 @@ Run MessengerRoutingTest after pairing or test-message changes. Test sends must 
 Use synthetic MTProxy secrets for format tests. Preserve case in Base64 values and never log proxy secrets.
 
 Test TelegramRuntimeFailure classifications without printing exception messages. Preserve form inputs on failed saves and clear sensitive inputs after success only.
+
+## Telegram bot configuration removal
+
+For Telegram changes run MessengerRoutingTest, the full Laravel SQL Server suite and npm run build. Test deletion with synthetic credentials and isolated storage. A synthetic MTProto timeout does not establish production proxy health.
