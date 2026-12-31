@@ -1429,3 +1429,7 @@ The protected `bale.settings.*` routes own bot configuration. User pairing and p
 ## Telegram delivery
 
 MessengerRouting selects Bale, Telegram, both or Telegram first using durable delivery records. Telegram runs a private CLI MTProto client; the configured proxy is required when present.
+
+## Request-scoped checks
+
+Shared RequestMemo stores read-only results on the current HTTP request. RequestSchema uses it for module readiness checks. CLI and mutating requests resolve checks directly.

@@ -13,6 +13,7 @@ use App\Core\CustomFields\Models\CustomFieldValue;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Models\ProjectMember;
 use App\Modules\Tasks\Models\Task;
+use App\Shared\Support\RequestMemo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -173,7 +174,11 @@ class User extends Authenticatable
 
     public function isSystemAdmin(): bool
     {
-        return $this->hasRole('SYSTEM_ADMIN');
+        if (! $this->exists) {
+            return $this->hasRole('SYSTEM_ADMIN');
+        }
+
+        return RequestMemo::remember('system-admin:'.$this->getKey(), fn () => $this->hasRole('SYSTEM_ADMIN'));
     }
 
     /**
@@ -253,6 +258,15 @@ class User extends Authenticatable
     }
 
     public function hasPermission(string $permissionCode): bool
+    {
+        if (! $this->isActive() || ! $this->exists) {
+            return $this->resolvePermission($permissionCode);
+        }
+
+        return RequestMemo::remember('permission:'.$this->getKey().':'.$permissionCode, fn () => $this->resolvePermission($permissionCode));
+    }
+
+    private function resolvePermission(string $permissionCode): bool
     {
         if (! $this->isActive()) {
             return false;

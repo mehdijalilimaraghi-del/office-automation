@@ -9,14 +9,14 @@ use App\Models\User;
 use App\Modules\Email\Models\EmailAccount;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 final class EmailAccess
 {
     public function ready(): bool
     {
-        return Schema::hasTable('unit_email_accounts')
-            && Schema::hasTable('unit_email_delegates');
+        return RequestSchema::hasTable('unit_email_accounts')
+            && RequestSchema::hasTable('unit_email_delegates');
     }
 
     public function administer(User $user): bool

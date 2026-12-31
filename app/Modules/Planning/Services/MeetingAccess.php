@@ -5,13 +5,13 @@ namespace App\Modules\Planning\Services;
 use App\Models\User;
 use App\Modules\Planning\Models\Meeting;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 final class MeetingAccess
 {
     public function ready(): bool
     {
-        return Schema::hasTable('planning_meetings') && Schema::hasTable('planning_task_links');
+        return RequestSchema::hasTable('planning_meetings') && RequestSchema::hasTable('planning_task_links');
     }
 
     public function visible(User $u): Builder

@@ -4,13 +4,13 @@ namespace App\Modules\Sales\Tax;
 
 use App\Models\User;
 use App\Modules\Sales\Models\TaxProfile;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 final class TaxAccess
 {
     public function allowed(User $user, string $operation): bool
     {
-        if (! $user->isActive() || ! in_array($operation, ['send', 'inquire'], true) || ! Schema::hasTable('sales_tax_profiles')) {
+        if (! $user->isActive() || ! in_array($operation, ['send', 'inquire'], true) || ! RequestSchema::hasTable('sales_tax_profiles')) {
             return false;
         }
         $p = TaxProfile::find(1);

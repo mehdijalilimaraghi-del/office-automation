@@ -14,6 +14,7 @@ use App\Modules\Sales\Services\SalesAccess;
 use App\Modules\Sales\Tax\TaxAccess;
 use App\Modules\Telephony\Services\FaxAccessService;
 use App\Modules\Telephony\Services\TelephonyAccessService;
+use App\Shared\Support\RequestSchema;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -64,7 +65,7 @@ class HandleInertiaRequests extends Middleware
                     'telephony_access' => config('telephony.enabled', false) && $request->user() !== null && app(TelephonyAccessService::class)->canEnter($request->user()),
                     'telephony_fax' => config('telephony.enabled', false) && $request->user() !== null && app(FaxAccessService::class)->mayRead($request->user()),
                     'sales_tax' => $request->user() !== null && app(TaxAccess::class)->allowed($request->user(), 'inquire'),
-                    'intelligence_access'=>$request->user()?->isActive()&&\Illuminate\Support\Facades\Schema::hasTable('intelligence_settings'),
+                    'intelligence_access' => $request->user()?->isActive() && RequestSchema::hasTable('intelligence_settings'),
                     'operations_access' => $request->user() !== null && app(OperationsAccess::class)->enter($request->user()),
                     'payroll_access' => $request->user() !== null && app(PayrollAccess::class)->enter($request->user()),
                     'payroll_staff' => $request->user() !== null && app(PayrollAccess::class)->staff($request->user()),

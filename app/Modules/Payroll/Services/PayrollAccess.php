@@ -5,13 +5,13 @@ namespace App\Modules\Payroll\Services;
 use App\Core\Departments\Models\Department;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 final class PayrollAccess
 {
     public function ready(): bool
     {
-        return Schema::hasTable('payroll_settings');
+        return RequestSchema::hasTable('payroll_settings');
     }
 
     public function settings(): object

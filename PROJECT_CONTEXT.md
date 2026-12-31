@@ -2635,3 +2635,7 @@ Only settings administrators configure the organization bot. Each user manages t
 ## Telegram delivery
 
 Users see delivery modes only for connected accounts. Telegram-first falls back to Bale on confirmed failure. Unconfirmed delivery is retained for review to avoid duplicate messages.
+
+## Dashboard response time
+
+Read-only page rendering reuses identical permission and module readiness checks during a single request. Permission changes take effect on the next request.

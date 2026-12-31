@@ -2062,3 +2062,7 @@ The bot token belongs in Settings → Bale and must never be returned as a page 
 ## Telegram delivery
 
 Telegram uses a private MTProto session and optional MTProxy. Never expose bot tokens, API hashes, proxy secrets or session files. Pair users by one-time code.
+
+## Request performance
+
+RequestMemo and RequestSchema reuse read-only checks within a routed safe HTTP request only. Never cache authorization across requests or use this memo for writes.

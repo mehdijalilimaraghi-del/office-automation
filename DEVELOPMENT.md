@@ -1338,3 +1338,7 @@ Run `BaleNotificationTest` and `CallHistoryTest`, then the full Laravel suite, `
 Configure Telegram in Settings with bot token, API ID and API Hash. MTProxy accepts host, port and hexadecimal secret. Keep storage/app/private/telegram private and writable by the scheduler and IIS identities. Verify PHP gmp, openssl, mbstring, xml, fileinfo, iconv and gd on the target host. Run the scheduler every minute. Live credentials and network acceptance remain separate from mocked tests.
 
 The MTProto client MadelineProto is licensed AGPL-3.0-only. Review its license obligations for the intended deployment. Use a dedicated bot without another integration or webhook. A Firefox VPN extension normally covers browser traffic only. A provider-supported local proxy or separate network client is needed for PHP to use the same service.
+
+## Dashboard performance
+
+Run `DashboardTest` and authorization regression tests after changing request memoization. Compare SQL timings and query counts separately; the first connection may be slow independently of page query count.

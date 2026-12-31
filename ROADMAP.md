@@ -2013,3 +2013,7 @@ Include the Settings → Bale entry and its administrator permissions in accepta
 ## Telegram delivery
 
 Verify Telegram MTProto pairing, delivery and proxy connectivity on the target server. Browser VPN extensions do not normally expose a proxy to the server process.
+
+## Dashboard performance acceptance
+
+Verify dashboard response time on the development machine after request-local query deduplication. Investigate SQL connection latency separately if the initial connection remains slow.

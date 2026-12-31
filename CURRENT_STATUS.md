@@ -3225,3 +3225,8 @@ Bot configuration is now under Settings → Bale; the notification center links 
 
 Telegram settings, pairing and four delivery modes are implemented in source. Live MTProto acceptance requires an organization bot, API credentials, PHP extensions and a reachable proxy.
 Local verification passed 841 SQL Server tests (6619 assertions), the production frontend build and isolated Bale/Telegram browser fixtures at 390 and 1280 pixels. The local PHP runtime lacks gmp, so live MTProto connectivity remains unverified.
+
+## Dashboard request performance
+
+Repeated system-admin, permission and module schema checks are reused within a safe HTTP request. Dashboard regression coverage verifies a fresh request rechecks role status. SQL connection latency remains dependent on the local environment.
+The full local SQL Server suite passed 842 tests and 6624 assertions, and the frontend build passed. Actual browser response time remains to be measured.

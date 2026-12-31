@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Modules\Operations\Models\BusinessRequest;
 use App\Modules\Operations\Models\OperationsSetting;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 final class OperationsAccess
 {
@@ -17,7 +17,7 @@ final class OperationsAccess
 
     public function ready(): bool
     {
-        return Schema::hasTable('operations_requests') && Schema::hasTable('operations_settings');
+        return RequestSchema::hasTable('operations_requests') && RequestSchema::hasTable('operations_settings');
     }
 
     public function config(): array

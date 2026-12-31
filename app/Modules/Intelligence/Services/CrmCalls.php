@@ -14,13 +14,13 @@ use App\Modules\Telephony\Models\CallRecord;
 use App\Modules\Telephony\Services\TelephonyAccessService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 final class CrmCalls
 {
     public function enabled(): bool
     {
-        return config('telephony.enabled', false) && Schema::hasTable('intelligence_settings') && Schema::hasTable('crm_call_links') && (bool) (IntelligenceSetting::find(1)?->configuration['pbx_crm_enabled'] ?? false);
+        return config('telephony.enabled', false) && RequestSchema::hasTable('intelligence_settings') && RequestSchema::hasTable('crm_call_links') && (bool) (IntelligenceSetting::find(1)?->configuration['pbx_crm_enabled'] ?? false);
     }
 
     private function matches(iterable $calls): array

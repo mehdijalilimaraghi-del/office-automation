@@ -10,13 +10,13 @@ use App\Modules\Sales\Models\SalesDocument;
 use App\Modules\Sales\Models\SalesSetting;
 use App\Modules\Sales\Tax\TaxAccess;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
+use App\Shared\Support\RequestSchema;
 
 class SalesAccess
 {
     public function ready(): bool
     {
-        return Schema::hasTable('sales_settings') && Schema::hasTable('sales_documents') && Schema::hasTable('sales_tax_dispatches') && Schema::hasColumn('sales_documents', 'invoice_subject');
+        return RequestSchema::hasTable('sales_settings') && RequestSchema::hasTable('sales_documents') && RequestSchema::hasTable('sales_tax_dispatches') && RequestSchema::hasColumn('sales_documents', 'invoice_subject');
     }
 
     public function admin(User $u): bool

@@ -5,13 +5,36 @@ declare(strict_types=1);
 namespace Tests\Feature\Modules\Dashboard;
 
 use App\Models\User;
+use App\Core\Roles\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_reuses_admin_checks_only_within_each_request(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        $role = Role::create(['name' => 'System admin', 'code' => 'SYSTEM_ADMIN', 'is_active' => true, 'is_system' => true]);
+        $user->roles()->attach($role);
+        $checks = 0;
+        DB::listen(function ($query) use (&$checks): void {
+            if (str_contains($query->sql, 'roles') && in_array('SYSTEM_ADMIN', $query->bindings, true)) {
+                $checks++;
+            }
+        });
+
+        $this->actingAs($user)->get('/dashboard')->assertOk();
+        $this->assertLessThanOrEqual(2, $checks, 'Admin checks should be reused on the dashboard.');
+
+        $role->update(['is_active' => false]);
+        $before = $checks;
+        $this->get('/dashboard')->assertOk();
+        $this->assertGreaterThan($before, $checks, 'A new request must recheck role status.');
+    }
 
     public function test_guest_root_redirects_to_login_instead_of_showing_a_separate_landing_page(): void
     {
