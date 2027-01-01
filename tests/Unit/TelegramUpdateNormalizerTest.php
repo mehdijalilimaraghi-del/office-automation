@@ -25,9 +25,26 @@ final class TelegramUpdateNormalizerTest extends TestCase
         $this->assertCount(1, $matches);
         $this->assertSame(123, $matches[0]['message']['from']['id']);
         $this->assertSame(['new_messages' => 1, 'other_updates' => 2, 'pairing_commands' => 2, 'matched' => 1,
+            'peer_types' => ['private_object' => 3],
             'message_previews' => ['/start [48 hex characters]' => 3],
             'code_previews' => ['bbb...bbb', 'aaa...aaa'],
             'rejected' => ['code_mismatch' => 1, 'outgoing' => 1]], $counts);
+    }
+
+    public function test_madelineproto_integer_peers_preserve_private_chat_validation(): void
+    {
+        $update = ['update_id' => 1, 'update' => ['_' => 'updateNewMessage', 'message' => [
+            '_' => 'message', 'peer_id' => 123, 'from_id' => 123, 'message' => '/start example',
+        ]]];
+        $this->assertSame(123, TelegramUpdateNormalizer::normalize($update)['message']['chat']['id']);
+        $update['update']['message']['from_id'] = 124;
+        $this->assertNull(TelegramUpdateNormalizer::normalize($update, $reason));
+        $this->assertSame('sender_mismatch', $reason);
+        foreach ([-123, -1000000000123, 0, '123'] as $peer) {
+            $update['update']['message']['peer_id'] = $peer;
+            $this->assertNull(TelegramUpdateNormalizer::normalize($update, $reason));
+            $this->assertSame('non_private_peer', $reason);
+        }
     }
 
     public function test_incoming_private_message_can_omit_sender(): void

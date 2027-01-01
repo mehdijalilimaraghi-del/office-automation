@@ -2144,3 +2144,7 @@ Pairing scans new_messages and incoming updateNewMessage entries in other_update
 Pairing logs the first failed filter per candidate as a counter.
 
 Pairing diagnostics include fixed message shapes and the first and last three characters of up to three code-shaped arguments per poll. Full codes, free text and account identifiers are omitted.
+
+## Telegram private peer decoding
+
+Pairing accepts positive integer user peers decoded by MadelineProto and typed peerUser values. The peer_types diagnostic logs aggregate shape classifications only. Live pairing verification remains pending.

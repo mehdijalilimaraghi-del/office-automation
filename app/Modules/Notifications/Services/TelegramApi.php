@@ -159,6 +159,11 @@ class TelegramApi
                     }
                     if (count($counts) === 4) {
                         $counts['code_matched'] = $counts['matched'] > 0;
+                        $counts['peer_types'] = [];
+                        foreach (TelegramUpdateNormalizer::PEER_TYPES as $type) {
+                            $count = $result['pairing_counts']['peer_types'][$type] ?? null;
+                            if (is_int($count) && $count > 0) { $counts['peer_types'][$type] = $count; }
+                        }
                         $counts['rejected'] = [];
                         foreach (TelegramUpdateNormalizer::REJECTION_REASONS as $reason) {
                             $count = $result['pairing_counts']['rejected'][$reason] ?? null;

@@ -10,6 +10,29 @@ final class TelegramUpdateNormalizer
         'invalid_update', 'invalid_message', 'outgoing', 'non_private_peer',
         'missing_text', 'sender_mismatch', 'invalid_peer_id', 'command_format', 'code_mismatch',
     ];
+    public const PEER_TYPES = ['private_integer', 'non_positive_integer', 'private_object', 'other_object', 'missing', 'other'];
+
+    private static function peerType(mixed $peer): string
+    {
+        return match (true) {
+            is_int($peer) && $peer > 0 => 'private_integer',
+            is_int($peer) => 'non_positive_integer',
+            is_array($peer) && ($peer['_'] ?? null) === 'peerUser' => 'private_object',
+            is_array($peer) => 'other_object',
+            $peer === null => 'missing',
+            default => 'other',
+        };
+    }
+
+    private static function privatePeerId(mixed $peer): int|string|null
+    {
+        $id = match (self::peerType($peer)) {
+            'private_integer' => $peer,
+            'private_object' => $peer['user_id'] ?? null,
+            default => null,
+        };
+        return (is_int($id) || is_string($id)) && preg_match('/\A[1-9][0-9]{0,15}\z/', (string) $id) ? $id : null;
+    }
 
     public const MESSAGE_PREVIEWS = [
         '[no text]', '[text redacted]', '/start', '/start [48 hex characters]',
@@ -47,6 +70,8 @@ final class TelegramUpdateNormalizer
                     continue;
                 }
                 $counts[$source]++;
+                $peerType = self::peerType($message['peer_id'] ?? null);
+                $counts['peer_types'][$peerType] = ($counts['peer_types'][$peerType] ?? 0) + 1;
                 $preview = self::messagePreview($message['message'] ?? null);
                 $counts['message_previews'][$preview] = ($counts['message_previews'][$preview] ?? 0) + 1;
                 if ($preview === '/start [48 hex characters]'
@@ -89,7 +114,7 @@ final class TelegramUpdateNormalizer
                 || ($raw['_'] ?? '') !== 'updateNewMessage' => 'invalid_update',
             ! is_array($message) || ($message['_'] ?? '') !== 'message' => 'invalid_message',
             (bool) ($message['out'] ?? false) => 'outgoing',
-            ! is_array($message['peer_id'] ?? null) || ($message['peer_id']['_'] ?? '') !== 'peerUser' => 'non_private_peer',
+            ! in_array(self::peerType($message['peer_id'] ?? null), ['private_integer', 'private_object'], true) => 'non_private_peer',
             ! is_string($message['message'] ?? null) => 'missing_text',
             default => null,
         };
@@ -97,18 +122,16 @@ final class TelegramUpdateNormalizer
 
         // Telegram may omit from_id in a private incoming message. In that case
         // peer_id identifies the other participant of this bot conversation.
-        $peer = $message['peer_id']['user_id'] ?? null;
-        $from = $message['from_id'] ?? null;
-        if ($from !== null && (! is_array($from) || ($from['_'] ?? '') !== 'peerUser'
-            || (string) ($from['user_id'] ?? '') !== (string) $peer)) {
-            $reason = 'sender_mismatch';
-            return null;
-        }
-        if (! is_scalar($peer) || ! preg_match('/\A[1-9][0-9]{0,15}\z/', (string) $peer)) {
+        $peer = self::privatePeerId($message['peer_id']);
+        if ($peer === null) {
             $reason = 'invalid_peer_id';
             return null;
         }
-
+        $from = $message['from_id'] ?? null;
+        if ($from !== null && (string) self::privatePeerId($from) !== (string) $peer) {
+            $reason = 'sender_mismatch';
+            return null;
+        }
         return ['update_id' => (int) $update['update_id'], 'message' => [
             'text' => $message['message'], 'from' => ['id' => $peer, 'is_bot' => false],
             'chat' => ['id' => $peer, 'type' => 'private'],
