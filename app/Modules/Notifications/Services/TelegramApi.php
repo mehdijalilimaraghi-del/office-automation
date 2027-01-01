@@ -164,6 +164,20 @@ class TelegramApi
                             $count = $result['pairing_counts']['rejected'][$reason] ?? null;
                             if (is_int($count) && $count > 0) { $counts['rejected'][$reason] = $count; }
                         }
+                        $counts['message_previews'] = [];
+                        foreach (TelegramUpdateNormalizer::MESSAGE_PREVIEWS as $preview) {
+                            $count = $result['pairing_counts']['message_previews'][$preview] ?? null;
+                            if (is_int($count) && $count > 0) { $counts['message_previews'][$preview] = $count; }
+                        }
+                        $counts['code_previews'] = [];
+                        $fragments = $result['pairing_counts']['code_previews'] ?? [];
+                        if (is_array($fragments)) {
+                            foreach (array_slice($fragments, 0, 3) as $fragment) {
+                                if (is_string($fragment) && preg_match('~\A[a-f0-9]{3}\.{3}[a-f0-9]{3}\z~i', $fragment)) {
+                                    $counts['code_previews'][] = $fragment;
+                                }
+                            }
+                        }
                         // The standard production channel may filter out informational logs.
                         try {
                             Log::build(['driver' => 'daily', 'path' => storage_path('logs/telegram-pairing.log'),

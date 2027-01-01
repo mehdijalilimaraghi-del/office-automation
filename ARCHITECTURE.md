@@ -1509,3 +1509,5 @@ Pairing diagnostics record counts and a match flag in the separate rotating Tele
 ## Telegram pairing rejection reasons
 
 Worker rejection counters are validated against a fixed allowlist before logging.
+
+Pairing diagnostics include fixed message shapes and the first and last three characters of up to three code-shaped arguments per poll. Full codes, free text and account identifiers are omitted.

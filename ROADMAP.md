@@ -2093,3 +2093,5 @@ Verify Telegram pairing and the match counters on the deployed IIS release.
 ## Telegram pairing rejection reasons
 
 Identify the failing Telegram pairing filter from production counters.
+
+Pairing diagnostics include fixed message shapes and the first and last three characters of up to three code-shaped arguments per poll. Full codes, free text and account identifiers are omitted.

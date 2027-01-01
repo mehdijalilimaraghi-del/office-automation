@@ -3316,3 +3316,5 @@ Both difference sources have local regression coverage. Live pairing needs verif
 ## Telegram pairing rejection reasons
 
 Live verification of Telegram pairing rejection diagnostics is pending.
+
+Pairing diagnostics include fixed message shapes and the first and last three characters of up to three code-shaped arguments per poll. Full codes, free text and account identifiers are omitted.

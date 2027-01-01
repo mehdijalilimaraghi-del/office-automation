@@ -11,6 +11,26 @@ final class TelegramUpdateNormalizer
         'missing_text', 'sender_mismatch', 'invalid_peer_id', 'command_format', 'code_mismatch',
     ];
 
+    public const MESSAGE_PREVIEWS = [
+        '[no text]', '[text redacted]', '/start', '/start [48 hex characters]',
+        '/start [argument redacted]', '/start [nonstandard separator]',
+    ];
+
+    private static function messagePreview(mixed $text): string
+    {
+        if (! is_string($text) || trim($text) === '') { return '[no text]'; }
+        if (! preg_match('~\A/start(?:@[a-zA-Z0-9_]+)?(?=\s|\z)(.*)\z~us', trim($text), $parts)) {
+            return '[text redacted]';
+        }
+        $suffix = $parts[1];
+        if ($suffix === '') { return '/start'; }
+        if (! str_starts_with($suffix, ' ') || preg_match('~\A \s~u', $suffix)) {
+            return '/start [nonstandard separator]';
+        }
+        return preg_match('~\A [a-f0-9]{48}\z~i', $suffix)
+            ? '/start [48 hex characters]' : '/start [argument redacted]';
+    }
+
     public static function pairingMessages(array $difference, string $codeHash, array &$counts): array
     {
         $sources = ['new_messages' => $difference['new_messages'] ?? [], 'other_updates' => []];
@@ -27,6 +47,16 @@ final class TelegramUpdateNormalizer
                     continue;
                 }
                 $counts[$source]++;
+                $preview = self::messagePreview($message['message'] ?? null);
+                $counts['message_previews'][$preview] = ($counts['message_previews'][$preview] ?? 0) + 1;
+                if ($preview === '/start [48 hex characters]'
+                    && count($counts['code_previews'] ?? []) < 3
+                    && preg_match('~ ([a-f0-9]{48})\z~i', trim($message['message']), $receivedCode)) {
+                    $fragment = substr($receivedCode[1], 0, 3).'...'.substr($receivedCode[1], -3);
+                    if (! in_array($fragment, $counts['code_previews'] ?? [], true)) {
+                        $counts['code_previews'][] = $fragment;
+                    }
+                }
                 $normalized = self::normalize(['update_id' => $message['id'] ?? 0,
                     'update' => ['_' => 'updateNewMessage', 'message' => $message]], $reason);
                 if ($normalized === null) {
