@@ -26,6 +26,7 @@ use danog\MadelineProto\Settings;
 use danog\MadelineProto\Stream\MTProtoTransport\ObfuscatedStream;
 use App\Modules\Notifications\Services\TelegramRuntimeFailure;
 use App\Modules\Notifications\Services\TelegramRuntimeLogger;
+use App\Modules\Notifications\Services\TelegramUpdateNormalizer;
 
 $result = ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0];
 $stage = 'settings';
@@ -58,15 +59,10 @@ try {
         default => throw new \RuntimeException('unsupported_method'),
     };
     if ($input['method'] === 'getUpdates') {
-        $value = array_map(static function (array $update): array {
-            $message = $update['update']['message'] ?? [];
-            $sender = $message['from_id']['user_id'] ?? null;
-            $private = ($message['peer_id']['_'] ?? '') === 'peerUser' && ! ($message['out'] ?? false);
-            return ['update_id' => $update['update_id'], 'message' => [
-                'text' => $message['message'] ?? '', 'from' => ['id' => $sender, 'is_bot' => false],
-                'chat' => ['id' => $sender, 'type' => $private ? 'private' : 'group'],
-            ]];
-        }, $value);
+        $value = array_values(array_filter(array_map(static function (array $update): array {
+            // Keep the cursor for ignored updates without forwarding their content.
+            return TelegramUpdateNormalizer::normalize($update) ?? ['update_id' => $update['update_id']];
+        }, $value)));
     } elseif ($input['method'] === 'getMe') {
         $value = ['username' => $value['username'] ?? null];
     } else {

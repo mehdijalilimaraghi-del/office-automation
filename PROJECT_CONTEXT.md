@@ -2699,3 +2699,7 @@ Failure-only Telegram worker diagnostics use error severity so installations wit
 ## Telegram SDK logger initialization
 
 The MTProto worker discards SDK log messages through a callable logger. File logger destinations such as Windows NUL receive a .log suffix and can fail during initialization. A subprocess regression test starts the installed SDK logger without network access. Real proxy acceptance remains pending.
+
+## Telegram pairing normalization
+
+Telegram pairing accepts only incoming private messages with a valid peer identity and an unexpired code.
