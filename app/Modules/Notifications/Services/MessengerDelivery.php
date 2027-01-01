@@ -161,7 +161,11 @@ abstract class MessengerDelivery
         if ($link->previews && in_array($data['type'] ?? '', ['telephony_missed', 'telephony_voicemail'], true)) {
             $record = CallRecord::query()->find($data['record_id'] ?? null);
             if ($record) {
-                $time = $record->started_at?->setTimezone(config('app.timezone'))->format('Y-m-d H:i');
+                $time = $record->started_at && class_exists(\IntlDateFormatter::class)
+                    ? (new \IntlDateFormatter('fa_IR@calendar=persian', \IntlDateFormatter::NONE,
+                        \IntlDateFormatter::NONE, config('app.timezone'), \IntlDateFormatter::TRADITIONAL, 'yyyy/MM/dd HH:mm'))
+                        ->format($record->started_at)
+                    : null;
                 $details = [
                     $data['message'] ?? '',
                     'نام تماس‌گیرنده: '.($record->caller_name ?: 'نامشخص'),
@@ -169,6 +173,9 @@ abstract class MessengerDelivery
                     'زمان تماس: '.($time ?: 'نامشخص'),
                     'داخلی: '.($record->target_extension ?: 'بدون داخلی'),
                 ];
+                if ($record->callback_number) {
+                    $details[] = 'شمارهٔ اعلام‌شده توسط تماس‌گیرنده: '.$record->callback_number;
+                }
                 $data['message'] = implode("\n", $details);
             }
         }

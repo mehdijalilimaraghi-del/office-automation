@@ -67,7 +67,7 @@ class CallRecordController
             'id' => $record->id, 'direction' => $record->direction, 'result' => $record->result,
             'follow_up_name' => $record->followers->first()?->name,
             'source_extension' => $record->source_extension, 'target_extension' => $record->target_extension,
-            'caller_number' => $record->caller_number, 'dialed_number' => $record->dialed_number,
+            'caller_number' => $record->caller_number, 'callback_number' => $record->callback_number, 'dialed_number' => $record->dialed_number,
             'caller_display_number' => app(\App\Core\ExternalParties\Services\PhoneIdentityService::class)->displayNumber($record->caller_number),
             'participants' => $record->participants->map(fn ($participant) => $participant->only(['extension', 'label']))->values(),
             'caller_name' => $record->caller_name, 'started_at' => $record->started_at->toIso8601String(),

@@ -1428,3 +1428,7 @@ Pairing accepts positive integer user peers decoded by MadelineProto and typed p
 ## Scheduler deployment and call notification details
 
 Run tools/Scheduler/Test-SchedulerDeploymentSync.ps1 under Windows PowerShell 5.1.
+
+## Callback number for unknown callers
+
+Run Test-CallbackCapture.ps1, Test-TelephonyHistory.ps1, and the CallHistoryTest feature suite. Upload the optional callback_number WAV after installing the updated modem host.

@@ -181,7 +181,7 @@ function Save-TelephonyPendingPackage($Connection,[string]$Root) {
   $tail=[Text.Encoding]::ASCII.GetBytes(([string][char]10)+$audioHash);$digestBytes=[byte[]]::new($json.Length+$tail.Length);[Array]::Copy($json,$digestBytes,$json.Length);[Array]::Copy($tail,0,$digestBytes,$json.Length,$tail.Length)
   if((Get-TelephonyHash $digestBytes) -ne $revision){throw 'configuration_hash_mismatch'}
   foreach($asset in @($manifest.call_flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
-   if($asset.Name -notin @('waiting','no_answer','busy','closed','recording','farewell','fax_ready') -or $asset.Value.file -ne ($asset.Name+'.wav') -or $asset.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_package_invalid'}
+   if($asset.Name -notin @('waiting','no_answer','busy','closed','recording','farewell','fax_ready','callback_number') -or $asset.Value.file -ne ($asset.Name+'.wav') -or $asset.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_package_invalid'}
    $audioPath=Join-Path $directory $asset.Value.file
    $null=Invoke-TelephonyHttp $Connection ('prompts/'+$asset.Name) 'GET' $null $audioPath
    if((Get-Item -LiteralPath $audioPath).Length -gt 20MB -or (Get-FileHash -LiteralPath $audioPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $asset.Value.sha256){throw 'configuration_hash_mismatch'}
@@ -203,7 +203,7 @@ function Sync-TelephonyAutomation {
  try{
   $connection=Read-TelephonyPrivateConnection $root
   $response=Invoke-TelephonyHttp $connection 'heartbeat' 'POST' @{runtime_state=$RuntimeState;applied_revision=$state.applied_revision;error_code=$state.error_code;agent_protocol=3} $null
-  $heartbeat=$response.Content|ConvertFrom-Json;$state|Add-Member -NotePropertyName server_capabilities -NotePropertyValue @($heartbeat.capabilities|Where-Object {$_ -in @('call_participants','extension_presence','crm_live_calls')}) -Force;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
+  $heartbeat=$response.Content|ConvertFrom-Json;$state|Add-Member -NotePropertyName server_capabilities -NotePropertyValue @($heartbeat.capabilities|Where-Object {$_ -in @('call_participants','callback_number','extension_presence','crm_live_calls')}) -Force;$state.last_contact_at=[DateTimeOffset]::UtcNow.ToString('o');$state.configuration_revision=$heartbeat.configuration_revision;$state.error_code=$null
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -notmatch '\A[a-f0-9]{64}\z'){throw 'configuration_revision_invalid'}
   if($heartbeat.configuration_ready -and $heartbeat.configuration_revision -ne $state.applied_revision -and ($state.pending_revision -ne $heartbeat.configuration_revision -or -not $state.pending_path -or -not (Test-Path -LiteralPath (Join-Path $state.pending_path 'office-telephony.json')))){
    $pending=Save-TelephonyPendingPackage $connection $root;$state.pending_revision=$pending.revision;$state.pending_path=$pending.path
@@ -259,9 +259,10 @@ function Send-TelephonyCallHistory {
  $connection=Read-TelephonyPrivateConnection (Resolve-TelephonyConnectionRoot $DataRoot)
  $serverCapabilities=@((Read-TelephonySyncState (Resolve-TelephonyConnectionRoot $DataRoot)).server_capabilities)
  Sync-TelephonyCallHistory -LabRoot $LabRoot -ExpectedBinding (Get-TelephonyConnectionBinding -DataRoot $DataRoot) -Deliver {param($event,$AudioPath)
+  if($event.callback_number -and 'callback_number' -notin $serverCapabilities){throw 'history_server_upgrade_required'}
   if($event.participant_extensions -and 'call_participants' -notin $serverCapabilities){throw 'history_server_upgrade_required'}
   $payload=[ordered]@{}
-  foreach($key in @('external_id','configuration_revision','direction','result','source_extension','target_extension','caller_number','dialed_number','started_at','ended_at','connected_seconds','caller_selected_voicemail','participant_extensions')){if($event.PSObject.Properties.Name -contains $key -and $null -ne $event.$key){$payload[$key]=$event.$key}}
+  foreach($key in @('external_id','configuration_revision','direction','result','source_extension','target_extension','caller_number','callback_number','dialed_number','started_at','ended_at','connected_seconds','caller_selected_voicemail','participant_extensions')){if($event.PSObject.Properties.Name -contains $key -and $null -ne $event.$key){$payload[$key]=$event.$key}}
   if($AudioPath){return Send-TelephonyPrivateAudio $connection $payload $AudioPath}
   $response=Invoke-TelephonyHttp $connection 'completions' 'POST' $payload $null
   return $response.Content|ConvertFrom-Json

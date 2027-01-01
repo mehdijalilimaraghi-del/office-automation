@@ -1519,3 +1519,7 @@ Pairing accepts positive integer user peers decoded by MadelineProto and typed p
 ## Scheduler deployment and call notification details
 
 The Scheduler hook wraps the existing release entry and updates only the Windows scheduled task action.
+
+## Callback number for unknown callers
+
+The PBX exports a separate callback_number fact and gates delivery on the server capability. Existing call hashes omit the field when absent.

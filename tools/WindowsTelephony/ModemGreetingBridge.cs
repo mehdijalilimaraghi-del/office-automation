@@ -73,8 +73,8 @@ namespace OfficeAutomation.Telephony.Bridge {
   public int RelayDigits(string digits,CancellationToken cancellation) {
    if(!Regex.IsMatch(digits??"","\\A[0-9A-D*#]{1,32}\\z"))throw new ArgumentException("Invalid bounded modem keys");
    this.cancellation=cancellation;
-   if(closedRoute)return 0;
-   string application=Api("uuid_getvar "+channel+" current_application");if(application!="ivr"&&application!="record")return 0;
+   string application=Api("uuid_getvar "+channel+" current_application");
+   if(application!="play_and_get_digits"&&(closedRoute||(application!="ivr"&&application!="record")))return 0;
    if(!Api("uuid_recv_dtmf "+channel+" "+digits).StartsWith("+OK",StringComparison.Ordinal))throw new IOException("modem_key_delivery_failed");
    return digits.Length;
   }

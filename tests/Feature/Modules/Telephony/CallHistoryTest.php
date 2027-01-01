@@ -167,6 +167,21 @@ class CallHistoryTest extends TestCase
         $this->actingAs($other)->get(route('telephony.calls.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
     }
 
+    public function test_callback_number_is_separate_and_idempotent(): void
+    {
+        $this->extension($this->user());
+        $revision = $this->revision();
+        $data = $this->data($revision, ['result' => 'abandoned', 'target_extension' => null,
+            'caller_number' => null, 'callback_number' => '09123456789', 'connected_seconds' => 0]);
+        $id = $this->completion($data)->assertOk()->json('record_id');
+        $this->completion($data)->assertOk()->assertJsonPath('record_id', $id);
+        $this->assertDatabaseHas('telephony_call_records', ['id' => $id, 'caller_number' => null,
+            'callback_number' => '09123456789']);
+        $this->completion(array_replace($data, ['callback_number' => '09123456780']))->assertConflict();
+        $this->completion(array_replace($data, ['caller_number' => '02112345678']))->assertUnprocessable();
+        $this->completion(array_replace($data, ['callback_number' => '123']))->assertUnprocessable();
+    }
+
     private function user(): User
     {
         return User::factory()->create(['status' => 'active']);

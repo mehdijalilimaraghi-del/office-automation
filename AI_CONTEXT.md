@@ -2152,3 +2152,7 @@ Pairing accepts positive integer user peers decoded by MadelineProto and typed p
 ## Scheduler deployment and call notification details
 
 The optional persistent deployment hook synchronizes the scheduler to the active IIS release after deployment.
+
+## Callback number for unknown callers
+
+Unidentified incoming calls can collect callback digits on the unavailable and closed-hours dialplans.

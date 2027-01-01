@@ -21,7 +21,8 @@ function Write-TelephonyHistoryJson([string]$Path,$Value){
 function ConvertFrom-TelephonyCdr([string]$Line){
  if($Line.Length -gt 2048){throw 'history_row_invalid'}
  $parts=$Line.TrimEnd([char]13).Split('|')
- $binding='';$participants=@();$bridgeCause=''
+ $binding='';$participants=@();$bridgeCause='';$callback=''
+ if($parts.Count -eq 22){$callback=$parts[21];$parts=$parts[0..20]}
  if($parts.Count -eq 21){$bridgeCause=$parts[20];if($bridgeCause -and $bridgeCause -notmatch '\A[A-Z_]{1,64}\z'){throw 'history_row_invalid'};$parts=$parts[0..19]}
  if($parts.Count -eq 20){
   if($parts[19]){if($parts[19] -notmatch '\A[1-9][0-9]{2,5}(?:;[1-9][0-9]{2,5}){0,9}\z'){throw 'history_row_invalid'};$participants=@($parts[19].Split(';')|Select-Object -Unique)}
@@ -55,6 +56,7 @@ function ConvertFrom-TelephonyCdr([string]$Line){
  $cause=if($bridgeCause){$bridgeCause}else{$parts[8]}
  $result=if($direction -ne 'outgoing' -and $bridge -gt 0){'answered'}elseif($cause -eq 'USER_BUSY'){'busy'}elseif($cause -in @('ORIGINATOR_CANCEL','LOSE_RACE')){'cancelled'}elseif($direction -eq 'outgoing'){if($parts[10] -eq 'true'){'dialed'}else{'failed'}}elseif($cause -eq 'CALL_REJECTED'){'failed'}elseif(-not $parts[3]){'abandoned'}else{'missed'}
  $fact=[ordered]@{external_id=$id.ToString('D');configuration_revision=$parts[1];device_binding=$binding;direction=$direction;result=$result;source_extension=if($direction -ne 'incoming'){$parts[2]}else{$null};target_extension=if($direction -ne 'outgoing'){$parts[3]}else{$null};caller_number=if($direction -eq 'incoming' -and $parts[4]){$parts[4]}else{$null};dialed_number=if($direction -eq 'outgoing'){$parts[4]}else{$null};started_at=$start.ToString('o');ended_at=$end.ToString('o');connected_seconds=if($bridge -gt 0){[long]$parts[6]-$bridge}else{0};voicemail_selected=($parts[12] -eq 'true')}
+ if($direction -eq 'incoming' -and -not $parts[4] -and $callback -match '\A0[1-9][0-9]{9}\z'){$fact.callback_number=$callback}
  if($participants.Count -gt 1 -and $direction -ne 'outgoing'){$fact.participant_extensions=$participants}
  return $fact
 }

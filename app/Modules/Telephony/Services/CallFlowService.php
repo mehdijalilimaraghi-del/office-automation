@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 final class CallFlowService
 {
-    public const ROLES = ['waiting', 'no_answer', 'busy', 'closed', 'recording', 'farewell', 'fax_ready'];
+    public const ROLES = ['waiting', 'no_answer', 'busy', 'closed', 'recording', 'farewell', 'fax_ready', 'callback_number'];
 
     public function settings(): array
     {

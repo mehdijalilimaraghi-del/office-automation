@@ -2725,3 +2725,7 @@ Pairing accepts positive integer user peers decoded by MadelineProto and typed p
 ## Scheduler deployment and call notification details
 
 Authorized call notification previews include caller name, number, call time and target extension when available.
+
+## Callback number for unknown callers
+
+The caller enters 11 domestic digits starting with zero. The callback number is self-reported and is kept separate from network caller ID.

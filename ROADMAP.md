@@ -2103,3 +2103,7 @@ Pairing accepts positive integer user peers decoded by MadelineProto and typed p
 ## Scheduler deployment and call notification details
 
 Add caller-entered callback digits for unknown caller IDs on unanswered and closed-hours calls. Keep the network-provided caller ID separate and verify DTMF on the physical modem.
+
+## Callback number for unknown callers
+
+Verify callback capture on physical lines for unknown caller ID, both no-answer and closed-hours cases.

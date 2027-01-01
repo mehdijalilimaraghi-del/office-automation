@@ -86,6 +86,9 @@ final class CallCompletionService
         if ($participantNumbers !== []) {
             $canonical['participant_extensions'] = $participantNumbers;
         }
+        if (! empty($data['callback_number'])) {
+            $canonical['callback_number'] = $data['callback_number'];
+        }
         $hash = hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR));
         $existing = CallRecord::query()->where('external_id', $canonical['external_id'])->first();
         if ($existing) {
@@ -101,6 +104,7 @@ final class CallCompletionService
                     'external_id' => $canonical['external_id'], 'device_id' => $device->id, 'configuration_revision_id' => $revision->id,
                     'direction' => $data['direction'], 'result' => $data['result'], ...$owners,
                     'caller_number' => $data['caller_number'] ?? null, 'dialed_number' => $data['dialed_number'] ?? null,
+                    'callback_number' => $canonical['callback_number'] ?? null,
                     'caller_name' => $data['direction'] === 'incoming' ? app(CallerDisplayService::class)->forNumber($data['caller_number'] ?? null) : null,
                     'started_at' => $start->setTimezone(config('app.timezone')), 'ended_at' => $end->setTimezone(config('app.timezone')),
                     'duration_seconds' => $duration, 'connected_seconds' => $data['connected_seconds'],

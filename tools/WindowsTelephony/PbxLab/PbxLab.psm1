@@ -90,6 +90,7 @@ function Write-LabConfiguration([string]$Root,$LabState,[switch]$ConfigurationOn
     Add-PbxQueues $validation $LabState
     Add-PbxCallFlow $validation $LabState $Root
     Add-PbxBusinessHours $validation $LabState
+    Add-PbxCallbackCapture $validation $LabState
     Add-PbxFaxConfiguration $validation $LabState $Root
     Add-PbxCallerIdentity $validation $LabState
     Add-PbxFarewellRouting $validation $LabState
@@ -116,7 +117,7 @@ function Add-PbxHistoryConfiguration([Xml.XmlDocument]$validation,$LabState){
     $fragment=$validation.CreateDocumentFragment();$fragment.InnerXml='<load module="mod_cdr_csv"/>'
     [void]$validation.SelectSingleNode('/document/section/configuration[@name="modules.conf"]/modules').AppendChild($fragment)
     $cdr=$validation.CreateElement('configuration');$cdr.SetAttribute('name','cdr_csv.conf')
-    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}|${office_transfer_chain}|${bridge_hangup_cause}&#10;</template></templates>'
+    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}|${office_transfer_chain}|${bridge_hangup_cause}|${office_callback_number}&#10;</template></templates>'
     [void]$validation.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($cdr)
     $revision=[string]$LabState.configuration_revision
     if($revision -and $revision -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call ownership revision'}
@@ -138,6 +139,7 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
     $zones=$xml.SelectSingleNode('/document/section/configuration[@name="timezones.conf"]')
     $causeTemplate=if($history){$history.SelectSingleNode('templates/template[@name="office"]')}else{$null}
     $causeCurrent=$causeTemplate -and $causeTemplate.InnerText.Contains('${office_transfer_chain}|${bridge_hangup_cause}')
+    $callbackCurrent=$causeTemplate -and $causeTemplate.InnerText.Trim().EndsWith('|${office_callback_number}')
     $identity= -not $state.modem_gateway -or $xml.SelectSingleNode('//context[@name="office_modem_inbound"]/extension[@name="modem_caller_identity"]')
     $waitingRoutes=@($xml.SelectNodes('/document/section[@name="dialplan"]/context/extension[@name="known_extensions" or starts-with(@name,"ring_group_")]/condition'))
     $waitingCurrent=$true
@@ -151,17 +153,18 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
         }
     }
     $farewellCurrent= -not $state.call_flow -or -not $state.call_flow.audio.farewell -or $xml.SelectSingleNode('//context[@name="office_post_call"]')
-    if($history -and $causeCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
+    if($history -and $causeCurrent -and $callbackCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
     if(-not $history){Add-PbxHistoryConfiguration $xml $state}
-    elseif(-not $causeCurrent){
+    elseif(-not $causeCurrent -or -not $callbackCurrent){
         if(-not $causeTemplate){throw 'Existing CDR template needs review before upgrade'}
         $fields=$causeTemplate.InnerText.TrimEnd([char]10,[char]13).Split('|')
         if($fields.Count -eq 19 -and $fields[18] -eq '${office_device_binding}'){$fields+=@('${office_transfer_chain}','${bridge_hangup_cause}')}
         elseif($fields.Count -eq 20 -and $fields[19] -eq '${office_transfer_chain}'){$fields+=@('${bridge_hangup_cause}')}
-        else{throw 'Existing custom CDR template needs review before upgrade'}
+        elseif($fields.Count -ne 21 -or -not $causeCurrent){throw 'Existing custom CDR template needs review before upgrade'}
+        $fields+=@('${office_callback_number}')
         $causeTemplate.InnerText=($fields -join '|')+[char]10
     }
     if(-not $zones){$data=[Xml.XmlDocument]::new();$data.XmlResolver=$null;$data.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'));[void]$xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($xml.ImportNode($data.DocumentElement,$true))}
@@ -178,13 +181,40 @@ function Assert-PbxCallFlow($Flow,[string[]]$Numbers){
     if($Flow.voicemail_key -notmatch '\A[0-9]\z' -or $Flow.operator_key -notmatch '\A[0-9]\z' -or $Flow.voicemail_key -eq $Flow.operator_key){throw 'Conflicting call-flow keys'}
     if($Flow.audio -is [Array] -and @($Flow.audio).Count){throw 'Invalid call-flow audio map'}
     foreach($property in @($Flow.audio.PSObject.Properties|Where-Object MemberType -eq 'NoteProperty')){
-        if($property.Name -notin @('waiting','no_answer','busy','closed','recording','farewell','fax_ready') -or $property.Value.file -ne ($property.Name+'.wav') -or $property.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call-flow audio asset'}
+        if($property.Name -notin @('waiting','no_answer','busy','closed','recording','farewell','fax_ready','callback_number') -or $property.Value.file -ne ($property.Name+'.wav') -or $property.Value.sha256 -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call-flow audio asset'}
     }
     if($Flow.unavailable_action -eq 'voicemail' -and (-not $Flow.audio.no_answer -or -not $Flow.audio.recording)){throw 'Voicemail requires caller-choice and recording prompts'}
     if($Flow.business_enabled){
         if($Flow.business_enabled -isnot [bool] -or @($Flow.business_days).Count -lt 1 -or @($Flow.business_days).Count -gt 7 -or @($Flow.business_days|Select-Object -Unique).Count -ne @($Flow.business_days).Count -or $Flow.business_timezone -notmatch '\A[A-Za-z_]+(?:/[A-Za-z0-9_+.-]+)*\z' -or $Flow.business_start -notmatch '\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z' -or $Flow.business_end -notmatch '\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z' -or $Flow.business_start -eq $Flow.business_end -or $Flow.closed_action -notin @('hangup','operator') -or -not $Flow.audio.closed){throw 'Invalid business-hours configuration'}
         foreach($day in $Flow.business_days){if([string]$day -notmatch '\A[1-7]\z'){throw 'Invalid business weekday'}}
         if($Flow.closed_action -eq 'operator' -and $Flow.closed_number -notin $Numbers){throw 'Invalid closed-hours operator'}
+    }
+}
+function Add-PbxCallbackCapture([Xml.XmlDocument]$Xml,$State){
+    $asset = $State.call_flow.audio.callback_number
+    if (-not $asset) { return }
+    if ($asset -match '[\x00-\x1f\x27"]|\$\{') { throw 'Invalid callback prompt path' }
+    $prompt = [Security.SecurityElement]::Escape(([string]$asset).Replace('\','/'))
+    $dialplan = $Xml.SelectSingleNode('/document/section[@name="dialplan"]')
+    $fragment = $Xml.CreateDocumentFragment()
+    $fragment.InnerXml = '<context name="office_callback"><extension name="guard_unanswered"><condition field="destination_number" expression="^unanswered$"/><condition field="${bridge_hangup_cause}" expression="^(?!USER_BUSY$|CALL_REJECTED$).*$"><action application="execute_extension" data="collect XML office_callback"/></condition></extension><extension name="collect_callback"><condition field="destination_number" expression="^collect$"/><condition field="${office_authenticated_extension}" expression="^office_modem$"/><condition field="${office_external_number}" expression="^$"/><condition field="${office_callback_attempted}" expression="^$"><action application="set" data="office_callback_attempted=true"/><action application="answer"/><action application="play_and_get_digits" data="11 11 1 8000 # &apos;'+$prompt+'&apos; silence office_callback_number ^0[1-9][0-9]{9}$ 5000"/></condition></extension></context>'
+    [void]$dialplan.AppendChild($fragment)
+    foreach ($xpath in @(
+        'context[@name="office_closed"]/extension[@name="closed_message"]/condition',
+        'context[@name="office_closed_after_prompt"]/extension/condition',
+        'context[@name="office_unavailable"]/extension[@name="no_answer"]/condition'
+    )) {
+        $condition = $dialplan.SelectSingleNode($xpath)
+        if (-not $condition) { continue }
+        $action = $Xml.CreateElement('action')
+        $action.SetAttribute('application', 'execute_extension')
+        $action.SetAttribute('data', $(if ($xpath -like '*office_unavailable*') { 'unanswered XML office_callback' } else { 'collect XML office_callback' }))
+        if ($xpath -like '*closed_message*') {
+            $announcement = $condition.SelectSingleNode('action[@application="playback"]')
+            [void]$condition.InsertAfter($action, $announcement)
+        } else {
+            [void]$condition.PrependChild($action)
+        }
     }
 }
 function Add-PbxBusinessHours([Xml.XmlDocument]$Xml,$State){
@@ -257,7 +287,7 @@ function Add-PbxQueues([Xml.XmlDocument]$Xml,$State){
             if($seen.Add($agentName)){$agent=$Xml.CreateElement('agent');foreach($pair in @(@('name',$agentName),@('type','callback'),@('contact',('[leg_timeout='+$seconds+']user/'+$member+'@'+$State.bind_address)),@('status','Available'),@('max-no-answer','0'),@('wrap-up-time','0'),@('reject-delay-time','3'),@('busy-delay-time','3'),@('no-answer-delay-time','3'))){$agent.SetAttribute($pair[0],$pair[1])};[void]$config.SelectSingleNode('agents').AppendChild($agent)}
             $tier=$Xml.CreateElement('tier');$tier.SetAttribute('agent',$agentName);$tier.SetAttribute('queue',$name);$tier.SetAttribute('level','1');$tier.SetAttribute('position',[string](++$position));[void]$config.SelectSingleNode('tiers').AppendChild($tier)
         }
-        $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
+        $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer -or $State.call_flow.audio.callback_number)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
         $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="queue_'+$group.extension+'"><condition field="destination_number" expression="^'+$group.extension+'$"><action application="set" data="office_target_extension='+$group.extension+'"/><action application="set" data="hangup_after_bridge=true"/><action application="answer"/><action application="callcenter" data="'+$name+'"/>'+$failure+'</condition></extension>'
         [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_lab"]').PrependChild($fragment)
     }
@@ -270,7 +300,7 @@ function Add-PbxRingGroups([Xml.XmlDocument]$Xml,$State){
     foreach($group in @($State.accounts|Where-Object {$_.ring_strategy -in @('simultaneous','sequential')})){
         $separator=if($group.ring_strategy -eq 'simultaneous'){','}else{'|'}
         $dial=(@($group.ring_members|ForEach-Object {'user/'+$_+'@'+$State.bind_address}) -join $separator)
-        $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
+        $failure=if($State.call_flow -and ($State.call_flow.unavailable_action -ne 'hangup' -or $State.call_flow.audio.busy -or $State.call_flow.audio.no_answer -or $State.call_flow.audio.callback_number)){'<action application="transfer" data="'+$group.extension+' XML office_unavailable"/>'}else{'<action application="hangup"/>'}
         $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<extension name="ring_group_'+$group.extension+'"><condition field="destination_number" expression="^'+$group.extension+'$"><action application="set" data="office_target_extension='+$group.extension+'"/><action application="set" data="hangup_after_bridge=true"/><action application="set" data="call_timeout='+$seconds+'"/><action application="set" data="transfer_ringback='+$ringback+'"/><action application="set" data="continue_on_fail=USER_BUSY,NO_ANSWER,NO_USER_RESPONSE,USER_NOT_REGISTERED,NORMAL_TEMPORARY_FAILURE,SUBSCRIBER_ABSENT,CALL_REJECTED"/><action application="bridge" data="'+$dial+'"/>'+$failure+'</condition></extension>'
         Add-PbxConfiguredWaitingMedia $Xml ($fragment.SelectSingleNode('extension/condition')) $State.call_flow
         [void]$context.PrependChild($fragment)
@@ -316,7 +346,7 @@ function Add-PbxCallFlow([Xml.XmlDocument]$Xml,$State,[string]$Root){
     $condition=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context/extension[@name="known_extensions"]/condition')
     $condition.SelectSingleNode('action[@data="call_timeout=30"]').SetAttribute('data',('call_timeout='+[int]$flow.ring_seconds))
     Add-PbxConfiguredWaitingMedia $Xml $condition $flow
-    if($flow.unavailable_action -eq 'hangup' -and -not $flow.audio.busy -and -not $flow.audio.no_answer){return}
+    if($flow.unavailable_action -eq 'hangup' -and -not $flow.audio.busy -and -not $flow.audio.no_answer -and -not $flow.audio.callback_number){return}
     $action=$Xml.CreateElement('action');$action.SetAttribute('application','set');$action.SetAttribute('data','continue_on_fail=USER_BUSY,NO_ANSWER,NO_USER_RESPONSE,USER_NOT_REGISTERED,NORMAL_TEMPORARY_FAILURE,SUBSCRIBER_ABSENT,CALL_REJECTED');[void]$condition.PrependChild($action)
     $action=$Xml.CreateElement('action');$action.SetAttribute('application','transfer');$action.SetAttribute('data','${office_target_extension} XML office_unavailable');[void]$condition.AppendChild($action)
     $fallback='<extension name="prevent_operator_loop"><condition field="${office_operator_attempted}" expression="^true$"><action application="hangup"/></condition></extension>'

@@ -3326,3 +3326,7 @@ Pairing accepts positive integer user peers decoded by MadelineProto and typed p
 ## Scheduler deployment and call notification details
 
 Scheduler action synchronization has local Windows PowerShell coverage. Live IIS and scheduled delivery verification remain pending.
+
+## Callback number for unknown callers
+
+Callback capture and Persian notification timestamps are implemented. Verify physical DTMF and live delivery after deploying server and modem packages.

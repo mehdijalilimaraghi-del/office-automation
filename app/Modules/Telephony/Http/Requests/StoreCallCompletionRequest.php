@@ -30,6 +30,8 @@ class StoreCallCompletionRequest extends FormRequest
             'source_extension' => [...$extension, 'required_if:direction,outgoing,internal', 'prohibited_if:direction,incoming'],
             'target_extension' => [...$extension, 'required_if:direction,internal', 'required_if:result,voicemail', 'prohibited_if:direction,outgoing'],
             'caller_number' => [...$phone, 'prohibited_unless:direction,incoming'],
+            'callback_number' => ['nullable', 'string', 'regex:/\A0[1-9][0-9]{9}\z/', 'prohibited_unless:direction,incoming',
+                Rule::prohibitedIf($this->filled('caller_number'))],
             'dialed_number' => [...$phone, 'required_if:direction,outgoing', 'prohibited_unless:direction,outgoing'],
             'participant_extensions' => ['sometimes', 'array', 'max:10', 'prohibited_if:direction,outgoing'],
             'participant_extensions.*' => ['required', 'string', 'regex:/\A[1-9][0-9]{2,5}\z/', 'distinct'],
