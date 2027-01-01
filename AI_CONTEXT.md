@@ -2138,3 +2138,7 @@ MTProto pairing now captures a Telegram update checkpoint before issuing a code.
 ## Telegram pairing diagnostics
 
 Pairing scans new_messages and incoming updateNewMessage entries in other_updates.
+
+## Telegram pairing rejection reasons
+
+Pairing logs the first failed filter per candidate as a counter.

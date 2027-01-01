@@ -1414,3 +1414,7 @@ Test TelegramPairingCheckpointTest and MessengerRoutingTest against SQL Server. 
 ## Telegram pairing diagnostics
 
 Check storage/logs/telegram-pairing-YYYY-MM-DD.log after a pairing status check.
+
+## Telegram pairing rejection reasons
+
+Inspect the rejected map in the daily Telegram pairing log.

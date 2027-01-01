@@ -1505,3 +1505,7 @@ Proxy pairing replays updates from a per-code MTProto checkpoint. Only the match
 ## Telegram pairing diagnostics
 
 Pairing diagnostics record counts and a match flag in the separate rotating Telegram pairing log.
+
+## Telegram pairing rejection reasons
+
+Worker rejection counters are validated against a fixed allowlist before logging.

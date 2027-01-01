@@ -159,6 +159,11 @@ class TelegramApi
                     }
                     if (count($counts) === 4) {
                         $counts['code_matched'] = $counts['matched'] > 0;
+                        $counts['rejected'] = [];
+                        foreach (TelegramUpdateNormalizer::REJECTION_REASONS as $reason) {
+                            $count = $result['pairing_counts']['rejected'][$reason] ?? null;
+                            if (is_int($count) && $count > 0) { $counts['rejected'][$reason] = $count; }
+                        }
                         // The standard production channel may filter out informational logs.
                         try {
                             Log::build(['driver' => 'daily', 'path' => storage_path('logs/telegram-pairing.log'),

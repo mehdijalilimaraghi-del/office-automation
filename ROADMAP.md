@@ -2089,3 +2089,7 @@ Verify a newly issued pairing command through the configured MTProto proxy after
 ## Telegram pairing diagnostics
 
 Verify Telegram pairing and the match counters on the deployed IIS release.
+
+## Telegram pairing rejection reasons
+
+Identify the failing Telegram pairing filter from production counters.

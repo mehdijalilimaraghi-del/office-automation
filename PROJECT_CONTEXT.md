@@ -2711,3 +2711,7 @@ Telegram pairing codes expire after ten minutes and are matched against private 
 ## Telegram pairing diagnostics
 
 Pairing diagnostics omit message text, codes and account IDs.
+
+## Telegram pairing rejection reasons
+
+Rejection diagnostics record aggregate counts only.

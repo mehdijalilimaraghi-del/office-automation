@@ -24,7 +24,8 @@ final class TelegramUpdateNormalizerTest extends TestCase
         ], hash('sha256', $code), $counts);
         $this->assertCount(1, $matches);
         $this->assertSame(123, $matches[0]['message']['from']['id']);
-        $this->assertSame(['new_messages' => 1, 'other_updates' => 2, 'pairing_commands' => 2, 'matched' => 1], $counts);
+        $this->assertSame(['new_messages' => 1, 'other_updates' => 2, 'pairing_commands' => 2, 'matched' => 1,
+            'rejected' => ['code_mismatch' => 1, 'outgoing' => 1]], $counts);
     }
 
     public function test_incoming_private_message_can_omit_sender(): void

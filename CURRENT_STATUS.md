@@ -3312,3 +3312,7 @@ Checkpoint-based Telegram pairing passes local tests. Live Telegram/IIS acceptan
 ## Telegram pairing diagnostics
 
 Both difference sources have local regression coverage. Live pairing needs verification.
+
+## Telegram pairing rejection reasons
+
+Live verification of Telegram pairing rejection diagnostics is pending.
