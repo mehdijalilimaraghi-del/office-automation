@@ -157,7 +157,22 @@ abstract class MessengerDelivery
 
             return;
         }
-        $text = $this->format($notice->data, $link->previews);
+        $data = $notice->data;
+        if ($link->previews && in_array($data['type'] ?? '', ['telephony_missed', 'telephony_voicemail'], true)) {
+            $record = CallRecord::query()->find($data['record_id'] ?? null);
+            if ($record) {
+                $time = $record->started_at?->setTimezone(config('app.timezone'))->format('Y-m-d H:i');
+                $details = [
+                    $data['message'] ?? '',
+                    'نام تماس‌گیرنده: '.($record->caller_name ?: 'نامشخص'),
+                    'شماره تماس‌گیرنده: '.($record->caller_number ?: 'نامشخص'),
+                    'زمان تماس: '.($time ?: 'نامشخص'),
+                    'داخلی: '.($record->target_extension ?: 'بدون داخلی'),
+                ];
+                $data['message'] = implode("\n", $details);
+            }
+        }
+        $text = $this->format($data, $link->previews);
         try {
             $result = $this->api()->request($bot->token, 'sendMessage', ['chat_id' => $link->chat_id, 'text' => $text]);
         } catch (RuntimeException) {

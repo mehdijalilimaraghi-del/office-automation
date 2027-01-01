@@ -1515,3 +1515,7 @@ Pairing diagnostics include fixed message shapes and the first and last three ch
 ## Telegram private peer decoding
 
 Pairing accepts positive integer user peers decoded by MadelineProto and typed peerUser values. The peer_types diagnostic logs aggregate shape classifications only. Live pairing verification remains pending.
+
+## Scheduler deployment and call notification details
+
+The Scheduler hook wraps the existing release entry and updates only the Windows scheduled task action.
