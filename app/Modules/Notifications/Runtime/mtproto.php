@@ -27,6 +27,7 @@ use danog\MadelineProto\Stream\MTProtoTransport\ObfuscatedStream;
 use App\Modules\Notifications\Services\TelegramRuntimeFailure;
 use App\Modules\Notifications\Services\TelegramRuntimeLogger;
 use App\Modules\Notifications\Services\TelegramUpdateNormalizer;
+use App\Modules\Notifications\Services\TelegramUpdateState;
 
 $result = ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0];
 $stage = 'settings';
@@ -52,6 +53,37 @@ try {
     $value = match ($input['method']) {
         'getMe' => $api->getSelf(),
         'getUpdates' => $api->getUpdates(['offset' => (int) ($parameters['offset'] ?? 0), 'limit' => 100, 'timeout' => 1]),
+        'getPairingState' => $api->updates->getState(),
+        'getPairingUpdates' => (static function () use ($api, $parameters): array {
+            $state = TelegramUpdateState::validate($parameters['state'] ?? null);
+            $codeHash = $parameters['code_hash'] ?? null;
+            if ($state === null || ! is_string($codeHash) || ! preg_match('/\A[a-f0-9]{64}\z/', $codeHash)) {
+                throw new RuntimeException('invalid_pairing_state');
+            }
+            $messages = [];
+            for ($page = 0; $page < 8; $page++) {
+                $difference = $api->updates->getDifference(pts: $state['pts'], date: $state['date'], qts: $state['qts']);
+                $type = $difference['_'] ?? '';
+                if ($type === 'updates.differenceEmpty') { return $messages; }
+                if (! in_array($type, ['updates.difference', 'updates.differenceSlice'], true)) {
+                    throw new RuntimeException('pairing_difference_unavailable');
+                }
+                foreach ($difference['new_messages'] ?? [] as $message) {
+                    if (! is_array($message) || ! is_string($message['message'] ?? null)
+                        || ! preg_match('/\A\/start(?:@[a-zA-Z0-9_]+)? ([a-f0-9]{48})\z/', trim($message['message']), $match)
+                        || ! hash_equals($codeHash, hash('sha256', $match[1]))) {
+                        continue;
+                    }
+                    $normalized = TelegramUpdateNormalizer::normalize(['update_id' => $message['id'] ?? 0,
+                        'update' => ['_' => 'updateNewMessage', 'message' => $message]]);
+                    if ($normalized !== null) { $messages[] = $normalized; }
+                }
+                if ($type === 'updates.difference') { return $messages; }
+                $state = TelegramUpdateState::validate($difference['intermediate_state'] ?? null);
+                if ($state === null) { throw new RuntimeException('invalid_pairing_state'); }
+            }
+            throw new RuntimeException('pairing_difference_unavailable');
+        })(),
         'sendMessage' => $api->messages->sendMessage(peer: (int) $parameters['chat_id'], message: $parameters['text']),
         'sendDocument' => $api->sendDocument(peer: (int) $parameters['chat_id'],
             file: new \Amp\ByteStream\ReadableBuffer(base64_decode($parameters['audio'], true)),
@@ -63,6 +95,10 @@ try {
             // Keep the cursor for ignored updates without forwarding their content.
             return TelegramUpdateNormalizer::normalize($update) ?? ['update_id' => $update['update_id']];
         }, $value)));
+    } elseif ($input['method'] === 'getPairingState') {
+        $value = TelegramUpdateState::validate($value) ?? throw new RuntimeException('invalid_pairing_state');
+    } elseif ($input['method'] === 'getPairingUpdates') {
+        // Only validated private pairing commands leave the worker.
     } elseif ($input['method'] === 'getMe') {
         $value = ['username' => $value['username'] ?? null];
     } else {

@@ -72,7 +72,7 @@ class TelegramApi
             // Native MTProto receives updates independently of the HTTP Bot API webhook.
             return ['ok' => true, 'result' => ['url' => ''], 'code' => 200, 'retry_after' => 0];
         }
-        if (! in_array($method, ['getMe', 'getUpdates', 'sendMessage', 'sendDocument'], true)) {
+        if (! in_array($method, ['getMe', 'getUpdates', 'getPairingState', 'getPairingUpdates', 'sendMessage', 'sendDocument'], true)) {
             throw new RuntimeException('telegram_method_unsupported');
         }
         $key = $this->sessionKey($token, $configuration);

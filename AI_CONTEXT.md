@@ -2130,3 +2130,7 @@ The MTProto worker discards SDK log messages through a callable logger. File log
 ## Telegram pairing normalization
 
 Telegram MTProto pairing normalizes incoming private messages when the optional sender field is absent.
+
+## Telegram pairing checkpoints
+
+MTProto pairing now captures a Telegram update checkpoint before issuing a code.

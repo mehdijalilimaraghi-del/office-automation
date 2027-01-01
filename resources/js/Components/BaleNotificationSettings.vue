@@ -38,7 +38,14 @@ const settingsUrl = computed(() => route(`${provider.value}.settings.edit`));
 const confirmDisconnect = ref(false);
 const savePrefs = () => prefs.put(route(`notifications.${provider.value}.preferences`), { preserveScroll: true });
 watch(() => prefs.calls, (enabled) => { if (!enabled) prefs.voice_files = false; });
-const pair = () => router.post(route(`notifications.${provider.value}.pair`), {}, { preserveScroll: true });
+const pair = () => router.post(route(`notifications.${provider.value}.pair`), {}, {
+    preserveScroll: true,
+    onError: (errors) => {
+        feedbackSuccess.value = false;
+        feedback.value = String(errors.telegram ?? 'ساخت کد اتصال ممکن نشد. دوباره تلاش کنید.');
+    },
+    onSuccess: () => { feedback.value = ''; },
+});
 const disconnect = () => router.delete(route(`notifications.${provider.value}.disconnect`), { preserveScroll: true, onFinish: () => { confirmDisconnect.value = false; } });
 const checking = ref(false);
 const testing = ref(false);

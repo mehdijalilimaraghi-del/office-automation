@@ -1406,3 +1406,7 @@ The MTProto worker discards SDK log messages through a callable logger. File log
 ## Telegram pairing normalization
 
 Run tests/Unit/TelegramUpdateNormalizerTest.php and the notification feature tests. Live Telegram acceptance is separate.
+
+## Telegram pairing checkpoints
+
+Test TelegramPairingCheckpointTest and MessengerRoutingTest against SQL Server. The additive migration stores non-secret update checkpoints.

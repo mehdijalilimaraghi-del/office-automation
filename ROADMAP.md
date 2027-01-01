@@ -2081,3 +2081,7 @@ The MTProto worker discards SDK log messages through a callable logger. File log
 ## Telegram pairing normalization
 
 Verify a fresh Telegram pairing command through the configured MTProto proxy on IIS.
+
+## Telegram pairing checkpoints
+
+Verify a newly issued pairing command through the configured MTProto proxy after deployment.

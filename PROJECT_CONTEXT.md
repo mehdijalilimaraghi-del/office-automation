@@ -2703,3 +2703,7 @@ The MTProto worker discards SDK log messages through a callable logger. File log
 ## Telegram pairing normalization
 
 Telegram pairing accepts only incoming private messages with a valid peer identity and an unexpired code.
+
+## Telegram pairing checkpoints
+
+Telegram pairing codes expire after ten minutes and are matched against private incoming commands.

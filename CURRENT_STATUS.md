@@ -3304,3 +3304,7 @@ The MTProto worker discards SDK log messages through a callable logger. File log
 ## Telegram pairing normalization
 
 Telegram private-message normalization is covered by local tests. Live proxy pairing remains to be verified.
+
+## Telegram pairing checkpoints
+
+Checkpoint-based Telegram pairing passes local tests. Live Telegram/IIS acceptance remains pending.

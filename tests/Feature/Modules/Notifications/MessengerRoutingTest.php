@@ -358,17 +358,23 @@ class MessengerRoutingTest extends TestCase
     {
         TelegramBot::create(['id' => 1, 'token' => '123:TestToken', 'username' => 'TestBot',
             'revision' => 1, 'enabled' => true, 'transport_config' => ['use_proxy' => true], 'update_offset' => 42]);
+        $user = User::factory()->create();
+        $code = str_repeat('a', 48);
+        DB::table('telegram_pairing_codes')->insert(['user_id' => $user->id, 'code_hash' => hash('sha256', $code),
+            'bot_revision' => 1, 'expires_at' => now()->addMinutes(10),
+            'mtproto_state' => json_encode(['pts' => 12, 'date' => 34, 'qts' => 0])]);
         $this->app->instance(TelegramApi::class, new class extends TelegramApi {
             public function request(string $token, string $method, array $parameters = []): array {
-                if ($method === 'getWebhookInfo') { return ['ok' => true, 'result' => ['url' => '']]; }
                 $bot = TelegramBot::query()->findOrFail(1);
                 $bot->transport_config = ['use_proxy' => false];
                 $bot->update_offset = 0;
                 $bot->save();
-                return ['ok' => true, 'result' => [['update_id' => 43]]];
+                return ['ok' => true, 'result' => [['message' => ['text' => '/start '.str_repeat('a', 48),
+                    'from' => ['id' => 12345, 'is_bot' => false], 'chat' => ['id' => 12345, 'type' => 'private']]]]];
             }
         });
         app(TelegramDelivery::class)->poll();
         $this->assertSame(0, TelegramBot::query()->findOrFail(1)->update_offset);
+        $this->assertDatabaseMissing('telegram_links', ['user_id' => $user->id]);
     }
 }

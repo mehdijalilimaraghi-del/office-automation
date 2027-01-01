@@ -1497,3 +1497,7 @@ The MTProto worker discards SDK log messages through a callable logger. File log
 ## Telegram pairing normalization
 
 TelegramUpdateNormalizer converts MTProto private messages at the runtime boundary; pairing authorization remains in MessengerConnections.
+
+## Telegram pairing checkpoints
+
+Proxy pairing replays updates from a per-code MTProto checkpoint. Only the matching private command leaves the worker.
