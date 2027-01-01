@@ -157,7 +157,8 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
     $farewellCurrent= -not $state.call_flow -or -not $state.call_flow.audio.farewell -or $xml.SelectSingleNode('//context[@name="office_post_call"]')
     $answerHooksCurrent= -not $xml.SelectSingleNode('//context[@name="office_lab"]/extension/condition/action[@application="bridge" or @application="callcenter"]') -or [bool]$xml.SelectSingleNode('//context[@name="office_lab"]//action[@application="export" and starts-with(@data,"nolocal:api_on_answer=")]')
     $closedCurrent= -not $xml.SelectSingleNode('//context[@name="office_closed"]') -or [bool]$xml.SelectSingleNode('//context[@name="office_closed"]//action[@data="office_closed_hours=true"]')
-    if($history -and $causeCurrent -and $callbackCurrent -and $answerHooksCurrent -and $closedCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
+    $callbackRouteCurrent= -not $state.call_flow.audio.callback_number -or [bool]$xml.SelectSingleNode('//context[@name="office_callback"]/extension[@name="confirmed_callback"]')
+    if($history -and $causeCurrent -and $callbackCurrent -and $answerHooksCurrent -and $closedCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent -and $callbackRouteCurrent){return}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
@@ -178,6 +179,11 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
     if(-not $farewellCurrent){Add-PbxFarewellRouting $xml $state}
     Add-PbxAnswerEvidence $xml
     Add-PbxClosedEvidence $xml
+    if(-not $callbackRouteCurrent){
+        $oldCallback=$xml.SelectSingleNode('//context[@name="office_callback"]')
+        if($oldCallback){[void]$oldCallback.ParentNode.RemoveChild($oldCallback)}
+        Add-PbxCallbackCapture $xml $state -ContextOnly:([bool]$oldCallback)
+    }
     if(-not $waitingCurrent){foreach($condition in $waitingRoutes){Add-PbxConfiguredWaitingMedia $xml $condition $state.call_flow}}
     $backup=$path+'.before-history-'+[guid]::NewGuid().ToString('N');Copy-Item -LiteralPath $path -Destination $backup
     [IO.File]::WriteAllText($path,$xml.OuterXml,[Text.UTF8Encoding]::new($false))
@@ -198,15 +204,21 @@ function Assert-PbxCallFlow($Flow,[string[]]$Numbers){
         if($Flow.closed_action -eq 'operator' -and $Flow.closed_number -notin $Numbers){throw 'Invalid closed-hours operator'}
     }
 }
-function Add-PbxCallbackCapture([Xml.XmlDocument]$Xml,$State){
+function Add-PbxCallbackCapture([Xml.XmlDocument]$Xml,$State,[switch]$ContextOnly){
     $asset = $State.call_flow.audio.callback_number
     if (-not $asset) { return }
     if ($asset -match '[\x00-\x1f\x27"]|\$\{') { throw 'Invalid callback prompt path' }
     $prompt = [Security.SecurityElement]::Escape(([string]$asset).Replace('\','/'))
     $dialplan = $Xml.SelectSingleNode('/document/section[@name="dialplan"]')
     $fragment = $Xml.CreateDocumentFragment()
-    $fragment.InnerXml = '<context name="office_callback"><extension name="guard_unanswered"><condition field="destination_number" expression="^unanswered$"/><condition field="${bridge_hangup_cause}" expression="^(?!USER_BUSY$|CALL_REJECTED$).*$"><action application="execute_extension" data="collect XML office_callback"/></condition></extension><extension name="collect_callback"><condition field="destination_number" expression="^collect$"/><condition field="${office_authenticated_extension}" expression="^office_modem$"/><condition field="${office_external_number}" expression="^$"/><condition field="${office_callback_attempted}" expression="^$"><action application="set" data="office_callback_attempted=true"/><action application="answer"/><action application="play_and_get_digits" data="11 11 1 8000 # &apos;'+$prompt+'&apos; silence office_callback_number ^0[1-9][0-9]{9}$ 5000"/></condition></extension></context>'
+    $farewell = if ($State.call_flow.audio.farewell) {
+        $path = [string]$State.call_flow.audio.farewell
+        if ($path -match '[\x00-\x1f\x27"]|\$\{') { throw 'Invalid callback farewell path' }
+        '<action application="set" data="playback_terminators=none"/><action application="playback" data="'+[Security.SecurityElement]::Escape($path.Replace('\','/'))+'"/>'
+    } else { '' }
+    $fragment.InnerXml = '<context name="office_callback"><extension name="guard_unanswered"><condition field="destination_number" expression="^unanswered$"/><condition field="${bridge_hangup_cause}" expression="^(?!USER_BUSY$|CALL_REJECTED$).*$"><action application="execute_extension" data="collect XML office_callback"/></condition></extension><extension name="collect_callback"><condition field="destination_number" expression="^collect$"/><condition field="${office_authenticated_extension}" expression="^office_modem$"/><condition field="${office_external_number}" expression="^$"/><condition field="${office_callback_attempted}" expression="^$"><action application="set" data="office_callback_attempted=true"/><action application="answer"/><action application="unset" data="read_terminator_used"/><action application="play_and_get_digits" data="11 12 1 15000 * &apos;'+$prompt+'&apos; silence office_callback_number ^0[1-9][0-9]{9}$ 10000"/><action application="execute_extension" data="confirm XML office_callback"/></condition></extension><extension name="confirmed_callback"><condition field="destination_number" expression="^confirm$"/><condition field="${read_terminator_used}" expression="^\*$"/><condition field="${office_callback_number}" expression="^0[1-9][0-9]{9}$">'+$farewell+'<action application="hangup" data="NORMAL_CLEARING"/></condition></extension><extension name="discard_unconfirmed_callback"><condition field="destination_number" expression="^confirm$"><action application="unset" data="office_callback_number"/></condition></extension></context>'
     [void]$dialplan.AppendChild($fragment)
+    if($ContextOnly){return}
     foreach ($xpath in @(
         'context[@name="office_closed"]/extension[@name="closed_message"]/condition',
         'context[@name="office_closed_after_prompt"]/extension/condition',

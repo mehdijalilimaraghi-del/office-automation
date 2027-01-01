@@ -161,7 +161,7 @@ final class CallCompletionService
                 if ($record->voicemail_path) {
                     $notifications->telephonyVoicemail($recipient, $record->id, $record->target_extension);
                 } else {
-                    $notifications->telephonyMissed($recipient, $record->id, $record->target_extension ?? '', $record->result === 'closed');
+                    $notifications->telephonyMissed($recipient, $record->id, $record->target_extension ?? '', $record->result === 'closed', $record->callback_number);
                 }
             }
         }

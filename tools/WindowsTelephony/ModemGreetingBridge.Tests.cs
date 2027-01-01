@@ -21,6 +21,7 @@ public sealed class GreetingControlFixture : IGreetingCallControl {
  public void Open(string channel,string callId,CancellationToken c){c.ThrowIfCancellationRequested();if(RejectOpen)throw new IOException("rejected_control");Opened=true;}
  public void BeginMenu(CancellationToken c,bool hardware){Hardware=hardware;c.ThrowIfCancellationRequested();if(RejectStart)throw new IOException("rejected_menu");Started=true;}
  public int RelayDigits(string keys,CancellationToken c){Keys+=keys;if(OnRelay!=null)OnRelay();return keys.Length;}
+ public int RelayCallbackDigits(string keys,CancellationToken c){Keys+=keys;if(OnRelay!=null)OnRelay();return keys.Length;}
  public void Dispose(){Disposed=true;}
 }
 public static class ModemGreetingChecks {
@@ -40,6 +41,8 @@ public static class ModemGreetingChecks {
    Check(!control.Started,"Menu started before modem duplex readiness");
    endpoint.BeginDuplex();Check(!endpoint.MenuStarted,"Menu must wait for receive-path warmup");for(int i=0;i<26;i++)endpoint.TransmitAudio(160);Check(endpoint.MenuStarted&&control.Started&&!control.Hardware,"Menu not started after warmup");
    Check(endpoint.TransmitAudio(160).All(x=>x==137),"Conversation audio changed");
+   endpoint.ReceiveDigit('0');endpoint.ReceiveDigit('*');endpoint.TransmitAudio(160);
+   Check(control.Keys=="0*"&&endpoint.RelayedDigitCount==2,"Post-greeting callback keys were not relayed");
    endpoint.ReceiveAudio(new byte[160]);Check(audio.Received,"Caller audio not bridged after greeting");
    endpoint.Dispose();Check(audio.Disposed&&control.Disposed,"Endpoints not closed");
    // Failure before modem answer and after the VTX-to-VTR transition both restore state.

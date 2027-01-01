@@ -26,10 +26,10 @@ final class NotificationService
         }
     }
 
-    public function telephonyMissed(User $recipient, int $recordId, string $extension, bool $closed = false): void
+    public function telephonyMissed(User $recipient, int $recordId, string $extension, bool $closed = false, ?string $callbackNumber = null): void
     {
         if ($recipient->isActive()) {
-            $recipient->notify(new \App\Modules\Notifications\Notifications\MissedCallNotification($recordId, $extension, $closed));
+            $recipient->notify(new \App\Modules\Notifications\Notifications\MissedCallNotification($recordId, $extension, $closed, $callbackNumber));
         }
     }
 

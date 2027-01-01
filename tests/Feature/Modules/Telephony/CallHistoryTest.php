@@ -145,6 +145,11 @@ class CallHistoryTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('stats.closed', 1)
                 ->where('records.data.0.id', $id)->where('records.data.0.caller_display_number', '09365209055'));
         $this->assertDatabaseHas('telephony_call_records', ['id' => $id, 'caller_number' => '989365209055']);
+        $this->completion($this->data($this->revision(), [
+            'result' => 'closed', 'target_extension' => null, 'caller_number' => null, 'callback_number' => '09365209055',
+        ]))->assertOk();
+        Notification::assertSentTo($owner, \App\Modules\Notifications\Notifications\MissedCallNotification::class,
+            fn ($notification) => str_contains($notification->toArray($owner)['message'], '09365209055'));
     }
 
     public function test_busy_and_unanswered_have_independent_counts_and_result_filters(): void

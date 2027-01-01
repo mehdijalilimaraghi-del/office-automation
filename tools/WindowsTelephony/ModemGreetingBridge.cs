@@ -12,6 +12,7 @@ namespace OfficeAutomation.Telephony.Bridge {
   void Open(string channel,string callId,CancellationToken cancellation);
   void BeginMenu(CancellationToken cancellation,bool hardwareDigits);
   int RelayDigits(string digits,CancellationToken cancellation);
+  int RelayCallbackDigits(string digits,CancellationToken cancellation);
  }
  // Fixed loopback-only commands for this authenticated SIP dialog. No general API exposed.
  public sealed class GreetingCallControl : IGreetingCallControl {
@@ -70,10 +71,13 @@ namespace OfficeAutomation.Telephony.Bridge {
    var watch=Stopwatch.StartNew();
    while(Api("uuid_getvar "+channel+" current_application")!="ivr"){cancellation.ThrowIfCancellationRequested();if(watch.ElapsedMilliseconds>2000)throw new IOException("local_greeting_menu_not_ready");Thread.Sleep(10);}
   }
-  public int RelayDigits(string digits,CancellationToken cancellation) {
+  public int RelayDigits(string digits,CancellationToken cancellation) {return RelayDigitsCore(digits,cancellation,false);}
+  public int RelayCallbackDigits(string digits,CancellationToken cancellation) {return RelayDigitsCore(digits,cancellation,true);}
+  int RelayDigitsCore(string digits,CancellationToken cancellation,bool callbackOnly) {
    if(!Regex.IsMatch(digits??"","\\A[0-9A-D*#]{1,32}\\z"))throw new ArgumentException("Invalid bounded modem keys");
    this.cancellation=cancellation;
    string application=Api("uuid_getvar "+channel+" current_application");
+   if(callbackOnly&&application!="play_and_get_digits")return 0;
    if(application!="play_and_get_digits"&&(closedRoute||(application!="ivr"&&application!="record")))return 0;
    if(!Api("uuid_recv_dtmf "+channel+" "+digits).StartsWith("+OK",StringComparison.Ordinal))throw new IOException("modem_key_delivery_failed");
    return digits.Length;
@@ -112,8 +116,7 @@ namespace OfficeAutomation.Telephony.Bridge {
    control.Open(sip==null?fixtureChannel:sip.GreetingChannel,sip==null?fixtureCallId:sip.DialogCallId,cancellation);opened=true;
   }
   public void ReceiveDigit(char digit) {
-   if(sip!=null&&sip.InitialPromptRole=="closed")return;
-   if(disposed||!opened||(MenuStarted&&!HardwareKeypadMode))return;
+   if(disposed||!opened||(sip!=null&&sip.InitialPromptRole=="closed"&&!MenuStarted))return;
    if(!((digit>='0'&&digit<='9')||digit=='*'||digit=='#'||(digit>='A'&&digit<='D')))return;
    if(pendingDigits.Length>=32)throw new InvalidDataException("modem_key_queue_limit");
    pendingDigits.Append(digit);BufferedDigitCount++;
@@ -126,8 +129,9 @@ namespace OfficeAutomation.Telephony.Bridge {
     if(!MenuStarted&&duplexSamples>=4000){
      HardwareKeypadMode=pendingDigits.Length>0;control.BeginMenu(cancellation,HardwareKeypadMode);MenuStarted=true;
     }
-    if(MenuStarted&&HardwareKeypadMode&&pendingDigits.Length>0){
-     string digits=pendingDigits.ToString();pendingDigits.Clear();RelayedDigitCount+=control.RelayDigits(digits,cancellation);
+    if(MenuStarted&&pendingDigits.Length>0){
+     string digits=pendingDigits.ToString();pendingDigits.Clear();
+     RelayedDigitCount+=HardwareKeypadMode?control.RelayDigits(digits,cancellation):control.RelayCallbackDigits(digits,cancellation);
     }
     duplexSamples+=count;return audio.TransmitAudio(count);
    }

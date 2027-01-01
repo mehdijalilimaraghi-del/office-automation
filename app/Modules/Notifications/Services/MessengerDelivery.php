@@ -178,7 +178,7 @@ abstract class MessengerDelivery
                         ? 'وضعیت: تماس خارج از ساعت کاری'
                         : 'داخلی: '.($record->target_extension ?: 'بدون داخلی'),
                 ];
-                if ($record->callback_number) {
+                if ($record->callback_number && ! str_contains($data['message'] ?? '', $record->callback_number)) {
                     $details[] = 'شمارهٔ اعلام‌شده توسط تماس‌گیرنده:';
                     $details[] = $record->callback_number;
                 }
