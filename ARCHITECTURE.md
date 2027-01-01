@@ -1501,3 +1501,7 @@ TelegramUpdateNormalizer converts MTProto private messages at the runtime bounda
 ## Telegram pairing checkpoints
 
 Proxy pairing replays updates from a per-code MTProto checkpoint. Only the matching private command leaves the worker.
+
+## Telegram pairing diagnostics
+
+Pairing diagnostics record counts and a match flag in the separate rotating Telegram pairing log.

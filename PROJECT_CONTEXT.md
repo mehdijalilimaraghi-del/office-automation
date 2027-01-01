@@ -2707,3 +2707,7 @@ Telegram pairing accepts only incoming private messages with a valid peer identi
 ## Telegram pairing checkpoints
 
 Telegram pairing codes expire after ten minutes and are matched against private incoming commands.
+
+## Telegram pairing diagnostics
+
+Pairing diagnostics omit message text, codes and account IDs.

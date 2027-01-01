@@ -3308,3 +3308,7 @@ Telegram private-message normalization is covered by local tests. Live proxy pai
 ## Telegram pairing checkpoints
 
 Checkpoint-based Telegram pairing passes local tests. Live Telegram/IIS acceptance remains pending.
+
+## Telegram pairing diagnostics
+
+Both difference sources have local regression coverage. Live pairing needs verification.

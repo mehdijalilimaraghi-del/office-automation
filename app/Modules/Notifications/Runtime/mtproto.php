@@ -50,11 +50,12 @@ try {
     $api->botLogin($input['token']);
     $stage = 'request';
     $parameters = $input['parameters'];
+    $counts = ['new_messages' => 0, 'other_updates' => 0, 'pairing_commands' => 0, 'matched' => 0];
     $value = match ($input['method']) {
         'getMe' => $api->getSelf(),
         'getUpdates' => $api->getUpdates(['offset' => (int) ($parameters['offset'] ?? 0), 'limit' => 100, 'timeout' => 1]),
         'getPairingState' => $api->updates->getState(),
-        'getPairingUpdates' => (static function () use ($api, $parameters): array {
+        'getPairingUpdates' => (static function () use ($api, $parameters, &$counts): array {
             $state = TelegramUpdateState::validate($parameters['state'] ?? null);
             $codeHash = $parameters['code_hash'] ?? null;
             if ($state === null || ! is_string($codeHash) || ! preg_match('/\A[a-f0-9]{64}\z/', $codeHash)) {
@@ -68,16 +69,7 @@ try {
                 if (! in_array($type, ['updates.difference', 'updates.differenceSlice'], true)) {
                     throw new RuntimeException('pairing_difference_unavailable');
                 }
-                foreach ($difference['new_messages'] ?? [] as $message) {
-                    if (! is_array($message) || ! is_string($message['message'] ?? null)
-                        || ! preg_match('/\A\/start(?:@[a-zA-Z0-9_]+)? ([a-f0-9]{48})\z/', trim($message['message']), $match)
-                        || ! hash_equals($codeHash, hash('sha256', $match[1]))) {
-                        continue;
-                    }
-                    $normalized = TelegramUpdateNormalizer::normalize(['update_id' => $message['id'] ?? 0,
-                        'update' => ['_' => 'updateNewMessage', 'message' => $message]]);
-                    if ($normalized !== null) { $messages[] = $normalized; }
-                }
+                array_push($messages, ...TelegramUpdateNormalizer::pairingMessages($difference, $codeHash, $counts));
                 if ($type === 'updates.difference') { return $messages; }
                 $state = TelegramUpdateState::validate($difference['intermediate_state'] ?? null);
                 if ($state === null) { throw new RuntimeException('invalid_pairing_state'); }
@@ -105,6 +97,7 @@ try {
         $value = ['accepted' => true];
     }
     $result = ['ok' => true, 'result' => $value, 'code' => 200, 'retry_after' => 0];
+    if ($input['method'] === 'getPairingUpdates') { $result['pairing_counts'] = $counts; }
 } catch (\danog\MadelineProto\RPCErrorException $error) {
     $code = (int) $error->getCode();
     $result['code'] = $code === 420 ? 429 : ($code >= 400 && $code <= 599 ? $code : 503);

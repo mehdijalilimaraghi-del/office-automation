@@ -151,6 +151,24 @@ class TelegramApi
                     self::recordWorkerFailure('worker_response',
                         in_array($reported, $safeFailures, true) ? $reported : 'worker_reported_failure', $exitCode);
                 }
+                if ($method === 'getPairingUpdates' && $result['ok']) {
+                    $counts = [];
+                    foreach (['new_messages', 'other_updates', 'pairing_commands', 'matched'] as $key) {
+                        $count = $result['pairing_counts'][$key] ?? null;
+                        if (is_int($count) && $count >= 0) { $counts[$key] = $count; }
+                    }
+                    if (count($counts) === 4) {
+                        $counts['code_matched'] = $counts['matched'] > 0;
+                        // The standard production channel may filter out informational logs.
+                        try {
+                            Log::build(['driver' => 'daily', 'path' => storage_path('logs/telegram-pairing.log'),
+                                'level' => 'info', 'days' => 7])->info('Telegram pairing poll', $counts);
+                        } catch (\Throwable) {
+                            // Diagnostics must not prevent pairing.
+                        }
+                    }
+                }
+                unset($result['pairing_counts']);
                 return $result;
             });
         } catch (\Throwable $error) {

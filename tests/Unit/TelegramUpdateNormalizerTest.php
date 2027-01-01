@@ -9,6 +9,24 @@ use PHPUnit\Framework\TestCase;
 
 final class TelegramUpdateNormalizerTest extends TestCase
 {
+    public function test_pairing_scans_both_difference_sources_and_counts_only_private_commands(): void
+    {
+        $code = str_repeat('a', 48);
+        $message = ['_' => 'message', 'peer_id' => ['_' => 'peerUser', 'user_id' => 123], 'message' => '/start '.$code];
+        $counts = ['new_messages' => 0, 'other_updates' => 0, 'pairing_commands' => 0, 'matched' => 0];
+        $matches = TelegramUpdateNormalizer::pairingMessages([
+            'new_messages' => [array_replace($message, ['message' => '/start '.str_repeat('b', 48)])],
+            'other_updates' => [
+                ['_' => 'updateNewMessage', 'message' => $message],
+                ['_' => 'updateNewMessage', 'message' => $message + ['out' => true]],
+                ['_' => 'updateEditMessage', 'message' => $message],
+            ],
+        ], hash('sha256', $code), $counts);
+        $this->assertCount(1, $matches);
+        $this->assertSame(123, $matches[0]['message']['from']['id']);
+        $this->assertSame(['new_messages' => 1, 'other_updates' => 2, 'pairing_commands' => 2, 'matched' => 1], $counts);
+    }
+
     public function test_incoming_private_message_can_omit_sender(): void
     {
         $update = ['update_id' => 4, 'update' => ['_' => 'updateNewMessage', 'message' => [

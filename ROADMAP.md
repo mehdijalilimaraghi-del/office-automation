@@ -2085,3 +2085,7 @@ Verify a fresh Telegram pairing command through the configured MTProto proxy on 
 ## Telegram pairing checkpoints
 
 Verify a newly issued pairing command through the configured MTProto proxy after deployment.
+
+## Telegram pairing diagnostics
+
+Verify Telegram pairing and the match counters on the deployed IIS release.

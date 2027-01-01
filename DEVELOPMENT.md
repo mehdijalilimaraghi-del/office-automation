@@ -1410,3 +1410,7 @@ Run tests/Unit/TelegramUpdateNormalizerTest.php and the notification feature tes
 ## Telegram pairing checkpoints
 
 Test TelegramPairingCheckpointTest and MessengerRoutingTest against SQL Server. The additive migration stores non-secret update checkpoints.
+
+## Telegram pairing diagnostics
+
+Check storage/logs/telegram-pairing-YYYY-MM-DD.log after a pairing status check.
