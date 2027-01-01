@@ -454,16 +454,16 @@ Rules:
 
 ## Git and branch safety
 
-The only permitted development branch for this project is `development`.
+Normal development takes place on `development`. The owner may explicitly authorize a reviewed release to `master` and the deployment artifact branch.
 
 * Before any Git operation, inspect `git status --short` and `git branch --show-current`.
-* Make changes, commits, and pushes only on `development`.
-* Never modify, merge into, push to, or create commits for `master`, `release`, or `server`.
+* Make development changes and commits on `development`. Explicit owner approval permits fast-forward publication to the release destinations.
+* Publish to `master` and the server artifact only on explicit owner request, after reviewing the exact diff and validation results. Never bypass branch protection.
 * Never force-push, reset, clean, or discard user changes. Do not rewrite history.
 * Do not switch branches to bypass this restriction. If the working tree is not on `development`, stop and report it.
 * Keep commits focused and meaningful. Never include `.env`, credentials, tokens, private keys, generated secrets, or local machine files.
 * Before committing, inspect the complete diff and confirm that only intended files changed.
-* The user authorized Codex to push completed work automatically after validation. Push to `origin development` only after all applicable local checks pass, the diff is reviewed, and no secrets or unrelated changes are present. If any required check fails or cannot run, do not push.
+* The user authorized Codex to push completed work automatically after validation. Push only after all applicable local checks pass, the diff is reviewed, and no secrets or unrelated changes are present. Release publication requires explicit owner approval. If any required check fails or cannot run, do not push.
 * Do not force or bypass GitHub rules. The current branch protection state must be checked rather than assumed. Do not change repository/branch protection settings without explicit authorization.
 * GitHub Actions validates commits after they reach GitHub; it does not retroactively gate a direct push. The pre-push validation gate is therefore the local Codex workflow.
 
@@ -477,7 +477,7 @@ For every implementation task:
 4. Run the relevant focused tests, then the full Laravel test suite when feasible, plus `npm run build` (which includes `vue-tsc`). Run additional checks required by the change.
 5. Inspect test output and the full Git diff. Never claim a check passed unless it actually ran and passed.
 6. Update all six project context documents when implementation, architecture, behavior, test coverage, or project status changes.
-7. Commit and push to `origin development` only when the validation and review gates above are satisfied. Never push when a check is failing, skipped without justification, or blocked by missing infrastructure.
+7. Commit and push to `origin development` when the validation and review gates above are satisfied. Publish to master and server only with explicit owner authorization. Never push when a check is failing, skipped without justification, or blocked by missing infrastructure.
 
 For correspondence templates and printing, a successful PHP test or frontend build does not prove browser rendering or physical print correctness. Keep browser/print acceptance explicitly pending until it is actually verified.
 
