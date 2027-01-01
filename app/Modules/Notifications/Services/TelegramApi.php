@@ -179,7 +179,7 @@ class TelegramApi
             // Still report the failure if the cache itself is unavailable.
         }
         try {
-            Log::warning('Telegram worker failed', [
+            Log::error('Telegram worker failed', [
                 'stage' => $stage,
                 'failure' => $failure,
                 'exit_code' => $exitCode,

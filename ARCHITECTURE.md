@@ -1485,3 +1485,7 @@ The proxy test now distinguishes PHP CLI, ini, execution permission, bootstrap a
 ## Telegram worker failure logging
 
 Failure-only diagnostics record a fixed stage and failure code, process exit code, PHP SAPI and temporary-directory writability. Raw process output, proxy data and credentials are excluded. Repeated identical events are throttled for 60 seconds when cache is available. IIS acceptance remains pending.
+
+## Telegram diagnostic log severity
+
+Failure-only Telegram worker diagnostics use error severity so installations with LOG_LEVEL=error retain them. The existing fixed fields and 60-second deduplication remain in place. No server log configuration is changed.
