@@ -23,7 +23,7 @@ class CallRecordController
             'search' => ['nullable', 'string', 'max:50'],
             'record_id'=>['nullable','integer','min:1'],
             'direction' => ['nullable', 'in:incoming,outgoing,internal'],
-            'result' => ['nullable', 'in:answered,missed,busy,cancelled,failed,abandoned,dialed,voicemail'],
+            'result' => ['nullable', 'in:answered,missed,busy,cancelled,failed,abandoned,dialed,voicemail,closed'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')],
             'mailbox' => ['nullable', 'boolean'],
@@ -52,6 +52,7 @@ class CallRecordController
             'busy' => (clone $query)->where('result', 'busy')->count(),
             'abandoned' => (clone $query)->where('result', 'abandoned')->count(),
             'answered' => (clone $query)->where('result', 'answered')->count(),
+            'closed' => (clone $query)->where('result', 'closed')->count(),
         ];
         $records = $query->orderByDesc('started_at')->orderByDesc('id')->paginate(25)->withQueryString();
         $audioIds = $access->scope(CallRecord::query()->whereIn('id', $records->pluck('id'))->whereNotNull('voicemail_path'), $request->user(), true)->pluck('id')->all();

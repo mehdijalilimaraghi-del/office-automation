@@ -116,7 +116,7 @@ final class CallCompletionService
                 }
                 if ($record->direction === 'incoming' && ! $record->target_extension && ! $path && $participants === []) {
                     app(UnroutedCalls::class)->assign($record);
-                } elseif ($path || ($record->result === 'missed' && in_array($record->direction, ['incoming', 'internal'], true))) {
+                } elseif ($path || (in_array($record->result, ['missed', 'closed'], true) && in_array($record->direction, ['incoming', 'internal'], true))) {
                     $this->notifyMailbox($record);
                 }
 
@@ -161,7 +161,7 @@ final class CallCompletionService
                 if ($record->voicemail_path) {
                     $notifications->telephonyVoicemail($recipient, $record->id, $record->target_extension);
                 } else {
-                    $notifications->telephonyMissed($recipient, $record->id, $record->target_extension);
+                    $notifications->telephonyMissed($recipient, $record->id, $record->target_extension ?? '', $record->result === 'closed');
                 }
             }
         }

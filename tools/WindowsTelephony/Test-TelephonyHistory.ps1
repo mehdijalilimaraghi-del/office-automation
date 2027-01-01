@@ -32,6 +32,12 @@ try{
  $row[7]=[string]($now-20);$row[20]='USER_BUSY'
  $fact=& (Get-Module TelephonyHistory) {param($line) ConvertFrom-TelephonyCdr $line} ($row -join '|')
  Assert ($fact.result -eq 'answered') 'An established conversation was reclassified by a later busy cause'
+ $extended=[string[]]::new(24);[Array]::Copy($row,$extended,21);$extended[7]='';$extended[20]='NORMAL_CLEARING';$extended[22]='true'
+ $fact=& (Get-Module TelephonyHistory) {param($line) ConvertFrom-TelephonyCdr $line} ($extended -join '|')
+ Assert ($fact.result -eq 'closed') 'Closed-hours route lost its distinct result'
+ $extended[23]='true'
+ $fact=& (Get-Module TelephonyHistory) {param($line) ConvertFrom-TelephonyCdr $line} ($extended -join '|')
+ Assert ($fact.result -eq 'answered') 'An operator answering after closed-hours announcement was not counted'
  $line="$id|$revision|1001|1002||$($now-30)|$now|$($now-20)|NORMAL_CLEARING|||"
  Assert (-not(Get-TelephonyHistoryStamp $root)) 'Absent CDR file produced a change hint'
  [IO.File]::WriteAllText($path,$line,[Text.Encoding]::ASCII)
@@ -83,6 +89,8 @@ try{
   Assert ($imported -eq 1) 'Actual PBX completion was not captured exactly once'
   $actual=@(Get-TelephonyCallHistory $root|Where-Object external_id -NotIn @($id,$rotated,$bad,$good,$later))
   Assert ($actual.Count -eq 1 -and $actual[0].source_extension -eq '1001' -and $actual[0].target_extension -eq '1002' -and $actual[0].result -eq 'answered') 'Native CDR identity or answered status is wrong'
+  $nativeRows=@(Get-Content -LiteralPath $path)
+  Assert (@($nativeRows|Where-Object {($_.Split('|')).Count -eq 24 -and $_.Split('|')[23] -eq 'true'}).Count -gt 0) 'Native destination answer hook did not mark the A-leg'
   & (Join-Path $PSScriptRoot 'PbxLab/Stop-PbxLab.ps1') -LabRoot $root
   $raw=[IO.File]::ReadAllText($path)
   foreach($account in $state.accounts){Assert (-not $raw.Contains($account.password)) 'Account password leaked into history'}

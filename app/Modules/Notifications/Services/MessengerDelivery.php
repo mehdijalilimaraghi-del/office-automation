@@ -166,22 +166,43 @@ abstract class MessengerDelivery
                         \IntlDateFormatter::NONE, config('app.timezone'), \IntlDateFormatter::TRADITIONAL, 'yyyy/MM/dd HH:mm'))
                         ->format($record->started_at)
                     : null;
+                $phones = app(\App\Core\ExternalParties\Services\PhoneIdentityService::class);
+                $number = $phones->displayNumber($record->caller_number);
                 $details = [
                     $data['message'] ?? '',
                     'نام تماس‌گیرنده: '.($record->caller_name ?: 'نامشخص'),
-                    'شماره تماس‌گیرنده: '.($record->caller_number ?: 'نامشخص'),
+                    'شماره تماس‌گیرنده:',
+                    $number ?: 'نامشخص',
                     'زمان تماس: '.($time ?: 'نامشخص'),
-                    'داخلی: '.($record->target_extension ?: 'بدون داخلی'),
+                    $record->result === 'closed' && ! $record->target_extension
+                        ? 'وضعیت: تماس خارج از ساعت کاری'
+                        : 'داخلی: '.($record->target_extension ?: 'بدون داخلی'),
                 ];
                 if ($record->callback_number) {
-                    $details[] = 'شمارهٔ اعلام‌شده توسط تماس‌گیرنده: '.$record->callback_number;
+                    $details[] = 'شمارهٔ اعلام‌شده توسط تماس‌گیرنده:';
+                    $details[] = $record->callback_number;
                 }
                 $data['message'] = implode("\n", $details);
             }
         }
         $text = $this->format($data, $link->previews);
+        $parameters = ['chat_id' => $link->chat_id, 'text' => $text];
+        if ($this->provider === 'telegram' && $link->previews
+            && in_array($data['type'] ?? '', ['telephony_missed', 'telephony_voicemail'], true)) {
+            // Only standalone validated phone lines are exposed as phone entities.
+            preg_match_all('/^0[1-9][0-9]{9}$/m', $text, $matches, PREG_OFFSET_CAPTURE);
+            $entities = [];
+            foreach ($matches[0] as [$number, $offset]) {
+                $entities[] = ['type' => 'phone_number',
+                    'offset' => intdiv(strlen(mb_convert_encoding(substr($text, 0, $offset), 'UTF-16LE', 'UTF-8')), 2),
+                    'length' => strlen($number)];
+            }
+            if ($entities !== []) {
+                $parameters['entities'] = $entities;
+            }
+        }
         try {
-            $result = $this->api()->request($bot->token, 'sendMessage', ['chat_id' => $link->chat_id, 'text' => $text]);
+            $result = $this->api()->request($bot->token, 'sendMessage', $parameters);
         } catch (RuntimeException) {
             $this->finish($id, 'unknown', 'delivery_unconfirmed');
 

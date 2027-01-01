@@ -2156,3 +2156,8 @@ The optional persistent deployment hook synchronizes the scheduler to the active
 ## Callback number for unknown callers
 
 Unidentified incoming calls can collect callback digits on the unavailable and closed-hours dialplans.
+
+
+## Telephony call outcomes and notification numbers — 2027-01-01
+
+The modem CDR records closed-hours routing and destination-answer evidence separately. An answered destination takes precedence over the closed-hours route. Incoming closed-hours calls receive their own result and notification. Display-only Iranian 98 normalization preserves raw caller facts. Telegram receives phone entities for validated standalone phone numbers when previews are enabled. Existing historical records are not reclassified. Upgrade the server before the RC8.11 modem installer. Physical line and messenger-client acceptance remain pending.

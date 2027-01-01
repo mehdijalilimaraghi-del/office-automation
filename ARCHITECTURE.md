@@ -1523,3 +1523,8 @@ The Scheduler hook wraps the existing release entry and updates only the Windows
 ## Callback number for unknown callers
 
 The PBX exports a separate callback_number fact and gates delivery on the server capability. Existing call hashes omit the field when absent.
+
+
+## Telephony call outcomes and notification numbers — 2027-01-01
+
+The modem CDR records closed-hours routing and destination-answer evidence separately. An answered destination takes precedence over the closed-hours route. Incoming closed-hours calls receive their own result and notification. Display-only Iranian 98 normalization preserves raw caller facts. Telegram receives phone entities for validated standalone phone numbers when previews are enabled. Existing historical records are not reclassified. Upgrade the server before the RC8.11 modem installer. Physical line and messenger-client acceptance remain pending.

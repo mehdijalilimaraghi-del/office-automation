@@ -31,7 +31,7 @@ final class UnroutedCalls
         foreach (User::query()->where('status', 'active')->whereIn('id', $ids)->get() as $user) {
             $record->followers()->attach($user->id, ['responsible' => $user->id === $settings['owner']]);
             if (in_array($user->id, $settings['recipients'], true)) {
-                app(NotificationService::class)->telephonyMissed($user, $record->id, '');
+                app(NotificationService::class)->telephonyMissed($user, $record->id, '', $record->result === 'closed');
             }
         }
     }

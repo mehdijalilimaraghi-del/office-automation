@@ -76,7 +76,10 @@ try {
             }
             throw new RuntimeException('pairing_difference_unavailable');
         })(),
-        'sendMessage' => $api->messages->sendMessage(peer: (int) $parameters['chat_id'], message: $parameters['text']),
+        'sendMessage' => $api->messages->sendMessage(...['peer' => (int) $parameters['chat_id'], 'message' => $parameters['text'],
+            ...(! empty($parameters['entities']) ? ['entities' => array_map(static fn (array $entity): array => [
+                '_' => 'messageEntityPhone', 'offset' => $entity['offset'], 'length' => $entity['length'],
+            ], $parameters['entities'])] : [])]),
         'sendDocument' => $api->sendDocument(peer: (int) $parameters['chat_id'],
             file: new \Amp\ByteStream\ReadableBuffer(base64_decode($parameters['audio'], true)),
             fileName: 'voicemail.wav', mimeType: 'audio/wav'),

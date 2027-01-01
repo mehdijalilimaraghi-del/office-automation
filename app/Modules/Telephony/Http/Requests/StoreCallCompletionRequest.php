@@ -26,7 +26,9 @@ class StoreCallCompletionRequest extends FormRequest
             'direction' => ['required', Rule::in(['incoming', 'outgoing', 'internal'])],
             'result' => ['required', Rule::in($this->input('direction') === 'outgoing'
                 ? ['dialed', 'busy', 'cancelled', 'failed']
-                : ['answered', 'missed', 'busy', 'cancelled', 'failed', 'abandoned', 'voicemail'])],
+                : ($this->input('direction') === 'incoming'
+                    ? ['answered', 'missed', 'busy', 'cancelled', 'failed', 'abandoned', 'voicemail', 'closed']
+                    : ['answered', 'missed', 'busy', 'cancelled', 'failed', 'abandoned', 'voicemail']))],
             'source_extension' => [...$extension, 'required_if:direction,outgoing,internal', 'prohibited_if:direction,incoming'],
             'target_extension' => [...$extension, 'required_if:direction,internal', 'required_if:result,voicemail', 'prohibited_if:direction,outgoing'],
             'caller_number' => [...$phone, 'prohibited_unless:direction,incoming'],

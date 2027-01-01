@@ -95,6 +95,8 @@ function Write-LabConfiguration([string]$Root,$LabState,[switch]$ConfigurationOn
     Add-PbxCallerIdentity $validation $LabState
     Add-PbxFarewellRouting $validation $LabState
     Add-PbxInternalTransferRouting $validation $LabState
+    Add-PbxAnswerEvidence $validation
+    Add-PbxClosedEvidence $validation
     $xml=$validation.OuterXml
     [IO.File]::WriteAllText((Join-Path $Root 'conf\freeswitch.xml'),$xml,[Text.UTF8Encoding]::new($false))
     if($ConfigurationOnly){return}
@@ -117,7 +119,7 @@ function Add-PbxHistoryConfiguration([Xml.XmlDocument]$validation,$LabState){
     $fragment=$validation.CreateDocumentFragment();$fragment.InnerXml='<load module="mod_cdr_csv"/>'
     [void]$validation.SelectSingleNode('/document/section/configuration[@name="modules.conf"]/modules').AppendChild($fragment)
     $cdr=$validation.CreateElement('configuration');$cdr.SetAttribute('name','cdr_csv.conf')
-    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}|${office_transfer_chain}|${bridge_hangup_cause}|${office_callback_number}&#10;</template></templates>'
+    $cdr.InnerXml='<settings><param name="default-template" value="office"/><param name="master-file-only" value="true"/><param name="legs" value="a"/><param name="debug" value="false"/><param name="rotate-on-hup" value="true"/></settings><templates><template name="office">${uuid}|${office_configuration_revision}|${office_authenticated_extension}|${office_target_extension}|${office_external_number}|${start_epoch}|${end_epoch}|${bridge_epoch}|${hangup_cause}|${office_external_request}|${office_dial_accepted}|${office_gateway_helper}|${office_voicemail_selected}|${office_fax_direction}|${fax_success}|${fax_result_code}|${fax_document_transferred_pages}|${office_fax_job}|${office_device_binding}|${office_transfer_chain}|${bridge_hangup_cause}|${office_callback_number}|${office_closed_hours}|${office_agent_answered}&#10;</template></templates>'
     [void]$validation.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($cdr)
     $revision=[string]$LabState.configuration_revision
     if($revision -and $revision -notmatch '\A[a-f0-9]{64}\z'){throw 'Invalid call ownership revision'}
@@ -139,7 +141,7 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
     $zones=$xml.SelectSingleNode('/document/section/configuration[@name="timezones.conf"]')
     $causeTemplate=if($history){$history.SelectSingleNode('templates/template[@name="office"]')}else{$null}
     $causeCurrent=$causeTemplate -and $causeTemplate.InnerText.Contains('${office_transfer_chain}|${bridge_hangup_cause}')
-    $callbackCurrent=$causeTemplate -and $causeTemplate.InnerText.Trim().EndsWith('|${office_callback_number}')
+    $callbackCurrent=$causeTemplate -and $causeTemplate.InnerText.Trim().EndsWith('|${office_closed_hours}|${office_agent_answered}')
     $identity= -not $state.modem_gateway -or $xml.SelectSingleNode('//context[@name="office_modem_inbound"]/extension[@name="modem_caller_identity"]')
     $waitingRoutes=@($xml.SelectNodes('/document/section[@name="dialplan"]/context/extension[@name="known_extensions" or starts-with(@name,"ring_group_")]/condition'))
     $waitingCurrent=$true
@@ -153,7 +155,9 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
         }
     }
     $farewellCurrent= -not $state.call_flow -or -not $state.call_flow.audio.farewell -or $xml.SelectSingleNode('//context[@name="office_post_call"]')
-    if($history -and $causeCurrent -and $callbackCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
+    $answerHooksCurrent= -not $xml.SelectSingleNode('//context[@name="office_lab"]/extension/condition/action[@application="bridge" or @application="callcenter"]') -or [bool]$xml.SelectSingleNode('//context[@name="office_lab"]//action[@application="export" and starts-with(@data,"nolocal:api_on_answer=")]')
+    $closedCurrent= -not $xml.SelectSingleNode('//context[@name="office_closed"]') -or [bool]$xml.SelectSingleNode('//context[@name="office_closed"]//action[@data="office_closed_hours=true"]')
+    if($history -and $causeCurrent -and $callbackCurrent -and $answerHooksCurrent -and $closedCurrent -and $zones -and $identity -and $waitingCurrent -and $farewellCurrent){return}
     if(Get-Process -Name FreeSwitchConsole -ErrorAction SilentlyContinue){throw 'Stop the PBX before enabling call history'}
     $service=Get-Service -Name FreeSWITCH -ErrorAction SilentlyContinue
     if($service -and $service.Status -ne 'Stopped'){throw 'Stop the PBX service before enabling call history'}
@@ -163,13 +167,17 @@ function Initialize-PbxHistoryConfiguration([string]$Root){
         $fields=$causeTemplate.InnerText.TrimEnd([char]10,[char]13).Split('|')
         if($fields.Count -eq 19 -and $fields[18] -eq '${office_device_binding}'){$fields+=@('${office_transfer_chain}','${bridge_hangup_cause}')}
         elseif($fields.Count -eq 20 -and $fields[19] -eq '${office_transfer_chain}'){$fields+=@('${bridge_hangup_cause}')}
-        elseif($fields.Count -ne 21 -or -not $causeCurrent){throw 'Existing custom CDR template needs review before upgrade'}
-        $fields+=@('${office_callback_number}')
+        elseif($fields.Count -notin @(21,22) -or -not $causeCurrent){throw 'Existing custom CDR template needs review before upgrade'}
+        if($fields.Count -eq 21){$fields+=@('${office_callback_number}')}
+        elseif($fields[21] -ne '${office_callback_number}'){throw 'Existing custom CDR template needs review before upgrade'}
+        $fields+=@('${office_closed_hours}','${office_agent_answered}')
         $causeTemplate.InnerText=($fields -join '|')+[char]10
     }
     if(-not $zones){$data=[Xml.XmlDocument]::new();$data.XmlResolver=$null;$data.Load((Join-Path $PSScriptRoot 'timezones.conf.xml'));[void]$xml.SelectSingleNode('/document/section[@name="configuration"]').AppendChild($xml.ImportNode($data.DocumentElement,$true))}
     Add-PbxCallerIdentity $xml $state
     if(-not $farewellCurrent){Add-PbxFarewellRouting $xml $state}
+    Add-PbxAnswerEvidence $xml
+    Add-PbxClosedEvidence $xml
     if(-not $waitingCurrent){foreach($condition in $waitingRoutes){Add-PbxConfiguredWaitingMedia $xml $condition $state.call_flow}}
     $backup=$path+'.before-history-'+[guid]::NewGuid().ToString('N');Copy-Item -LiteralPath $path -Destination $backup
     [IO.File]::WriteAllText($path,$xml.OuterXml,[Text.UTF8Encoding]::new($false))
@@ -223,7 +231,7 @@ function Add-PbxBusinessHours([Xml.XmlDocument]$Xml,$State){
     $zone=$Xml.CreateElement('variable');$zone.SetAttribute('name','timezone');$zone.SetAttribute('value',[string]$flow.business_timezone);[void]$variables.AppendChild($zone)
     $destination=[string]$State.modem_gateway.destination;$days=($flow.business_days -join ',');$window=[string]$flow.business_start+'-'+[string]$flow.business_end
     $inbound=$Xml.SelectSingleNode('/document/section[@name="dialplan"]/context[@name="office_modem_inbound"]')
-    $local='<extension name="closed_local_prompt" continue="true"><condition field="destination_number" expression="^'+$destination+'$"/><condition field="${sip_h_X-Office-Modem-Greeting}" expression="^local-v1$"/><condition wday="'+$days+'" time-of-day="'+$window+'"><anti-action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><anti-action application="set" data="sip_rh_X-Office-Prompt-Role=closed"/><anti-action application="set" data="office_after_greeting=closed"/><anti-action application="set" data="park_timeout=45"/><anti-action application="answer"/><anti-action application="park"/></condition></extension>'
+    $local='<extension name="closed_local_prompt" continue="true"><condition field="destination_number" expression="^'+$destination+'$"/><condition field="${sip_h_X-Office-Modem-Greeting}" expression="^local-v1$"/><condition wday="'+$days+'" time-of-day="'+$window+'"><anti-action application="set" data="office_closed_hours=true"/><anti-action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><anti-action application="set" data="sip_rh_X-Office-Prompt-Role=closed"/><anti-action application="set" data="office_after_greeting=closed"/><anti-action application="set" data="park_timeout=45"/><anti-action application="answer"/><anti-action application="park"/></condition></extension>'
     $direct='<extension name="closed_direct_route" continue="true"><condition field="destination_number" expression="^'+$destination+'$"/><condition wday="'+$days+'" time-of-day="'+$window+'"><anti-action application="transfer" data="'+$destination+' XML office_closed"/></condition></extension>'
     $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml=$local+$direct
     # A private outbound gateway remains reachable independently of office reception hours.
@@ -231,7 +239,7 @@ function Add-PbxBusinessHours([Xml.XmlDocument]$Xml,$State){
     if($outbound){[void]$inbound.InsertAfter($fragment,$outbound)}else{[void]$inbound.PrependChild($fragment)}
     $end=if($flow.closed_action -eq 'operator'){'<action application="set" data="office_operator_attempted=true"/><action application="transfer" data="'+$flow.closed_number+' XML office_lab"/>'}else{'<action application="hangup"/>'}
     $prompt=[Security.SecurityElement]::Escape([string]$flow.audio.closed)
-    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<context name="office_closed"><extension name="closed_message"><condition><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="answer"/><action application="set" data="playback_terminators=none"/><action application="playback" data="'+$prompt+'"/>'+$end+'</condition></extension></context><context name="office_closed_after_prompt"><extension name="closed_local_complete"><condition field="destination_number" expression="^9197$">'+$end+'</condition></extension></context>'
+    $fragment=$Xml.CreateDocumentFragment();$fragment.InnerXml='<context name="office_closed"><extension name="closed_message"><condition><action application="set" data="office_closed_hours=true"/><action application="set" data="sip_rh_X-Office-Modem-Channel=${uuid}"/><action application="answer"/><action application="set" data="playback_terminators=none"/><action application="playback" data="'+$prompt+'"/>'+$end+'</condition></extension></context><context name="office_closed_after_prompt"><extension name="closed_local_complete"><condition field="destination_number" expression="^9197$">'+$end+'</condition></extension></context>'
     [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
 }
 function Assert-PbxFaxConfiguration($Fax,[string[]]$Numbers){
@@ -326,6 +334,20 @@ function Add-PbxInternalTransferRouting([Xml.XmlDocument]$Xml,$State){
  $fragment=$Xml.CreateDocumentFragment()
  $fragment.InnerXml='<context name="office_transfer_features"><extension name="collect"><condition field="destination_number" expression="^office_transfer_collect$"><action application="set" data="office_transfer_target="/><action application="read" data="3 6 tone_stream://%(300,0,350,440) office_transfer_target 8000 #"/><action application="execute_extension" data="office_transfer_validate XML office_transfer_features"/></condition></extension><extension name="validate"><condition field="destination_number" expression="^office_transfer_validate$"/><condition field="${bridge_uuid}" expression="^[a-f0-9-]{36}$"/><condition field="${office_transfer_chain}" expression="^[1-9][0-9]{2,5}(;[1-9][0-9]{2,5}){0,8}$"/><condition field="${office_transfer_target}" expression="^('+$numbers+')$"><action application="set" data="office_transfer_saved=${uuid_setvar(${bridge_uuid} office_transfer_chain ${office_transfer_chain};${office_transfer_target})}"/><action application="transfer" data="-bleg ${office_transfer_target} XML office_internal_transfer"/><anti-action application="playback" data="tone_stream://%(150,100,480,620);loops=2"/></condition></extension></context><context name="office_internal_transfer"><extension name="allowed"><condition field="destination_number" expression="^('+$numbers+')$"><action application="transfer" data="${destination_number} XML office_lab"/></condition></extension><extension name="reject"><condition><action application="hangup" data="CALL_REJECTED"/></condition></extension></context>'
  [void]$Xml.SelectSingleNode('/document/section[@name="dialplan"]').AppendChild($fragment)
+}
+function Add-PbxClosedEvidence([Xml.XmlDocument]$Xml){
+    foreach($route in @($Xml.SelectNodes('//context[@name="office_closed"]/extension[@name="closed_message"]/condition | //context[@name="office_modem_inbound"]/extension[@name="closed_local_prompt"]/condition'))){
+        if($route.SelectSingleNode('*[@application="set" and @data="office_closed_hours=true"]')){continue}
+        $local=$route.ParentNode.GetAttribute('name') -eq 'closed_local_prompt'
+        $action=$Xml.CreateElement($(if($local){'anti-action'}else{'action'}));$action.SetAttribute('application','set');$action.SetAttribute('data','office_closed_hours=true');[void]$route.PrependChild($action)
+    }
+}
+function Add-PbxAnswerEvidence([Xml.XmlDocument]$Xml){
+    foreach($bridge in @($Xml.SelectNodes('/document/section[@name="dialplan"]/context[@name="office_lab"]/extension/condition/action[@application="bridge" or @application="callcenter"]'))){
+        $condition=$bridge.ParentNode
+        if($condition.SelectSingleNode('action[@application="export" and starts-with(@data,"nolocal:api_on_answer=")]')){continue}
+        $hook=$Xml.CreateElement("action");$hook.SetAttribute("application","export");$hook.SetAttribute("data",'nolocal:api_on_answer=uuid_setvar ${uuid} office_agent_answered true');[void]$condition.InsertBefore($hook,$bridge)
+    }
 }
 function Add-PbxFarewellRouting([Xml.XmlDocument]$Xml,$State){
     if(-not $State.call_flow -or -not $State.call_flow.audio.farewell -or $Xml.SelectSingleNode('//context[@name="office_post_call"]')){return}

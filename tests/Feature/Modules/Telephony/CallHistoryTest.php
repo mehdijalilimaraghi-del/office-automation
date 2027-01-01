@@ -129,6 +129,24 @@ class CallHistoryTest extends TestCase
         $this->assertDatabaseCount('telephony_call_records', 1);
     }
 
+    public function test_closed_hours_calls_have_a_distinct_result_and_notification(): void
+    {
+        $owner = $this->user();
+        app(\App\Core\Settings\Services\SystemSettingsService::class)->set([
+            \App\Modules\Telephony\Services\UnroutedCalls::KEY => json_encode(['owner' => $owner->id, 'recipients' => [$owner->id]]),
+        ]);
+        $this->extension($owner);
+        $id = $this->completion($this->data($this->revision(), [
+            'result' => 'closed', 'target_extension' => null, 'caller_number' => '989365209055',
+        ]))->assertOk()->json('record_id');
+        Notification::assertSentTo($owner, \App\Modules\Notifications\Notifications\MissedCallNotification::class,
+            fn ($notification) => $notification->toArray($owner)['title'] === 'تماس خارج از ساعت کاری');
+        $this->actingAs($owner)->get(route('telephony.calls.index', ['result' => 'closed']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('stats.closed', 1)
+                ->where('records.data.0.id', $id)->where('records.data.0.caller_display_number', '09365209055'));
+        $this->assertDatabaseHas('telephony_call_records', ['id' => $id, 'caller_number' => '989365209055']);
+    }
+
     public function test_busy_and_unanswered_have_independent_counts_and_result_filters(): void
     {
         $this->extension($this->user());
