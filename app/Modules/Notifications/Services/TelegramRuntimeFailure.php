@@ -6,6 +6,20 @@ namespace App\Modules\Notifications\Services;
 
 final class TelegramRuntimeFailure
 {
+    /** Classify worker startup output without exposing it to logs or the browser. */
+    public static function workerFailure(string $output): string
+    {
+        $text = strtoupper($output);
+        return match (true) {
+            str_contains($text, 'A TEMPORARY FILE COULD NOT BE OPENED') => 'telegram_worker_temp_unavailable',
+            str_contains($text, 'PERMISSION DENIED'), str_contains($text, 'ACCESS IS DENIED') => 'telegram_worker_permission',
+            str_contains($text, 'PROC_OPEN'), str_contains($text, 'DISABLED FOR SECURITY') => 'telegram_worker_execution_disabled',
+            str_contains($text, 'FAILED OPENING REQUIRED'), str_contains($text, 'COMPOSER DETECTED ISSUES'),
+            str_contains($text, 'FATAL ERROR'), str_contains($text, 'PARSE ERROR') => 'telegram_worker_bootstrap',
+            default => 'telegram_transport_unconfirmed',
+        };
+    }
+
     public static function classify(\Throwable $error, string $stage): string
     {
         // Only fixed codes leave the worker. Exception messages can contain secrets.

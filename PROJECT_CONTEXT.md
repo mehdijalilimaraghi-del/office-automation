@@ -2683,3 +2683,11 @@ Telegram IPC uses a worker-only Windows PATH without changing machine settings.
 ## Telegram proxy and unrouted calls
 
 Telegram administrators configure one optional MTProto proxy. The unrouted-call follow-up workflow remains available.
+
+## Telegram proxy worker diagnostics
+
+The proxy test now distinguishes PHP CLI, ini, execution permission, bootstrap and timeout failures using fixed safe codes. Worker output and credentials are never returned. Focused tests and frontend build passed locally. The actual IIS failure requires server verification.
+
+## Telegram worker failure logging
+
+Failure-only diagnostics record a fixed stage and failure code, process exit code, PHP SAPI and temporary-directory writability. Raw process output, proxy data and credentials are excluded. Repeated identical events are throttled for 60 seconds when cache is available. IIS acceptance remains pending.

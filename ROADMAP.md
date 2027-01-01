@@ -2061,3 +2061,11 @@ Verify Telegram proxy getMe with configured credentials after Windows IPC fix.
 ## Telegram proxy and unrouted calls
 
 Verify Telegram getMe with the configured MTProto proxy and after-hours call visibility with designated users.
+
+## Telegram proxy worker diagnostics
+
+The proxy test now distinguishes PHP CLI, ini, execution permission, bootstrap and timeout failures using fixed safe codes. Worker output and credentials are never returned. Focused tests and frontend build passed locally. The actual IIS failure requires server verification.
+
+## Telegram worker failure logging
+
+Failure-only diagnostics record a fixed stage and failure code, process exit code, PHP SAPI and temporary-directory writability. Raw process output, proxy data and credentials are excluded. Repeated identical events are throttled for 60 seconds when cache is available. IIS acceptance remains pending.

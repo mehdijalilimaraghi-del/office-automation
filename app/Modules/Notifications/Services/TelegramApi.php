@@ -7,6 +7,7 @@ namespace App\Modules\Notifications\Services;
 use App\Modules\Notifications\Models\TelegramBot;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use RuntimeException;
@@ -76,8 +77,11 @@ class TelegramApi
         }
         $key = $this->sessionKey($token, $configuration);
         $session = storage_path('app/private/telegram/'.$key);
+        $stage = 'session_lock';
+        $exitCode = null;
         try {
-            return Cache::lock('telegram-session-'.$key, 120)->block(3, function () use ($token, $method, $parameters, $configuration, $session): array {
+            return Cache::lock('telegram-session-'.$key, 120)->block(3, function () use ($token, $method, $parameters, $configuration, $session, &$stage, &$exitCode): array {
+                $stage = 'session_prepare';
                 if ($this->configuration === null) {
                     $current = TelegramBot::query()->find(1);
                     if (! $current || ! $current->enabled || ! hash_equals($current->token, $token)
@@ -124,22 +128,66 @@ class TelegramApi
                     }
                     $environment['TEMP'] = $environment['TMP'] = sys_get_temp_dir();
                 }
+                $stage = 'process_prepare';
                 $process = new Process($command, $session, $environment,
                     json_encode(compact('token', 'method', 'parameters', 'configuration', 'session'), JSON_THROW_ON_ERROR), 45);
+                $stage = 'process_run';
                 $process->run();
+                $exitCode = $process->getExitCode();
+                $stage = 'output_validation';
                 $result = json_decode($process->getOutput(), true);
                 if (! $process->isSuccessful() || ! is_array($result) || ! isset($result['ok'], $result['code'])) {
-                    throw new RuntimeException('telegram_transport_unconfirmed');
+                    throw new RuntimeException(TelegramRuntimeFailure::workerFailure(
+                        $process->getErrorOutput().' '.$process->getOutput()
+                    ));
+                }
+                if (! $result['ok']) {
+                    $reported = $result['failure'] ?? null;
+                    $safeFailures = [
+                        'config_timeout', 'api_credentials_invalid', 'bot_token_invalid', 'rate_limited',
+                        'ipc_unavailable', 'runtime_incompatible', 'session_unavailable', 'network_failed',
+                        'initialization_failed', 'login_failed', 'runtime_missing_extensions',
+                    ];
+                    self::recordWorkerFailure('worker_response',
+                        in_array($reported, $safeFailures, true) ? $reported : 'worker_reported_failure', $exitCode);
                 }
                 return $result;
             });
-        } catch (ProcessTimedOutException) {
-            throw new RuntimeException('telegram_worker_timeout');
         } catch (\Throwable $error) {
-            if ($error instanceof RuntimeException && in_array($error->getMessage(), ['telegram_php_cli_unavailable', 'telegram_php_ini_unavailable', 'telegram_session_unavailable'], true)) {
-                throw $error;
+            $failure = $error instanceof ProcessTimedOutException ? 'telegram_worker_timeout'
+                : TelegramRuntimeFailure::workerFailure($error->getMessage());
+            if ($error instanceof RuntimeException && in_array($error->getMessage(), [
+                'telegram_php_cli_unavailable', 'telegram_php_ini_unavailable', 'telegram_session_unavailable',
+                'telegram_worker_permission', 'telegram_worker_execution_disabled', 'telegram_worker_bootstrap',
+                'telegram_worker_temp_unavailable',
+            ], true)) {
+                $failure = $error->getMessage();
             }
-            throw new RuntimeException('telegram_transport_unconfirmed');
+            self::recordWorkerFailure($stage, $failure, $exitCode);
+            throw new RuntimeException($failure);
+        }
+    }
+
+    private static function recordWorkerFailure(string $stage, string $failure, ?int $exitCode): void
+    {
+        // Never include exception messages, process output, arguments or configuration.
+        try {
+            if (! Cache::add('telegram-worker-diagnostic:'.$stage.':'.$failure, true, 60)) {
+                return;
+            }
+        } catch (\Throwable) {
+            // Still report the failure if the cache itself is unavailable.
+        }
+        try {
+            Log::warning('Telegram worker failed', [
+                'stage' => $stage,
+                'failure' => $failure,
+                'exit_code' => $exitCode,
+                'web_sapi' => PHP_SAPI,
+                'temp_writable' => is_writable(sys_get_temp_dir()),
+            ]);
+        } catch (\Throwable) {
+            // A logging failure must not replace the original transport failure.
         }
     }
 

@@ -82,8 +82,30 @@ final class TelegramController extends Controller
         if (! $token) { throw ValidationException::withMessages(['bot_token' => 'ابتدا توکن ربات را وارد یا ذخیره کنید.']); }
         try {
             $result = $api->usingConfiguration($config)->request($token, 'getMe');
-        } catch (\RuntimeException) {
-            return response()->json(['ok' => false, 'message' => 'اجرای آزمون پروکسی ممکن نشد. تنظیمات PHP و دسترسی سرور را بررسی کنید.']);
+        } catch (\RuntimeException $error) {
+            $code = match ($error->getMessage()) {
+                'telegram_php_cli_unavailable' => 'php_cli_unavailable',
+                'telegram_php_ini_unavailable' => 'php_ini_unavailable',
+                'telegram_session_unavailable' => 'session_unavailable',
+                'telegram_worker_timeout' => 'worker_timeout',
+                'telegram_worker_permission' => 'worker_permission',
+                'telegram_worker_execution_disabled' => 'worker_execution_disabled',
+                'telegram_worker_bootstrap' => 'worker_bootstrap',
+                'telegram_worker_temp_unavailable' => 'worker_temp_unavailable',
+                default => 'worker_unconfirmed',
+            };
+            return response()->json(['ok' => false, 'failure' => $code,
+                'message' => match ($code) {
+                    'php_cli_unavailable' => 'فایل اجرایی PHP خط فرمان کنار PHP وب پیدا نشد. نصب PHP مربوط به IIS را بررسی کنید.',
+                    'php_ini_unavailable' => 'فایل php.ini وب برای پردازش خط فرمان قابل خواندن نیست.',
+                    'session_unavailable' => 'پوشه خصوصی نشست تلگرام قابل نوشتن نیست. دسترسی حساب IIS به storage را بررسی کنید.',
+                    'worker_timeout' => 'مهلت اجرای پردازش تلگرام پایان یافت. دسترسی شبکه و پروکسی را بررسی کنید.',
+                    'worker_permission' => 'حساب IIS به فایل یا پوشه موردنیاز پردازش تلگرام دسترسی ندارد. مجوزهای PHP و storage را بررسی کنید.',
+                    'worker_execution_disabled' => 'اجرای پردازش PHP از وب غیرفعال است. تنظیم disable_functions و مجوز اجرای PHP را بررسی کنید.',
+                    'worker_bootstrap' => 'شروع PHP یا بارگذاری وابستگی‌های تلگرام ناموفق بود. نسخه PHP و نصب وابستگی‌های Composer را بررسی کنید.',
+                    'worker_temp_unavailable' => 'ساخت فایل موقت پردازش تلگرام ممکن نشد. پوشه موقت PHP و مجوز حساب IIS را بررسی کنید.',
+                    default => 'پردازش PHP تلگرام پاسخ قابل استفاده نداد. اجرای PHP خط فرمان و مجوز اجرای پردازش در IIS را بررسی کنید.',
+                }]);
         }
         if (($result['ok'] ?? false) && is_string($result['result']['username'] ?? null)) {
             return response()->json(['ok' => true, 'message' => 'اتصال ربات از مسیر پروکسی تأیید شد. تنظیمات هنوز ذخیره نشده است.']);
