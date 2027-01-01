@@ -454,11 +454,13 @@ Rules:
 
 ## Git and branch safety
 
-Normal development takes place on `development`. The owner may explicitly authorize a reviewed release to `master` and the deployment artifact branch.
+Normal development takes place on `development`. A direct owner instruction such as «انتقال بده»، «منتشر کن» or «به سرور بفرست» authorizes publishing the latest reviewed and validated development changes to `master` and the server artifact branch, including the existing server activation procedure. Do not ask for a separate branch exception or repeat approval for that same release.
 
 * Before any Git operation, inspect `git status --short` and `git branch --show-current`.
 * Make development changes and commits on `development`. Explicit owner approval permits fast-forward publication to the release destinations.
-* Publish to `master` and the server artifact only on explicit owner request, after reviewing the exact diff and validation results. Never bypass branch protection.
+* On a transfer request, verify the exact source commit and applicable test results, publish by fast-forward to `master`, build the production artifact using the existing deployment workflow, and publish the artifact to the server branch. Use isolated worktrees where needed and leave the development checkout and unrelated changes intact.
+* Run the existing guarded activation procedure when server administrative access is available. Preserve database/file backups, migration hash approval, APP_KEY, credentials and IIS safety checks. If activation requires an operator, provide the exact server command and distinguish artifact publication from activation.
+* Never bypass branch protection. Stop only for a concrete failed check, conflicting changes, non-fast-forward history, or unavailable required access.
 * Never force-push, reset, clean, or discard user changes. Do not rewrite history.
 * Do not switch branches to bypass this restriction. If the working tree is not on `development`, stop and report it.
 * Keep commits focused and meaningful. Never include `.env`, credentials, tokens, private keys, generated secrets, or local machine files.
@@ -477,7 +479,7 @@ For every implementation task:
 4. Run the relevant focused tests, then the full Laravel test suite when feasible, plus `npm run build` (which includes `vue-tsc`). Run additional checks required by the change.
 5. Inspect test output and the full Git diff. Never claim a check passed unless it actually ran and passed.
 6. Update all six project context documents when implementation, architecture, behavior, test coverage, or project status changes.
-7. Commit and push to `origin development` when the validation and review gates above are satisfied. Publish to master and server only with explicit owner authorization. Never push when a check is failing, skipped without justification, or blocked by missing infrastructure.
+7. Commit and push to `origin development` when the validation and review gates above are satisfied. On «انتقال بده» or an equivalent direct request, continue through the reviewed master and server artifact publication and guarded activation where access permits. Reuse valid checks for the exact unchanged commit. Never push a release with failing required checks.
 
 For correspondence templates and printing, a successful PHP test or frontend build does not prove browser rendering or physical print correctness. Keep browser/print acceptance explicitly pending until it is actually verified.
 
