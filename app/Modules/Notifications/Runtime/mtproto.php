@@ -23,9 +23,9 @@ require $root.'/vendor/autoload.php';
 
 use danog\MadelineProto\API;
 use danog\MadelineProto\Settings;
-use danog\MadelineProto\Logger;
 use danog\MadelineProto\Stream\MTProtoTransport\ObfuscatedStream;
 use App\Modules\Notifications\Services\TelegramRuntimeFailure;
+use App\Modules\Notifications\Services\TelegramRuntimeLogger;
 
 $result = ['ok' => false, 'result' => null, 'code' => 503, 'retry_after' => 0];
 $stage = 'settings';
@@ -34,7 +34,7 @@ try {
     $config = $input['configuration'];
     $settings = new Settings;
     $settings->getAppInfo()->setApiId((int) $config['api_id'])->setApiHash($config['api_hash'])->setShowPrompt(false);
-    $settings->getLogger()->setType(Logger::FILE_LOGGER)->setExtra(PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null');
+    TelegramRuntimeLogger::configure($settings->getLogger());
     $settings->getConnection()->setTimeout(8)->setRetry(false)->setDirectFallback(false);
     $settings->getRPC()->setFloodTimeout(0)->setRpcDropTimeout(20);
     if (! empty($config['proxy_host'])) {

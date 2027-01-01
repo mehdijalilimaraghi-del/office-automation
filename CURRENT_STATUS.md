@@ -3296,3 +3296,7 @@ Failure-only diagnostics record a fixed stage and failure code, process exit cod
 ## Telegram diagnostic log severity
 
 Failure-only Telegram worker diagnostics use error severity so installations with LOG_LEVEL=error retain them. The existing fixed fields and 60-second deduplication remain in place. No server log configuration is changed.
+
+## Telegram SDK logger initialization
+
+The MTProto worker discards SDK log messages through a callable logger. File logger destinations such as Windows NUL receive a .log suffix and can fail during initialization. A subprocess regression test starts the installed SDK logger without network access. Real proxy acceptance remains pending.
